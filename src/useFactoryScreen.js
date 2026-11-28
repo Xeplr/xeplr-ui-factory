@@ -11,6 +11,7 @@ import { rowMenuButtons } from './listRows.js'
 import { tilesOf } from './tiles.js'
 import { resolveRange, rangePresets, dayOf } from './listRange.js'
 import { suggestionsOf, shouldSuggest, pickValues, MAX_SUGGEST_QUERY, isTagField } from './suggest.js'
+import { useRequestSlots } from './useRequestSlots.js'
 import { useFeeds } from './useFeeds.js'
 import { useRecordDetails } from './useRecordDetails.js'
 
@@ -195,8 +196,13 @@ export function useFactoryScreen({
   // ── options for table dropdowns, fetched once per table ───────────────
   const [options, setOptions] = useState({})   // node id → { loading, items, error }
   const fetchOptionsRef = useRef(fetchOptions); fetchOptionsRef.current = fetchOptions
+  // Requests that live in one place (an autocomplete, a hover box, a
+  // checklist): a newer one aborts the one before; leaving aborts them all.
+  const requests = useRequestSlots()
   useEffect(() => {
     let cancelled = false
+    // Aborted when the options asked for change, or the screen goes away.
+    const asking = new AbortController()
     const tableNodes = optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && n.props.data?.source === 'table')
     if (!tableNodes.length) { setOptions({}); return undefined }
     setOptions(Object.fromEntries(tableNodes.map((n) => [n.id, { loading: true, items: [], error: null }])))
@@ -208,7 +214,7 @@ export function useFactoryScreen({
     })
     byTable.forEach((nodes, table) => {
       const run = fetchOptionsRef.current
-        ? Promise.resolve().then(() => fetchOptionsRef.current({ table, node: nodes[0] }))
+        ? Promise.resolve().then(() => fetchOptionsRef.current({ table, node: nodes[0], signal: asking.signal }))
         : Promise.reject(new Error(`No fetchOptions was provided to read "${table}"`))
       run
         .then((rows) => {
@@ -219,7 +225,7 @@ export function useFactoryScreen({
           if (!cancelled) setOptions((o) => ({ ...o, ...Object.fromEntries(nodes.map((n) => [n.id, { loading: false, items: [], error: err.message || 'Could not load options' }])) }))
         })
     })
-    return () => { cancelled = true }
+    return () => { cancelled = true; asking.abort() }
   }, [optionNodes])
 
   // ── steps ─────────────────────────────────────────────────────────────
@@ -603,9 +609,15 @@ export function useFactoryScreen({
     if (!suggestRef.current || !doc) return null
     return async (q) => {
       if (!shouldSuggest(node.props, q)) return []
-      return suggestionsOf(await suggestRef.current({ screen: doc.id, node: node.id, q: String(q).trim().slice(0, MAX_SUGGEST_QUERY) }))
+      const place = 'suggest:' + node.id
+      const signal = requests.start(place)
+      try {
+        return suggestionsOf(await suggestRef.current({ screen: doc.id, node: node.id, q: String(q).trim().slice(0, MAX_SUGGEST_QUERY), signal }))
+      } finally {
+        requests.finish(place, signal)
+      }
     }
-  }, [doc])
+  }, [doc, requests])
   const pickSuggestion = useCallback((node, suggestion) => {
     const writes = pickValues(doc, node, suggestion)
     const byName = new Map(inputNodes(doc, controls).map((n) => [n.props.name, n]))
@@ -689,13 +701,16 @@ export function useFactoryScreen({
   useEffect(() => {
     if (!listNodes.length) return undefined
     let cancelled = false
+    // A newer search, chip or record aborts these; so does leaving the screen.
+    const asking = new AbortController()
+    const signal = asking.signal
     listNodes.forEach((node) => {
       const src = listSource(doc, node)
       const fed = Boolean(node.props.rowsFrom)
       setLists((l) => ({ ...l, [node.id]: { rows: l[node.id]?.rows || [], counts: l[node.id]?.counts || {}, loading: true, error: null } }))
       const run = Promise.resolve().then(() => hook('get')({
         many: true, id: null, screen: doc.id, source: src, node, document: doc,
-        steps: live.current.steps,
+        steps: live.current.steps, signal,
         query: fed ? { q: askedQ, filter: listFilter, pick: listPick, kpi: listKpi, ...(rangeFor(node) || {}) } : undefined,
         defaults: {
           get: () => {
@@ -714,7 +729,7 @@ export function useFactoryScreen({
                 kpi: kpis.some((k) => k.key === listKpi) ? listKpi : undefined,
                 from: range && range.from ? range.from : undefined,
                 to: range && range.to ? range.to : undefined,
-                id: about
+                id: about, signal
               })
             }
             if (!fetchRecordsRef.current) throw new Error(`No fetchRecords was provided to list "${src}"`)
@@ -729,7 +744,8 @@ export function useFactoryScreen({
             return fetchRecordsRef.current({
               source: src, screen: through, node,
               belongsTo: link || undefined,
-              belongsToId: link ? live.current.recordId : undefined
+              belongsToId: link ? live.current.recordId : undefined,
+              signal
             })
           }
         }
@@ -745,7 +761,7 @@ export function useFactoryScreen({
         })
         .catch((err) => { if (!cancelled) setLists((l) => ({ ...l, [node.id]: { rows: l[node.id]?.rows || [], counts: l[node.id]?.counts || {}, loading: false, error: err.message || 'Could not load records' } })) })
     })
-    return () => { cancelled = true }
+    return () => { cancelled = true; asking.abort() }
   }, [listNodes, listVersion, doc, askedQ, listFilter, listPick, listKpi, rangeFor, reloadKey, recordId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** What a function-fed list is narrowed to, and how to change it. */
@@ -761,7 +777,10 @@ export function useFactoryScreen({
   const fetchRowDetailsRef = useRef(fetchRowDetails); fetchRowDetailsRef.current = fetchRowDetails
   const rowDetails = useCallback((node, column, id) => {
     if (!fetchRowDetailsRef.current) return Promise.reject(new Error('No fetchRowDetails was provided'))
-    return Promise.resolve(fetchRowDetailsRef.current({ screen: doc.id, node: node.id, column: column.field, id }))
+    const place = 'rowDetails:' + node.id
+    const signal = requests.start(place)
+    return Promise.resolve(fetchRowDetailsRef.current({ screen: doc.id, node: node.id, column: column.field, id, signal }))
+      .finally(() => requests.finish(place, signal))
   }, [doc])
 
   const listFor = useCallback((node) => lists[node.id] || { rows: [], loading: false, error: null }, [lists])
@@ -1039,7 +1058,12 @@ export function useFactoryScreen({
     clearNote: () => setButtonNote(null),
     readFile: readFile || null,
     // What a checklist in the button's popup offers, for this record — asked on the server.
-    options: buttonOptions ? (b, field) => buttonOptionsRef.current({ screen: doc.id, button: b.id, id, field }) : null,
+    options: buttonOptions ? (b, field) => {
+      const place = 'buttonOptions:' + b.id + ':' + field
+      const signal = requests.start(place)
+      return Promise.resolve(buttonOptionsRef.current({ screen: doc.id, button: b.id, id, field, signal }))
+        .finally(() => requests.finish(place, signal))
+    } : null,
     // A file the button's ask.file takes: stored first, its path sent with the press.
     upload: async (file, b) => {
       if (!buttonUploadRef.current) throw new Error('No uploadButtonFile was provided, so this button cannot take a file')

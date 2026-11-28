@@ -38,6 +38,8 @@ export function useFeeds({ doc, recordId, fetchFeed, onSave, uploadFile, loadScr
   useEffect(() => {
     if (!nodes.length) return undefined
     let gone = false
+    // A newer record or refresh aborts these; so does leaving the screen.
+    const asking = new AbortController()
     nodes.forEach((node) => {
       if (!has || !fetchRef.current) {
         setState((s) => ({ ...s, [node.id]: { entries: [], loading: false, error: has ? 'No fetchFeed was provided — the feed cannot be read' : null } }))
@@ -45,11 +47,11 @@ export function useFeeds({ doc, recordId, fetchFeed, onSave, uploadFile, loadScr
       }
       setState((s) => ({ ...s, [node.id]: { entries: s[node.id]?.entries || [], loading: true, error: null } }))
       Promise.resolve()
-        .then(() => fetchRef.current({ screen: doc.id, node: node.id, id: recordId }))
+        .then(() => fetchRef.current({ screen: doc.id, node: node.id, id: recordId, signal: asking.signal }))
         .then((out) => { if (!gone) setState((s) => ({ ...s, [node.id]: { entries: entriesOf(out), loading: false, error: null } })) })
         .catch((err) => { if (!gone) setState((s) => ({ ...s, [node.id]: { entries: s[node.id]?.entries || [], loading: false, error: err.message || 'Could not load' } })) })
     })
-    return () => { gone = true }
+    return () => { gone = true; asking.abort() }
   }, [nodes, doc, recordId, has, version, reloadKey])
 
   // A feed whose entries say "2h ago" asks again now and then.

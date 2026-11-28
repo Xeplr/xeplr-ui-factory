@@ -54,3 +54,4 @@ export {
 export { DATE_PRESETS, DATE_PRESET_VALUES, resolveRange, customRange, isDay, dayOf } from './listRange.js'
 
 export { MAX_TILES, tilesOf } from './tiles.js'
+export { createRequestSlots, isAbortError } from './requests.js'
