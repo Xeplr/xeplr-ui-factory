@@ -27,14 +27,20 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
   //                        carrying status and the body (err.status, err.body)
   // Either way a failure becomes the same Error, with the server's fields,
   // confirm and refused lists on it.
-  async function call(method, path, body) {
+  //
+  // EVERY CALL TAKES AN OPTIONAL `signal` (an AbortSignal) and hands it to the
+  // fetch, so a request nobody waits for any more is stopped — the server sees
+  // the connection close and stops its query (workspace rule "No query runs
+  // that nobody needs"). The controllers abort the one before when a newer
+  // one starts, and all of them when the screen goes away.
+  async function call(method, path, body, signal) {
     let res
     try {
-      res = await doFetch(`${base}/factory${path}`, {
+      res = await doFetch(`${base}/factory${path}`, withSignal({
         method,
         headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body)
-      })
+      }, signal))
     } catch (err) {
       if (err && err.body !== undefined && err.status) throw failure(method, path, err.status, err.body, err.message)
       throw err
@@ -52,10 +58,10 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
    * The same call, with a body the browser must describe itself (a FormData's
    * multipart boundary). Nothing sets Content-Type here — see authFetch.
    */
-  async function send(method, path, body) {
+  async function send(method, path, body, signal) {
     let res
     try {
-      res = await doFetch(`${base}/factory${path}`, { method, body })
+      res = await doFetch(`${base}/factory${path}`, withSignal({ method, body }, signal))
     } catch (err) {
       if (err && err.body !== undefined && err.status) throw failure(method, path, err.status, err.body, err.message)
       throw err
@@ -84,6 +90,10 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     if (extra.statements) err.detail = extra.statements.join('\n')
     return err
   }
+  // Only when there is one: a host's fetch that compares init objects, or
+  // spreads them, sees exactly what it saw before.
+  const withSignal = (init, signal) => (signal ? { ...init, signal } : init)
+  const sig = (o) => (o && o.signal) || undefined
   const one = (rows) => (Array.isArray(rows) ? rows[0] : rows)
   const enc = encodeURIComponent
   const query = (params) => {
@@ -93,27 +103,27 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
 
   const api = {
     // screens
-    listScreens: () => call('GET', '/screens'),
-    loadScreen: async (key) => one(await call('GET', `/screens/${enc(key)}`)).document,
-    loadDraft: async (key) => one(await call('GET', `/screens/${enc(key)}?draft=true`)),
-    saveDraft: (doc) => call('PUT', `/screens/${enc(doc.id)}/draft`, { document: doc }),
+    listScreens: (o) => call('GET', '/screens', undefined, sig(o)),
+    loadScreen: async (key, o) => one(await call('GET', `/screens/${enc(key)}`, undefined, sig(o))).document,
+    loadDraft: async (key, o) => one(await call('GET', `/screens/${enc(key)}?draft=true`, undefined, sig(o))),
+    saveDraft: (doc, o) => call('PUT', `/screens/${enc(doc.id)}/draft`, { document: doc }, sig(o)),
     // Changes the screen's table directly. Rejects with err.confirm = [{ column, records }]
     // when a removed field would drop a column; call again with { confirmDrop: [names] }.
     publish: async (doc, options) => one(await call('POST', `/screens/${enc(doc.id)}/publish`, {
       confirmDrop: (options && options.confirmDrop) || [],
       confirmConvert: (options && options.confirmConvert) || []
-    })),
-    listTables: () => call('GET', '/tables'),
+    }, sig(options))),
+    listTables: (o) => call('GET', '/tables', undefined, sig(o)),
     // The app's registered functions a screen's events — and a flow's "let a
     // function decide" — can pick: [{ name, event, description }], never code.
-    listFunctions: () => call('GET', '/functions'),
+    listFunctions: (o) => call('GET', '/functions', undefined, sig(o)),
     // DELETE A FORM'S SCREEN. The design always goes; the table only when it
     // is empty and nothing else describes it — the answer says which
     // happened, and how many records kept it. Refused while another
     // published screen chooses from this form's table.
-    deleteScreen: async (key) => one(await call('DELETE', `/screens/${enc(key)}`)),
+    deleteScreen: async (key, o) => one(await call('DELETE', `/screens/${enc(key)}`, undefined, sig(o))),
     // A new form from its name: { entity, plural? } → { entity, name, source, edit, list } — both screens as drafts.
-    createEntity: async (spec) => one(await call('POST', '/entities', spec)),
+    createEntity: async ({ signal, ...spec } = {}) => one(await call('POST', '/entities', spec, signal)),
 
     // records
     // `belongsTo` + `belongsToId`: a sub-table on a form asks for the rows of
@@ -121,62 +131,62 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     // answers with none — a record that has not been saved yet owns nothing,
     // and showing the whole table there is how somebody edits another
     // record's lines.
-    fetchRecords: ({ screen, belongsTo, belongsToId }) => call('GET', belongsTo
+    fetchRecords: ({ screen, belongsTo, belongsToId, signal }) => call('GET', belongsTo
       ? `/records/${enc(screen)}?belongsTo=${enc(belongsTo)}&belongsToId=${enc(belongsToId == null ? '' : belongsToId)}`
-      : `/records/${enc(screen)}`),
+      : `/records/${enc(screen)}`, undefined, signal),
     // One record, through the screen's get hooks — what Edit opens.
-    fetchRecord: async ({ screen, id }) => one(await call('GET', `/records/${enc(screen)}/${enc(id)}`)),
-    onSave: async (values, { id, screen }) => one(await call('POST', `/records/${enc(screen)}/save`, { id, values })),
-    onDelete: ({ id, screen }) => call('POST', `/records/${enc(screen)}/delete`, { id }),
-    fetchOptions: ({ table }) => call('GET', `/options/${enc(table)}`),
+    fetchRecord: async ({ screen, id, signal }) => one(await call('GET', `/records/${enc(screen)}/${enc(id)}`, undefined, signal)),
+    onSave: async (values, { id, screen, signal }) => one(await call('POST', `/records/${enc(screen)}/save`, { id, values }, signal)),
+    onDelete: ({ id, screen, signal }) => call('POST', `/records/${enc(screen)}/delete`, { id }, signal),
+    fetchOptions: ({ table, signal }) => call('GET', `/options/${enc(table)}`, undefined, signal),
 
     // ROWS A FUNCTION WORKS OUT, for a list with rowsFrom: { rows, counts }.
     // Only what the person typed goes with it — the function is the screen's.
     // `id`: the record the screen is about, when it is about one — this order's tasks.
-    fetchRows: async ({ screen, node, q, filter, pick, kpi, from, to, id }) => one(await call('GET', `/rows/${enc(screen)}${query({ node, q, filter, pick, kpi, from, to, id })}`)),
+    fetchRows: async ({ screen, node, q, filter, pick, kpi, from, to, id, signal }) => one(await call('GET', `/rows/${enc(screen)}${query({ node, q, filter, pick, kpi, from, to, id })}`, undefined, signal)),
     // A RECORD'S FEED: its comments and history, for a feed control: { entries }.
-    fetchFeed: async ({ screen, node, id }) => one(await call('GET', `/feed/${enc(screen)}${query({ node, id })}`)),
+    fetchFeed: async ({ screen, node, id, signal }) => one(await call('GET', `/feed/${enc(screen)}${query({ node, id })}`, undefined, signal)),
     // A RECORD'S DETAILS, for a details panel: { sections, more }; `more` asks for the rest.
-    fetchDetails: async ({ screen, node, id, more }) => one(await call('GET', `/details/${enc(screen)}${query({ node, id, more: more ? 1 : undefined })}`)),
+    fetchDetails: async ({ screen, node, id, more, signal }) => one(await call('GET', `/details/${enc(screen)}${query({ node, id, more: more ? 1 : undefined })}`, undefined, signal)),
     // AN AUTOCOMPLETE'S SUGGESTIONS for what was typed: [{ value, label, sub?, image?, fill? }].
     // The function is the screen's (suggestFrom); only the text goes with it.
-    suggest: async ({ screen, node, q }) => {
-      const out = await call('GET', `/suggest/${enc(screen)}${query({ node, q })}`)
+    suggest: async ({ screen, node, q, signal }) => {
+      const out = await call('GET', `/suggest/${enc(screen)}${query({ node, q })}`, undefined, signal)
       return Array.isArray(out) ? out : []
     },
     // An activity cell's hover box for one row.
-    fetchRowDetails: ({ screen, node, column, id }) => call('GET', `/rows/${enc(screen)}/details${query({ node, column, id })}`),
+    fetchRowDetails: ({ screen, node, column, id, signal }) => call('GET', `/rows/${enc(screen)}/details${query({ node, column, id })}`, undefined, signal),
     // A button's press on one record → { button, message, output }. The
     // server reads the button — its function and parameters — from the
     // published screen; the request names it and carries the note.
-    pressButton: async ({ screen, button, id, note, files, values }) => one(await call('POST', `/buttons/${enc(screen)}/${enc(button)}`, {
+    pressButton: async ({ screen, button, id, note, files, values, signal }) => one(await call('POST', `/buttons/${enc(screen)}/${enc(button)}`, {
       id, ...(note ? { note } : {}), ...(Array.isArray(files) && files.length ? { files } : {}),
       ...(values && Object.keys(values).length ? { values } : {})
-    })),
+    }, signal)),
     // What a checklist in a button's popup offers for one record: [{ id, label, sub?, image? }].
     // The function is the screen's (the field's optionsFrom); the request names the record and the field.
-    buttonOptions: async ({ screen, button, id, field }) => {
-      const out = await call('GET', `/buttons/${enc(screen)}/${enc(button)}/options${query({ id, field })}`)
+    buttonOptions: async ({ screen, button, id, field, signal }) => {
+      const out = await call('GET', `/buttons/${enc(screen)}/${enc(button)}/options${query({ id, field })}`, undefined, signal)
       return Array.isArray(out) ? out : []
     },
     // A file a button's ask.file takes, stored before the press; the press
     // then names it by the path this answers with.
-    uploadButtonFile: async (file, { screen, button }) => {
+    uploadButtonFile: async (file, { screen, button, signal }) => {
       const form = new FormData()
       form.append('file', file)
-      return one(await send('POST', `/buttons/${enc(screen)}/${enc(button)}/files`, form))
+      return one(await send('POST', `/buttons/${enc(screen)}/${enc(button)}/files`, form, signal))
     },
 
     // A file field's upload. The answer's `path` is what the record stores;
     // the file itself is read back through the same route, with auth.
-    uploadFile: async (file, { screen, field }) => {
+    uploadFile: async (file, { screen, field, signal }) => {
       const form = new FormData()
       form.append('file', file)
-      return one(await send('POST', `/files/${enc(screen)}/${enc(field)}`, form))
+      return one(await send('POST', `/files/${enc(screen)}/${enc(field)}`, form, signal))
     },
     fileUrl: (path) => `${base}/factory/files/${String(path).split('/').map(enc).join('/')}`,
     // An attached file's bytes (a picture's preview), when the host said how.
-    readFile: typeof fetchFile === 'function' ? (path) => fetchFile(api.fileUrl(path)) : undefined
+    readFile: typeof fetchFile === 'function' ? (path, o) => (sig(o) ? fetchFile(api.fileUrl(path), { signal: sig(o) }) : fetchFile(api.fileUrl(path))) : undefined
   }
   api.screenProps = { loadScreen: api.loadScreen, onSave: api.onSave, fetchRecords: api.fetchRecords, fetchRecord: api.fetchRecord, onDelete: api.onDelete, fetchOptions: api.fetchOptions, uploadFile: api.uploadFile, fileUrl: api.fileUrl, readFile: api.readFile,
     fetchRows: api.fetchRows, fetchRowDetails: api.fetchRowDetails, fetchFeed: api.fetchFeed, fetchDetails: api.fetchDetails, suggest: api.suggest, pressButton: api.pressButton, uploadButtonFile: api.uploadButtonFile, buttonOptions: api.buttonOptions }

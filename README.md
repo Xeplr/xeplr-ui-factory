@@ -246,6 +246,21 @@ go — eight holidays, a dozen staff.
 - Needs `editScreen` and New among the `actions`; not for rows a function works
   out. In the builder: the list's Actions → **Add several at once**.
 
+### Requests nobody waits for are stopped
+
+Every `createFactoryApi` call takes an optional **`signal`** (an `AbortSignal`) and hands it to your `fetch` — in the call's object (`fetchRows({ screen, node, q, signal })`, `onSave(values, { id, screen, signal })`), or as a last `{ signal }` for the ones that take a key (`loadScreen(key, { signal })`, `publish(doc, { confirmDrop, signal })`, `readFile(path, { signal })` → `fetchFile(url, { signal })`). With no signal the fetch init is exactly what it was. Aborting closes the request, so the server stops its query (workspace rule "No query runs that nobody needs").
+
+The screen controller does the aborting for you:
+
+| place | a newer request aborts the one before when | unmount aborts it |
+|---|---|---|
+| lists (`fetchRecords` / `fetchRows`) | the search, chip, pick, KPI, dates, record or `reloadKey` change | yes |
+| table dropdown options (`fetchOptions`) | the option fields change | yes |
+| feed (`fetchFeed`), details (`fetchDetails`, its "More") | the record changes / "More" is asked again | yes |
+| autocomplete (`suggest`), hover box (`fetchRowDetails`), checklist (`buttonOptions`) | the next one is asked in the same field / column / checklist | yes |
+
+A front-end hook's `get({ many: true, … })` receives the list's `signal` too — pass it on if your hook fetches. An aborted request rejects with `name: 'AbortError'`; `isAbortError(err)` (from `@xeplr/ui-factory/model`) tells it apart, and the controllers never show it as an error. `createRequestSlots()` is the React-free helper behind it: `start(key)` → a signal (aborting the one before under `key`), `finish(key, signal)`, `abortAll()`.
+
 ## Identifier — the number or code a record is known by
 
 Every record already has a key: 25 characters, made on save, never an

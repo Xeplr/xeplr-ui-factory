@@ -21,7 +21,8 @@ Model (React-free, `@xeplr/ui-factory/model` = `src/model.js` re-exports):
 - `buttons.js`, `suggest.js`, `feed.js`, `details.js`, `tiles.js`, `listRows.js` (row menus), `listRange.js` (date presets), `events.js`, `tones.js`
 - `generate.js` (`screenFromSpec`, `screensFromSpec`), `scaffold.js` (`scaffoldEntity`), `presets.js` (ready-made fields), `masters.js`, `bulk.js` (paste grid)
 - `tableSchema.js` — form → table: `tableForScreen`, `planTableChange`, `migrationFor`, `diffTables`
-- `remote.js` — `createFactoryApi({ fetch, fetchFile, base })` → `/factory/*` calls + `screenProps` / `builderProps` bundles
+- `remote.js` — `createFactoryApi({ fetch, fetchFile, base })` → `/factory/*` calls + `screenProps` / `builderProps` bundles; every call takes an optional `signal` (in its object, or a last `{ signal }`) passed to fetch only when given
+- `requests.js` — `createRequestSlots()` (`start(key)` aborts the request before in that place, `finish`, `abortAll`), `isAbortError`; hook `useRequestSlots.js` aborts all on unmount
 - `flows.js` (`createFlowsApi` → `runnerProps`/`builderProps`), `screenSource.js` (screens for ui-workflow), `pagesInventory.js` (ui/pages.json web-only check), `phoneMenu.js`, `urlState.js`, `propertyPath.js`, `portalHost.js`
 Controllers (hooks, no JSX):
 - `useFactoryScreen.js` — the big one: values, dirty/Save, options, lists, popups, buttons, subforms; composes `useFeeds.js`, `useRecordDetails.js`, `useFilePreview.js`, `useUrlPlaces.js`
@@ -65,9 +66,10 @@ Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, cont
 - Field names are column names (`tableSchema.js`); names in `lockedNames` are read-only; `STANDARD_COLUMNS` are reserved.
 - Validation layer here is `validateDocument` on the document, not a selector check on a custom design.
 - `remote.js` accepts both a `window.fetch` (Response) and `authFetch` (parsed body); keep both paths.
+- No request runs for nobody (workspace rule): a new server call in `remote.js` takes `signal`; a controller that reads gives each effect run its own `AbortController` (aborted in the cleanup = newer request or unmount) or uses `useRequestSlots` for per-place calls (suggest, hover, checklist, details "More"). Not yet: `loadScreen` in `useScreenDocument`/`useFeeds`/popups, builder calls.
 - Popups portal into the `xeplr-theme-*` wrapper (`portalHost`), not `<body>`, to keep the theme.
 
 ## Test
 - `npm test` — runs each `test/*.test.js` as a plain node script (no framework, no services); `phone.check.js` is excluded.
-- Key files: `model.test.js` (document/values/schema), `buttons.test.js`, `table.test.js` (tableSchema), `feed`/`details`/`tiles`/`files`/`ask*`/`checklist`/`choice`/`autocomplete`/`tags`/`scan` tests (their model files), `flow.test.js`, `remote.test.js` (canned replies for both fetch kinds), `native.test.js` (import graph of `./native`), `urlState.test.js` (MemoryRouter via `react-dom/server`), `cli.test.js`.
+- Key files: `model.test.js` (document/values/schema), `buttons.test.js`, `table.test.js` (tableSchema), `feed`/`details`/`tiles`/`files`/`ask*`/`checklist`/`choice`/`autocomplete`/`tags`/`scan` tests (their model files), `flow.test.js`, `remote.test.js` (canned replies for both fetch kinds), `abort.test.js` (every call passes `signal`; controllers via `react-test-renderer`: newer aborts older, unmount aborts), `native.test.js` (import graph of `./native`), `urlState.test.js` (MemoryRouter via `react-dom/server`), `cli.test.js`.
 - `npm run test:phone` — Playwright (`npx playwright install chromium-headless-shell` once); starts the `dev/` app and checks 360/390/430/1280px layouts. Run before releasing render changes.
