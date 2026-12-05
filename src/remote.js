@@ -159,8 +159,9 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     // A button's press on one record → { button, message, output }. The
     // server reads the button — its function and parameters — from the
     // published screen; the request names it and carries the note.
-    pressButton: async ({ screen, button, id, note, files, values, signal }) => one(await call('POST', `/buttons/${enc(screen)}/${enc(button)}`, {
-      id, ...(note ? { note } : {}), ...(Array.isArray(files) && files.length ? { files } : {}),
+    // `entry`: the feed entry a feed's entry button was pressed on.
+    pressButton: async ({ screen, button, id, note, files, values, entry, signal }) => one(await call('POST', `/buttons/${enc(screen)}/${enc(button)}`, {
+      id, ...(entry ? { entry } : {}), ...(note ? { note } : {}), ...(Array.isArray(files) && files.length ? { files } : {}),
       ...(values && Object.keys(values).length ? { values } : {})
     }, signal)),
     // What a checklist in a button's popup offers for one record: [{ id, label, sub?, image? }].

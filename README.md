@@ -931,6 +931,22 @@ title to write a comment. Palette: **Data → Comments & history**.
   in the task's `beforeSave`). Once converted, the comment shows
   "✓ Became …", which opens the record in `openScreen` (just shown without it).
   The feed asks again when the popup closes.
+- **A button on a comment** — "Notify team" — `entryButtons`: buttons exactly
+  as a [buttons panel](#buttons--a-function-and-its-parameters)'s (a
+  registered function, event `button`, its `params`, `ask` first), drawn on
+  the right of each comment **that offers them**. The feed's function decides,
+  per entry: `buttons: ['notify']` — the ids of the feed's `entryButtons` this
+  entry shows (at most 5; an id the feed has not is ignored).
+  ```json
+  "entryButtons": [{ "id": "notify", "label": "Notify team", "action": "notifyTeamOfComment",
+    "ask": { "title": "Notify a team", "fields": [{ "name": "teamId", "label": "Team", "type": "choice", "required": true, "optionsFrom": "teamChoices" }] } }]
+  ```
+  A press runs on the server on **the screen's record**, naming the entry
+  (`POST /factory/buttons/:screen/:button` with `{ id, entry }`). The server
+  asks the feed's function again and refuses (409) an entry that no longer
+  offers the button; the function gets the entry, as the feed drew it, in
+  `system.entry`. Its `message` shows under the comment. Ids are unique across
+  the screen's buttons. On a phone, the same buttons under the comment.
 - **`eventsSwitch`** shows a "Comments only" switch when there are events.
   **`refreshEvery`** (seconds, from 10) asks again — for "2h ago". It also asks
   again after a post and whenever `reloadKey` changes.

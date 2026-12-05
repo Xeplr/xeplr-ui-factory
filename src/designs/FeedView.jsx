@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { boxStyle, fieldStyle } from './styles.js'
 import { filePicker, isImageFile } from '../controls.js'
 import { initials } from '../feed.js'
+import { RunButton } from './ButtonsView.jsx'
 import { fileLabel as fileName } from '../values.js'
 import { useFilePreview } from '../useFilePreview.js'
 
@@ -13,6 +14,9 @@ import { useFilePreview } from '../useFilePreview.js'
 // On the canvas (design) it shows what it will look like, with no entries.
 
 export default function FeedView({ node, design, feed }) {
+  // A feed entry's button (entryButtons), while it is asked or pressed; and the entry last pressed on, for its message.
+  const [running, setRunning] = useState(null)
+  const [ranOn, setRanOn] = useState(null)
   const p = node.props || {}
   const style = { ...fieldStyle(p.style), ...boxStyle(p.style) }
 
@@ -50,8 +54,11 @@ export default function FeedView({ node, design, feed }) {
         )}
         {feed.entries.map((e) => (e.kind === 'event'
           ? <EventRow key={e.id} entry={e} />
-          : <CommentRow key={e.id} entry={e} readFile={feed.readFile} convert={feed.convert} />))}
+          : <CommentRow key={e.id} entry={e} readFile={feed.readFile} convert={feed.convert}
+              panel={feed.entryPanel ? feed.entryPanel(e) : null} ranHere={ranOn === e.id}
+              onRun={(button, panel) => { setRanOn(e.id); setRunning({ button, panel }) }} />))}
       </div>
+      {running && <RunButton button={running.button} panel={running.panel} onClose={() => setRunning(null)} />}
       {feed.compose && p.order === 'oldest' && <Compose node={node} compose={feed.compose} />}
     </div>
   )
@@ -71,8 +78,19 @@ function ConvertAction({ entry, convert }) {
   return <button type="button" className="xeplr-factory-secondary xeplr-factory-feed-convert" onClick={() => convert.start(entry)}>{convert.label}</button>
 }
 
-function CommentRow({ entry, readFile, convert }) {
+// A comment's own buttons (the feed's entryButtons it offers): "Notify team".
+function EntryButtons({ panel, onRun }) {
+  if (!panel || !panel.buttons.length) return null
+  return panel.buttons.map((b) => (
+    <button key={b.id} type="button" disabled={b.disabled || panel.pressing === b.id}
+      className={`xeplr-factory-feed-convert ${b.variant === 'danger' ? 'xeplr-factory-danger' : b.variant === 'primary' ? 'xeplr-factory-primary' : 'xeplr-factory-secondary'}`}
+      onClick={() => onRun(b, panel)}>{panel.pressing === b.id ? `${b.label}…` : b.label}</button>
+  ))
+}
+
+function CommentRow({ entry, readFile, convert, panel, ranHere, onRun }) {
   const name = entry.author ? entry.author.name : ''
+  const note = ranHere && panel && panel.note && panel.buttons.some((b) => b.id === panel.note.button) ? panel.note : null
   return (
     <div className="xeplr-factory-feed-comment">
       <span className="xeplr-factory-feed-avatar" aria-hidden="true">{initials(name)}</span>
@@ -81,8 +99,12 @@ function CommentRow({ entry, readFile, convert }) {
           {name && <strong>{name}</strong>}
           {entry.author && entry.author.badge && <span className="xeplr-factory-feed-badge">{entry.author.badge}</span>}
           {entry.at && <span className="xeplr-factory-feed-at">{entry.at}</span>}
-          <ConvertAction entry={entry} convert={convert} />
+          <span className="xeplr-factory-feed-actions">
+            <EntryButtons panel={panel} onRun={onRun} />
+            <ConvertAction entry={entry} convert={convert} />
+          </span>
         </div>
+        {note && <div className={`xeplr-factory-feed-note${note.kind === 'error' ? ' xeplr-factory-feed-error' : ''}`} role={note.kind === 'error' ? 'alert' : 'status'}>{note.text}</div>}
         {entry.sub && <div className="xeplr-factory-feed-sub">{entry.sub}</div>}
         {entry.text && <div className="xeplr-factory-feed-text">{entry.text}</div>}
         {entry.files.length > 0 && (

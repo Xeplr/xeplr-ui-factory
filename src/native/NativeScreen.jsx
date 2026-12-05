@@ -184,7 +184,7 @@ function Control({ node, ctrl, host, props }) {
     case 'tiles':
       return <NativeTiles node={node} tiles={ctrl.tilesFor ? ctrl.tilesFor(node) : null} />
     case 'feed':
-      return <NativeFeed node={node} feed={ctrl.feedFor ? { ...ctrl.feedFor(node), readFile: ctrl.readFile } : null} host={host} />
+      return <NativeFeed node={node} feed={ctrl.feedFor ? { ...ctrl.feedFor(node), readFile: ctrl.readFile, entryPanel: ctrl.entryButtonsFor ? (entry) => ctrl.entryButtonsFor(node, entry) : null } : null} host={host} />
     case 'stepper':
       return <Steps node={node} ctrl={ctrl} />
     case 'table':

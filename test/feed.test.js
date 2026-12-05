@@ -4,7 +4,8 @@
 // Plain script: prints its checks, exits non-zero on failure. No framework.
 import {
   validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes,
-  FEED_EVENT, MAX_FEED_ENTRIES, entriesOf, shownEntries, initials, composeValues, convertParams, CONTROLS
+  FEED_EVENT, MAX_FEED_ENTRIES, entriesOf, shownEntries, initials, composeValues, convertParams, CONTROLS,
+  entryButtonsOf, buttonById, MAX_ENTRY_BUTTONS
 } from '../src/model.js'
 
 const results = []
@@ -64,7 +65,7 @@ console.log('what an answer becomes')
     null, 'text'
   ] })
   check('the entries a renderer can draw, in order; the rest dropped', same(out.map((e) => e.id), ['1', 'e1', 'only-file', 'odd']), JSON.stringify(out.map((e) => e.id)))
-  check('a comment keeps its writer, badge, when and files with a path', same(out[0], { id: '1', kind: 'comment', text: 'Gift wrap please', author: { name: 'Riya Shah', badge: 'Packing' }, at: 'Today, 4:00 pm', files: [{ path: 'orders/a1__wrap.jpg', name: 'wrap.jpg' }], sub: null, convert: null, converted: null }), JSON.stringify(out[0]))
+  check('a comment keeps its writer, badge, when and files with a path', same(out[0], { id: '1', kind: 'comment', text: 'Gift wrap please', author: { name: 'Riya Shah', badge: 'Packing' }, at: 'Today, 4:00 pm', files: [{ path: 'orders/a1__wrap.jpg', name: 'wrap.jpg' }], sub: null, buttons: [], convert: null, converted: null }), JSON.stringify(out[0]))
   check('an event keeps its kind', out[1].kind === 'event' && out[1].author.name === 'Amit' && out[1].author.badge === null)
   check('an unknown kind is a comment; an author with no name is none', out[3].kind === 'comment' && out[3].author === null)
   check('a bare list is accepted too', entriesOf([{ id: 'a', text: 'x' }]).length === 1)
@@ -115,6 +116,27 @@ console.log('turning a comment into a task')
   check('already converted: not again', convertParams(CONVERT, 'o7', { ...can, converted: { id: '1' } }) === null)
   check('no record, or a feed that does not convert: nothing', convertParams(CONVERT, null, can) === null && convertParams(null, 'o7', can) === null)
   check('an entry the function did not offer: nothing', convertParams(CONVERT, 'o7', did) === null)
+}
+
+console.log('buttons on an entry — entryButtons')
+{
+  const NOTIFY = { id: 'notify', label: 'Notify team', action: 'notifyTeamOfComment', ask: { title: 'Notify which team?' } }
+  const { doc, node } = screen({ compose: COMPOSE, entryButtons: [NOTIFY] })
+  check('a feed with a button on its entries: valid', errs(doc).length === 0, errs(doc).join('; '))
+  check('a press finds it by id, on the feed', buttonById(doc, 'notify') && buttonById(doc, 'notify').node.type === 'feed')
+  const bad = errs(screen({ entryButtons: [{ id: 'x', label: 'X' }] }).doc)
+  check('a button with no function: refused, under entryButtons', bad.some((x) => x.startsWith('nodes[0].props.entryButtons[0].action')), bad.join('; '))
+  const twice = errs(screen({ entryButtons: [NOTIFY, NOTIFY] }).doc)
+  check('two with one id: refused', twice.some((x) => x.includes('already the id')), twice.join('; '))
+  check('not a list: refused', errs(screen({ entryButtons: 'notify' }).doc).some((x) => x.includes('props.entryButtons')))
+  const [offered, plain] = entriesOf([
+    { id: 'c1', text: 'hi', buttons: ['notify', 42, '', 'gone', 'a', 'b', 'c', 'd'] },
+    { id: 'c2', text: 'hello' }
+  ])
+  check('an entry keeps the ids it offers, text only, at most ' + MAX_ENTRY_BUTTONS, same(offered.buttons, ['notify', 'gone', 'a', 'b', 'c']))
+  check('one that offers none: none', same(plain.buttons, []))
+  check('shown: the feed\'s buttons the entry offers — one it names that the feed has not, never', same(entryButtonsOf(node, offered).map((b) => b.id), ['notify']))
+  check('...and none on an entry that offers none', entryButtonsOf(node, plain).length === 0 && entryButtonsOf(null, offered).length === 0)
 }
 
 const failed = results.filter(([, ok]) => !ok)

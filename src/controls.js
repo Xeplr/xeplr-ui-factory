@@ -838,7 +838,7 @@ CONTROLS.feed = {
   input: false,
   defaultSize: { w: 0.92, h: 0.5 },
   defaults: { title: 'Comments', order: 'newest' },
-  props: ['title', 'entriesFrom', 'compose', 'convert', 'order', 'eventsSwitch', 'refreshEvery', 'empty', 'style'],
+  props: ['title', 'entriesFrom', 'compose', 'convert', 'entryButtons', 'order', 'eventsSwitch', 'refreshEvery', 'empty', 'style'],
   validation: [],
   styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
   properties: [

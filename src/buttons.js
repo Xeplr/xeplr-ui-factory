@@ -119,11 +119,12 @@ export function screenButtons(doc) {
   return ((doc && doc.nodes) || []).flatMap((node) => nodeButtons(node).map((button) => ({ node, button })))
 }
 
-/** A node's buttons: a panel's, or a list's row menu entries that run a function (listRows.js). */
+/** A node's buttons: a panel's, a list's row menu entries that run a function (listRows.js), or a feed's buttons on its entries (feed.js). */
 export function nodeButtons(node) {
   if (!node) return []
   if (node.type === 'buttons') return (node.props && node.props.buttons) || []
   if (node.type === 'list') return rowMenuButtons(node)
+  if (node.type === 'feed') return (node.props && Array.isArray(node.props.entryButtons) && node.props.entryButtons) || []
   return []
 }
 
