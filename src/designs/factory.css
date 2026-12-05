@@ -1175,7 +1175,10 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
 .xeplr-factory-feed-badge { font-size: .8em; padding: 1px 7px; border-radius: 999px; color: var(--xf-muted); background: var(--xf-hover); }
 .xeplr-factory-feed-at { font-size: .85em; color: var(--xf-muted); white-space: nowrap; }
 .xeplr-factory-feed-sub { font-size: .85em; color: var(--xf-muted); }
-.xeplr-factory-feed-convert { margin-left: auto; align-self: center; font-size: .85em; padding: 2px 10px; }
+.xeplr-factory-feed-convert { align-self: center; font-size: .85em; padding: 2px 10px; }
+/* A comment's buttons on its right: its own (entryButtons), then Convert. */
+.xeplr-factory-feed-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.xeplr-factory-feed-note { font-size: .85em; color: var(--xf-muted, inherit); margin-top: 2px; }
 .xeplr-factory-feed-converted {
   margin-left: auto; align-self: center; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: inherit; font-size: .85em; padding: 2px 10px; border-radius: 999px;

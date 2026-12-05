@@ -199,7 +199,14 @@ export function validateDocument(doc, controls = CONTROLS) {
     if (node.type === 'list') checkList(props, doc, at, err, buttonIds)
     if (node.type === 'buttons') checkButtons(props, at, err, buttonIds)
     if (node.type === 'subform') checkSubform(props, doc, at, err)
-    if (node.type === 'feed') checkFeed(props, doc, at, err)
+    if (node.type === 'feed') {
+      checkFeed(props, doc, at, err)
+      // A button on each entry the function says offers it: checked as a buttons panel's are, its id unique on the screen.
+      if (props.entryButtons !== undefined) {
+        if (!Array.isArray(props.entryButtons)) err(`${at}.props.entryButtons`, 'must be a list of buttons — e.g. [{ id, label, action }] — shown on the entries that offer them')
+        else checkButtons({ buttons: props.entryButtons }, at, (path, msg) => err(path.replace(`${at}.props.buttons`, `${at}.props.entryButtons`), msg), buttonIds)
+      }
+    }
     if (node.type === 'tiles') {
       if (props.title !== undefined && typeof props.title !== 'string') err(`${at}.props.title`, 'must be a string')
       if (props.exclude !== undefined && !(Array.isArray(props.exclude) && props.exclude.every((k) => nonEmptyString(k)))) {

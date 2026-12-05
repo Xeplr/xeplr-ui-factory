@@ -86,6 +86,8 @@ export function entriesOf(out) {
       at: text(e.at) || null,
       files,
       sub: text(e.sub) || null,
+      // The feed's entryButtons this entry offers, by id — the function decides, per entry.
+      buttons: Array.isArray(e.buttons) ? e.buttons.filter((b) => typeof b === 'string' && b).slice(0, MAX_ENTRY_BUTTONS) : [],
       convert: convertOf(e.convert),
       converted: e.converted && typeof e.converted === 'object' && text(e.converted.id)
         ? { id: text(e.converted.id), text: text(e.converted.text) || null }
@@ -153,6 +155,16 @@ export function composeValues(compose, recordId, typed, filePath) {
  * — all but `entriesFrom`, a function name, which validateDocument checks with
  * the other function names.
  */
+/** At most this many of the feed's buttons on one entry. */
+export const MAX_ENTRY_BUTTONS = 5
+
+/** The buttons an entry shows: the feed's entryButtons it offers (entry.buttons), in the feed's order. */
+export function entryButtonsOf(node, entry) {
+  const list = (node && node.props && Array.isArray(node.props.entryButtons)) ? node.props.entryButtons : []
+  const offered = (entry && Array.isArray(entry.buttons)) ? entry.buttons : []
+  return list.filter((b) => b && offered.includes(b.id))
+}
+
 export function feedProblems(props, at) {
   const out = []
   const err = (path, message) => out.push({ path, message })

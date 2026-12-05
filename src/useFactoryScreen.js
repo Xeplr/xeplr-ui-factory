@@ -8,6 +8,7 @@ import { useUrlSteps, useUrlListQuery, useUrlOpen } from './useUrlPlaces.js'
 import { openableScreens } from './urlState.js'
 import { buttonShown, buttonDisabled, buttonPressed } from './buttons.js'
 import { rowMenuButtons } from './listRows.js'
+import { entryButtonsOf } from './feed.js'
 import { tilesOf } from './tiles.js'
 import { resolveRange, rangePresets, dayOf } from './listRange.js'
 import { suggestionsOf, shouldSuggest, pickValues, MAX_SUGGEST_QUERY, isTagField } from './suggest.js'
@@ -1048,7 +1049,8 @@ export function useFactoryScreen({
   const buttonRecord = useMemo(() => ({ ...(record || {}), ...values, [recordKey]: recordId }), [record, values, recordKey, recordId])
   // A panel of buttons on ONE record: this screen's (a buttons control), or a
   // row's (a list's run entries in its "…" menu — the row's id is the record).
-  const panelFor = useCallback((list, rec, id) => ({
+  // `entry`: a feed entry the buttons are on (a feed's entryButtons) — its id goes with the press.
+  const panelFor = useCallback((list, rec, id, entry) => ({
     record: rec,
     buttons: (list || [])
       .filter((b) => buttonShown(b, rec))
@@ -1078,7 +1080,7 @@ export function useFactoryScreen({
       setPressing(b.id)
       setButtonNote(null)
       try {
-        const result = await pressRef.current({ screen: doc.id, button: b.id, id, note: typed, files, values })
+        const result = await pressRef.current({ screen: doc.id, button: b.id, id, note: typed, files, values, ...(entry ? { entry: entry.id } : {}) })
         setButtonNote({ kind: 'done', text: (result && result.message) || `${b.label} — done`, button: b.id })
         setListVersion((v) => v + 1)
         if (buttonDoneRef.current) buttonDoneRef.current({ button: b, result, record: rec })
@@ -1094,6 +1096,8 @@ export function useFactoryScreen({
   const buttonsFor = useCallback((node) => panelFor((node.props && node.props.buttons) || [], buttonRecord, recordId), [panelFor, buttonRecord, recordId])
   /** A row's "…" buttons (a list's rowMenu run entries), pressed on that row's record. */
   const rowButtonsFor = useCallback((node, row) => panelFor(rowMenuButtons(node), row || {}, row ? row[recordKey] : undefined), [panelFor, recordKey])
+  /** A feed entry's buttons (the feed's entryButtons it offers), pressed on the screen's record with the entry named. */
+  const entryButtonsFor = useCallback((node, entry) => panelFor(entryButtonsOf(node, entry), buttonRecord, recordId, entry), [panelFor, buttonRecord, recordId])
 
   // MENU TILES (tiles.js): the app's menu, handed in, without the keys the
   // control leaves out; a tile pressed is the app's to go to.
@@ -1150,6 +1154,7 @@ export function useFactoryScreen({
     buttonsFor,
     rowButtonsFor,
     feedFor,
+    entryButtonsFor,
     detailsFor,
     deleteRecord,
     recordKey,

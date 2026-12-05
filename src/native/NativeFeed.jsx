@@ -11,10 +11,14 @@ import { useStoredPicture } from './inputs.jsx'
 import { toneOf, useNativeTheme } from './theme.js'
 import { initials } from '../feed.js'
 import { fileLabel } from '../values.js'
+import { NativeRunButton } from './NativeButtons.jsx'
 
 export default function NativeFeed({ node, feed, host }) {
   const t = useNativeTheme()
   const p = node.props || {}
+  // A comment's own button (the feed's entryButtons), while it is asked or pressed; the comment last pressed on.
+  const [running, setRunning] = useState(null)
+  const [ranOn, setRanOn] = useState(null)
   if (!feed) return null
   const compose = feed.compose && p.order !== 'oldest' ? <Compose compose={feed.compose} host={host} /> : null
   return (
@@ -37,15 +41,19 @@ export default function NativeFeed({ node, feed, host }) {
       {!feed.waiting && !feed.error && !feed.loading && !feed.entries.length ? <Text style={{ color: t.muted, paddingVertical: 8 }}>{p.empty || 'Nothing here yet.'}</Text> : null}
       {feed.entries.map((e) => (e.kind === 'event'
         ? <EventRow key={e.id} entry={e} />
-        : <CommentRow key={e.id} entry={e} readFile={feed.readFile} convert={feed.convert} />))}
+        : <CommentRow key={e.id} entry={e} readFile={feed.readFile} convert={feed.convert}
+            panel={feed.entryPanel ? feed.entryPanel(e) : null} ranHere={ranOn === e.id}
+            onRun={(button, panel) => { setRanOn(e.id); setRunning({ button, panel }) }} />))}
       {feed.compose && p.order === 'oldest' ? <Compose compose={feed.compose} host={host} /> : null}
+      {running ? <NativeRunButton button={running.button} panel={running.panel} host={host} onClose={() => setRunning(null)} /> : null}
     </View>
   )
 }
 
-function CommentRow({ entry, readFile, convert }) {
+function CommentRow({ entry, readFile, convert, panel, ranHere, onRun }) {
   const t = useNativeTheme()
   const name = entry.author ? entry.author.name : ''
+  const note = ranHere && panel && panel.note && panel.buttons.some((b) => b.id === panel.note.button) ? panel.note : null
   return (
     <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.border }}>
       <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: toneOf(t, 'accent').bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -60,7 +68,14 @@ function CommentRow({ entry, readFile, convert }) {
         {entry.sub ? <Text style={{ color: t.muted, fontSize: 13 }}>{entry.sub}</Text> : null}
         {entry.text ? <Text style={{ color: t.ink, fontSize: 15, marginTop: 2 }} selectable>{entry.text}</Text> : null}
         {entry.files.map((f) => <Attachment key={f.path} file={f} readFile={readFile} />)}
-        {convert ? <Convert entry={entry} convert={convert} /> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {panel ? panel.buttons.map((b) => (
+            <Btn key={b.id} label={panel.pressing === b.id ? `${b.label}…` : b.label} small disabled={b.disabled || panel.pressing === b.id}
+              onPress={() => onRun(b, panel)} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+          )) : null}
+          {convert ? <Convert entry={entry} convert={convert} /> : null}
+        </View>
+        {note ? <Text style={{ color: note.kind === 'error' ? t.danger : t.muted, fontSize: 13, marginTop: 4 }}>{note.text}</Text> : null}
       </View>
     </View>
   )
