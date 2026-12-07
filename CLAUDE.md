@@ -20,6 +20,7 @@ Model (React-free, `@xeplr/ui-factory/model` = `src/model.js` re-exports):
 - `values.js` — `initialValues`, `parseInput`, `validateValues`, `formSchema` (→ `@xeplr/schema-handler`), `saveState`, `listColumns`, `resolveBinding` (`{params.x}`), `generateCode`
 - `buttons.js`, `suggest.js`, `feed.js`, `details.js`, `tiles.js`, `listRows.js` (row menus), `listRange.js` (date presets), `events.js`, `tones.js`
 - `generate.js` (`screenFromSpec`, `screensFromSpec`), `scaffold.js` (`scaffoldEntity`), `presets.js` (ready-made fields), `masters.js`, `bulk.js` (paste grid)
+- `email.js` — the EMAIL document (`kind: 'xeplr-email'`, blocks top to bottom, not the canvas): `EMAIL_BLOCKS` (heading, text, image, button, divider, space, columns; each `html`/`text`/`check`), `withBlocks` (host blocks, e.g. the suite's Form), edits (`createEmail`, `addBlock`, `setBlockProps`, `moveBlock`, `removeBlock`, `copyBlock`), `validateEmail` (also via `validateDocument`), `emailHtml` (→ subject/preheader/html/text, `{{values}}` left for `@xeplr/email`), `emailWarnings` (hand-written HTML)
 - `tableSchema.js` — form → table: `tableForScreen`, `planTableChange`, `migrationFor`, `diffTables`
 - `remote.js` — `createFactoryApi({ fetch, fetchFile, base })` → `/factory/*` calls + `screenProps` / `builderProps` bundles; every call takes an optional `signal` (in its object, or a last `{ signal }`) passed to fetch only when given
 - `requests.js` — `createRequestSlots()` (`start(key)` aborts the request before in that place, `finish`, `abortAll`), `isAbortError`; hook `useRequestSlots.js` aborts all on unmount
@@ -57,6 +58,7 @@ Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, cont
 - Form → table / publish plan → `tableSchema.js`
 - URL state keys → `urlState.js` + `useUrlPlaces.js`
 - What the apps' guard asks about (tags, folders) → `uiGuard.js` → `WEB_CONTROLS`/`PHONE_CONTROLS`, `guardChange()`; what the pre-commit refuses → `bin/xeplr-factory.js` `pages --check`
+- An email block, or what the email HTML looks like → `email.js` → `EMAIL_BLOCKS`; keep `test/email.check.js` (browser) passing
 - Phone menu → `phoneMenu.js`; phone host abilities → `native/host.jsx`
 
 ## Rules and traps
@@ -68,9 +70,10 @@ Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, cont
 - Validation layer here is `validateDocument` on the document, not a selector check on a custom design.
 - `remote.js` accepts both a `window.fetch` (Response) and `authFetch` (parsed body); keep both paths.
 - No request runs for nobody (workspace rule): a new server call in `remote.js` takes `signal`; a controller that reads gives each effect run its own `AbortController` (aborted in the cleanup = newer request or unmount) or uses `useRequestSlots` for per-place calls (suggest, hover, checklist, details "More"). Not yet: `loadScreen` in `useScreenDocument`/`useFeeds`/popups, builder calls.
+- Email HTML: tables + inline styles only — no `<style>`, media query, flexbox or positioning (Outlook draws through Word; Gmail apps drop `<style>`); columns stack by inline-block widths. `emailWarnings(emailHtml(...).html)` must stay empty. `{{values}}` are NOT filled here.
 - Popups portal into the `xeplr-theme-*` wrapper (`portalHost`), not `<body>`, to keep the theme.
 
 ## Test
 - `npm test` — runs each `test/*.test.js` as a plain node script (no framework, no services); `phone.check.js` is excluded.
-- Key files: `model.test.js` (document/values/schema), `buttons.test.js`, `table.test.js` (tableSchema), `feed`/`details`/`tiles`/`files`/`ask*`/`checklist`/`choice`/`autocomplete`/`tags`/`scan` tests (their model files), `flow.test.js`, `remote.test.js` (canned replies for both fetch kinds), `abort.test.js` (every call passes `signal`; controllers via `react-test-renderer`: newer aborts older, unmount aborts), `native.test.js` (import graph of `./native`), `urlState.test.js` (MemoryRouter via `react-dom/server`), `cli.test.js`, `guard.test.js` (the guard as Claude Code runs it: hook JSON on stdin, real files; `pages --check`).
-- `npm run test:phone` — Playwright (`npx playwright install chromium-headless-shell` once); starts the `dev/` app and checks 360/390/430/1280px layouts. Run before releasing render changes.
+- Key files: `model.test.js` (document/values/schema), `buttons.test.js`, `table.test.js` (tableSchema), `feed`/`details`/`tiles`/`files`/`ask*`/`checklist`/`choice`/`autocomplete`/`tags`/`scan` tests (their model files), `flow.test.js`, `remote.test.js` (canned replies for both fetch kinds), `abort.test.js` (every call passes `signal`; controllers via `react-test-renderer`: newer aborts older, unmount aborts), `native.test.js` (import graph of `./native`), `urlState.test.js` (MemoryRouter via `react-dom/server`), `cli.test.js`, `email.test.js` (email document, checks, HTML, host blocks), `guard.test.js` (the guard as Claude Code runs it: hook JSON on stdin, real files; `pages --check`).
+- `npm run test:phone` — Playwright; also `test/email.check.js` (an email at 800/375/320px: no sideways scroll, columns stack, aligned, 16px text, 44px buttons); (`npx playwright install chromium-headless-shell` once); starts the `dev/` app and checks 360/390/430/1280px layouts. Run before releasing render changes.
