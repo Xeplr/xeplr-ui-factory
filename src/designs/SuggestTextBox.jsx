@@ -7,7 +7,7 @@ import { useSuggestText } from '../useSuggestText.js'
  * suggests for the word at the cursor: each line its label, a line under it
  * (`sub`) and what kind it is (`kind`, e.g. "value", "column", "asked before").
  *
- * props: value, onChange(text), onEnter(), suggest(text, caret, { signal }),
+ * props: value, onChange(text), onEnter(), onTake(item, { text, caret }), suggest(text, caret, { signal }),
  *        placeholder, minChars, lines, multiline, disabled, autoFocus, ariaLabel, className
  * Classes `xeplr-suggest-*` (styles in factory.css), so a host can restyle it.
  */

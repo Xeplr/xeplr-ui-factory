@@ -822,6 +822,10 @@ what was inserted (`contains()` → between the brackets).
 - ↑ ↓ move, Enter or Tab takes the highlighted one, Esc closes; Enter with no
   list open is `onEnter` (Shift+Enter stays a new line). At most `max` (12) are shown.
 - `multiline` makes it a textarea. Classes `xeplr-suggest-*`.
+- **`onTake(item, { text, caret })`** — a suggestion was taken: the whole item
+  you gave, your own fields included. Use it when what was picked means more
+  than its text: Ask's values carry their column, so "Grevenbroich" picked as
+  a city goes with the question as a city, not as an unknown word.
 - The parts, for your own design: `useSuggestText(props)` (the controller) and,
   React-free from `@xeplr/ui-factory/model`, `wordAt`, `takeSuggestion`,
   `shouldSuggestWord`, `suggestionsList`.
