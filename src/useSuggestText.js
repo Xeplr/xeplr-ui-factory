@@ -7,7 +7,12 @@ import { shouldSuggestWord, suggestionsList, takeSuggestion } from './suggestTex
  * is the HOST's — it returns [{ insert, label, sub, kind, replace }] — asked
  * after a pause; a newer request (or leaving) aborts the one before.
  *
- * opts: { value, onChange, onEnter, suggest, minChars = 2, lines = false, delayMs = 180, max = 12 }
+ * opts: { value, onChange, onEnter, onTake, suggest, minChars = 2, lines = false, delayMs = 180, max = 12 }
+ *
+ * `onTake(item, { text, caret })`: a suggestion was taken — the WHOLE item the
+ * host gave (its own fields too, e.g. which column a value came from), and the
+ * text it made. The text alone cannot say what was meant: "Grevenbroich" typed
+ * and "Grevenbroich" picked as a city read the same.
  */
 export function useSuggestText(opts) {
   const o = opts || {}
@@ -48,8 +53,9 @@ export function useSuggestText(opts) {
     setItems([]); setOpen(false)
     if (o.onChange) o.onChange(out.text)
     setCaret(out.caret)
+    if (o.onTake) o.onTake(item, out)
     return out
-  }, [o.value, o.onChange, caret, stop])
+  }, [o.value, o.onChange, o.onTake, caret, stop])
 
   /** Keys: ↑ ↓ move, Enter or Tab takes the highlighted one, Esc closes; Enter with nothing open is the host's onEnter. */
   const key = useCallback((e) => {
