@@ -1656,8 +1656,14 @@ const { subject, preheader, html, text } = emailHtml(doc)
 | `space` | `height` | empty space |
 | `columns` | `columns: [{ blocks }]` (2–3), `gap` | side by side, stacked on a phone; columns cannot hold columns |
 
-- **`{{values}}`** in the subject, any text or a link stay as written: the
-  sender fills them in (`@xeplr/email`'s template rendering).
+- **`{{values}}`** in the subject, any text or a link stay as written in what
+  `emailHtml` makes. `emailValues(doc)` lists them. At send time
+  `fillEmail(emailHtml(doc), values, { link, pixel })` makes one recipient's
+  copy: each value is **text only** (escaped, never read as `**bold**` or a
+  `[link](…)`), a value in a link must make an http(s) / mailto / tel link
+  and in a picture an http(s) address, or it throws `EMAIL_BAD_VALUE`.
+  `link(url, n)` swaps each link for another (tracking, `@xeplr/email`) and
+  `pixel` adds a 1×1 picture at the end (opens).
 - **What it sends:** tables with inline styles, a fixed width for Outlook
   (`[if mso]`), no `<style>`, no media query, no flexbox; every picture with
   words and a width; a hidden preheader; and a plain-text version from the

@@ -2,7 +2,7 @@
 import {
   EMAIL_KIND, EMAIL_BLOCKS, createEmail, addBlock, setBlockProps, moveBlock, removeBlock, copyBlock, findBlock, emailBlocks,
   setEmailProperty, validateEmail, validateDocument, emailHtml, emailWarnings, withBlocks, emailBlockGroups, emailHref, formatText, plainText,
-  setColumnCount, emailErrorsByBlock, EMAIL_SETTINGS
+  setColumnCount, emailErrorsByBlock, EMAIL_SETTINGS, emailValues, fillEmail
 } from '../src/model.js'
 
 const results = []
@@ -151,6 +151,38 @@ console.log('\nwhat the designer needs')
   check('...and the text leaves unfinished blocks out', !/Shop now/.test(draft.text))
   check('the sent HTML carries no designer marks', !/data-block|Empty — add/.test(emailHtml(d).html))
   check('every block has its settings, and the email has its own', Object.values(EMAIL_BLOCKS).every((b) => Array.isArray(b.properties) && b.properties.length) && EMAIL_SETTINGS.some((f) => f.path === 'style.font'))
+}
+
+console.log('\nfilling in one recipient\'s values')
+{
+  let e = createEmail({ id: 'fill', name: 'Fill', subject: 'Hi {{ firstName }}', preheader: 'For {{firstName}}' })
+  const put = (type, props, where) => { const r = addBlock(e, type, where || {}); e = setBlockProps(r.doc, r.id, props); return r.id }
+  put('heading', { text: 'Hello {{firstName}}' })
+  put('text', { text: 'Order **{{orderNo}}** — [track it]({{trackLink}})' })
+  put('button', { label: 'Shop', href: '{{shopLink}}?from=mail&x=1' })
+  put('image', { src: '{{logo}}', alt: 'Logo of {{shop}}', href: 'https://example.com/a?b=1&c=2' })
+  check('the values an email uses, once each, in order', emailValues(e).join() === 'firstName,orderNo,trackLink,shopLink,logo,shop')
+  const made = emailHtml(e)
+  const v = { firstName: '<b>Ann</b> & "Co"', orderNo: '**7**', trackLink: 'https://t.example/1', shopLink: 'https://shop.example', logo: 'https://cdn.example/l.png', shop: 'Mo\'s' }
+  const out = fillEmail(made, v)
+  check('subject and preview line filled as plain text', out.subject === 'Hi <b>Ann</b> & "Co"' && out.preheader === 'For <b>Ann</b> & "Co"')
+  check('a value in the words is escaped, never markup', out.html.includes('Hello &lt;b&gt;Ann&lt;/b&gt; &amp; &quot;Co&quot;') && !out.html.includes('<b>Ann'))
+  check('...and never the text box\'s markup: **7** stays as typed', out.html.includes('<strong>**7**</strong>'))
+  check('a value in a link fills the link', out.html.includes('href="https://t.example/1"') && out.html.includes('href="https://shop.example?from=mail&amp;x=1"'))
+  check('a value in a picture address and its words', out.html.includes('src="https://cdn.example/l.png"') && out.html.includes('alt="Logo of Mo&#39;s"'))
+  check('no {{ }} left anywhere', !/\{\{/.test(out.html + out.subject + out.text))
+  check('the text part filled too', out.text.includes('Hello <b>Ann</b>') && out.text.includes('https://t.example/1'))
+  check('a missing value is left empty', fillEmail(made, { ...v, firstName: undefined }).subject === 'Hi ')
+  check('...but a link left empty is refused: a button that goes nowhere is not sent', throws(() => fillEmail(made, { ...v, shopLink: '' }), /a link/))
+  check('a link value that is not a link is refused', throws(() => fillEmail(made, { ...v, shopLink: 'javascript:alert(1)' }), /cannot go in an email/))
+  check('...a picture value that is not a web address too', throws(() => fillEmail(made, { ...v, logo: 'data:image/png;base64,x' }), /picture address/))
+  check('...and the refusal says what it is', (() => { try { fillEmail(made, { ...v, trackLink: 'file:///etc' }) } catch (x) { return x.code === 'EMAIL_BAD_VALUE' } })())
+  const seen = []
+  const tracked = fillEmail(made, v, { link: (url, n) => { seen.push([n, url]); return `https://app.example/email/c/abc/${n}` }, pixel: 'https://app.example/email/o/abc' })
+  check('tracking: every link handed over in order, filled', seen.map((x) => x[1]).join(' ') === 'https://t.example/1 https://shop.example?from=mail&x=1 https://example.com/a?b=1&c=2' && seen.map((x) => x[0]).join() === '0,1,2')
+  check('...and written as what it gave back', (tracked.html.match(/href="https:\/\/app\.example\/email\/c\/abc\/\d"/g) || []).length === 3)
+  check('...a 1×1 picture at the end of the body', /<img src="https:\/\/app\.example\/email\/o\/abc" width="1" height="1"[^>]*><\/body>/.test(tracked.html))
+  check('the filled email still passes the client checks', emailWarnings(tracked.html).length === 0)
 }
 
 console.log('\nwarnings for HTML written by hand')
