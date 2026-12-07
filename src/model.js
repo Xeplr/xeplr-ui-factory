@@ -12,6 +12,14 @@ export {
   steppers, stepsOf, stepOf, setNodeStep, nodesForSteps, resolveStep, reachableStep, nextOpenStep
 } from './document.js'
 export { validateDocument, assertValidDocument } from './validateDocument.js'
+// An email, designed in blocks, and the HTML every mail client draws the same.
+export {
+  EMAIL_KIND, EMAIL_VERSION, EMAIL_WIDTH, EMAIL_WIDTH_MIN, EMAIL_WIDTH_MAX, EMAIL_FONTS, EMAIL_STYLE_DEFAULTS, EMAIL_ALIGNS, EMAIL_BLOCKS,
+  MAX_EMAIL_BLOCKS, MAX_SUBJECT, MAX_PREHEADER, MAX_BLOCK_TEXT, BLOCK_GAP,
+  escapeHtml, emailHref, emailImageSrc, formatText, plainText, withBlocks, emailBlockGroups,
+  createEmail, emailStyle, emailBlocks, findBlock, addBlock, setBlockProps, moveBlock, removeBlock, copyBlock, setEmailProperty,
+  validateEmail, emailHtml, emailWarnings
+} from './email.js'
 export { ROW_MENU_ACTIONS, ROW_RUN_KEYS, rowMenuButton, rowMenuButtons, journeyOf, menuItemsFor } from './listRows.js'
 // A screen's events: functions picked by name, run on the server.
 export { SCREEN_EVENTS, SCREEN_EVENT_KEYS, DECIDE_EVENT, FUNCTION_NAME, screenFunctions, missingFunctions, functionProblems, setEvent, functionsFor } from './events.js'

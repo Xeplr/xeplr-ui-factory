@@ -1619,6 +1619,70 @@ All three **save an `id` and show a `name`**, from either source:
 
 For a table, your `fetchOptions({ table })` returns `[{ id, name }]` — in SQL terms, `select id, name from departments`. The factory never builds or runs a query.
 
+## Emails — designed in blocks, sent as HTML every mail client draws
+
+An email is a document too: `kind: 'xeplr-email'`, designed in blocks
+from top to bottom instead of placed on the canvas. Outlook on Windows draws
+mail through Word, which ignores positioning, flexbox and grid, and a phone
+has a third of the width — so blocks stack, and **Columns** (two or three)
+is the only way to put things side by side. They stack on a phone by
+themselves.
+
+```js
+import { createEmail, addBlock, setBlockProps, emailHtml } from '@xeplr/ui-factory/model'
+
+let doc = createEmail({ id: 'win_back_1', name: 'Win-back, first mail', subject: 'We miss you, {{firstName}}' })
+doc = addBlock(doc, 'heading').doc                                   // b1
+doc = setBlockProps(doc, 'b1', { text: 'Hello {{firstName}}' })
+doc = addBlock(doc, 'button').doc                                    // b2
+doc = setBlockProps(doc, 'b2', { label: 'Shop now', href: '{{shopLink}}' })
+
+const { subject, preheader, html, text } = emailHtml(doc)
+```
+
+```
+{ kind: 'xeplr-email', version: 1, id, name, subject, preheader?,
+  style?: { width, font, fontSize, color, linkColor, background, contentBackground, padding },
+  blocks: [ { id, type, props } ] }
+```
+
+| block | props | sends |
+|---|---|---|
+| `heading` | `text`, `level` (1–3), `align`, `color`, `size` | an `h1`–`h3` |
+| `text` | `text`, `align`, `color`, `size` | paragraphs: a blank line starts one, `**bold**`, `[words](link)` — nothing else is markup |
+| `image` | `src` (https or `{{value}}`), `alt` (required), `width`, `href`, `align` | a picture no wider than drawn or than the screen |
+| `button` | `label`, `href`, `align`, `background`, `color`, `radius`, `fullWidth` | a button that is a button in Outlook too (the colour on the cell) |
+| `divider` | `color`, `thickness` | a line |
+| `space` | `height` | empty space |
+| `columns` | `columns: [{ blocks }]` (2–3), `gap` | side by side, stacked on a phone; columns cannot hold columns |
+
+- **`{{values}}`** in the subject, any text or a link stay as written: the
+  sender fills them in (`@xeplr/email`'s template rendering).
+- **What it sends:** tables with inline styles, a fixed width for Outlook
+  (`[if mso]`), no `<style>`, no media query, no flexbox; every picture with
+  words and a width; a hidden preheader; and a plain-text version from the
+  same blocks.
+- **What it refuses:** `validateEmail(doc)` (and `validateDocument`, which
+  knows the kind) → `{ ok, errors: [{ path, message }] }`. A picture with no
+  words, a link that is not http(s) / mailto / tel / `{{value}}`, a font no
+  mail client has, columns in columns. `emailHtml` throws `EMAIL_INVALID` on
+  a document it refuses — a half-drawn mail cannot be recalled.
+- **Changes:** `addBlock(doc, type, { after } | { into: { id, column } })`,
+  `setBlockProps`, `moveBlock(doc, id, ±1)`, `removeBlock`, `copyBlock`,
+  `setEmailProperty(doc, 'subject' | 'style.width' …, value)` — pure, each
+  returns a new document.
+- **Blocks from the host:** `withBlocks({ form: { label, group, defaults,
+  html(props, ctx), text(props), check(props, err) } })`, then pass `{ blocks }`
+  to `addBlock`, `validateEmail` and `emailHtml`. `emailBlockGroups(blocks)`
+  is the palette.
+- **HTML written by hand:** `emailWarnings(html)` says what Outlook, Gmail
+  and the rest will draw differently from a browser (flexbox, positioning,
+  `<style>`, pictures without words or width, scripts).
+
+`npm run test:phone` draws an email in a real browser at 800, 375 and 320px:
+never sideways scrolling, columns side by side then stacked, 16px text,
+44px buttons.
+
 ## Drafting screens with Claude
 
 A screen can start from a **spec** — what is on it, in order — instead of coordinates:

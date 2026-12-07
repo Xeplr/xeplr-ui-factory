@@ -20,6 +20,7 @@ import { isBinding } from './values.js'
 import { ROW_MENU_ACTIONS, ROW_RUN_KEYS, rowMenuButton } from './listRows.js'
 import { feedProblems, FEED_EVENT } from './feed.js'
 import { detailsProblems, DETAILS_EVENT } from './details.js'
+import { EMAIL_KIND, validateEmail } from './email.js'
 import { BUTTON_VARIANTS, COLUMN_DISPLAYS, LIST_LAYOUTS, BADGE_TONES, COLUMN_ICONS, CONDITION_OPERATORS, ASK_FIELD_TYPES, ROW_FIELD_TYPES, MAX_ASK_ROWS, NOTE_INPUT, FILES_INPUT, isAskDayLimit } from './buttons.js'
 
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -32,6 +33,8 @@ const COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
  * @returns {{ ok: boolean, errors: Array<{ path: string, message: string }> }}
  */
 export function validateDocument(doc, controls = CONTROLS) {
+  // An email is a document too, with blocks instead of controls.
+  if (doc && doc.kind === EMAIL_KIND) return validateEmail(doc)
   const errors = []
   const err = (path, message) => errors.push({ path, message })
 

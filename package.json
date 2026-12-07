@@ -22,7 +22,7 @@
   "scripts": {
     "dev": "vite",
     "test": "for f in test/*.test.js; do node \"$f\" || exit 1; done",
-    "test:phone": "node test/phone.check.js"
+    "test:phone": "node test/phone.check.js && node test/email.check.js"
   },
   "keywords": [
     "form-builder",
