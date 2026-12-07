@@ -55,6 +55,8 @@ let entered = 0
 await act(async () => { root.update(render({ onEnter: () => { entered++ } })) })
 await act(async () => { ctrl.key({ key: 'Enter', preventDefault() {} }) })
 check('Enter with no list open is the host\'s (ask the question)', entered === 1)
+await act(async () => { ctrl.key({ key: 'Enter', shiftKey: true, preventDefault() {} }) })
+check('Shift+Enter is a new line, not the host\'s Enter', entered === 1)
 await act(async () => { value = 'sales so'; ctrl.type('sales so', 8) })
 await act(async () => { await wait(30) })
 const pending = asked[asked.length - 1]
