@@ -9,6 +9,7 @@ import { useScreenEvents } from './useScreenEvents.js'
 import { useFunctionCatalog } from './useFunctionCatalog.js'
 import { useUrlTab } from './useUrlPlaces.js'
 import { loadScreens } from './screenSource.js'
+import { EMAIL_KIND, createEmail } from './email.js'
 import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample } from './designs/index.js'
 
 /**
@@ -328,6 +329,58 @@ export function FlowDesigner(props) {
  * @prop flowKey   the flow to open
  * @prop urlKey    keep the selected step and tab in the URL
  */
+/**
+ * ONE EMAIL TEMPLATE, DESIGNED — the email designer over a host's template
+ * store (createEmailApi). Opens the template named `name`, or a new one by
+ * that name; Save stores the design (the server checks it again).
+ *
+ * @param api     createEmailApi({ fetch: authFetch, base })
+ * @param name    the template's name — what a workflow's "Send email" picks
+ * @param values  [{ name, label? }] offered as you type {{ — default: the
+ *                template's own, plus unsubscribeLink
+ * @param onSendTest, design, urlKey — as <EmailBuilder>
+ */
+export function EmailDesignerPage({ api, name, values, onSendTest, urlKey, design, className, style }) {
+  const [state, setState] = useState(null)   // { id, document, values }
+  const [error, setError] = useState(null)
+  const idRef = useRef(null)                 // the template's id once it is saved
+  useEffect(() => {
+    const stop = new AbortController()
+    setState(null); setError(null)
+    api.loadEmail(name, { signal: stop.signal }).then((t) => {
+      const doc = t && t.document && t.document.kind === EMAIL_KIND ? t.document : createEmail({ id: 'email', name, subject: '' })
+      const own = ((t && t.variables) || []).map((v) => ({ name: v.name, label: v.description || undefined }))
+      idRef.current = t ? t.id : null
+      setState({ id: t ? t.id : null, document: doc, values: own })
+    }, (e) => { if (!stop.signal.aborted) setError(e.message || `Could not open "${name}"`) })
+    return () => stop.abort()
+  }, [api, name])
+
+  if (error) return <div className="xeplr-factory-invalid" role="alert">{error}</div>
+  if (!state) return <div className="xeplr-factory-hint">Opening the email…</div>
+  const offered = values || mergeValues(state.values, [{ name: 'unsubscribeLink', label: 'Unsubscribe link (filled in for each person)' }])
+  return (
+    <EmailBuilder
+      document={state.document}
+      values={offered}
+      onSave={async (doc) => {
+        const saved = await api.saveEmail({ id: idRef.current || undefined, name, document: { ...doc, name } })
+        idRef.current = saved.id
+      }}
+      onSendTest={onSendTest}
+      urlKey={urlKey}
+      design={design}
+      className={className}
+      style={style}
+    />
+  )
+}
+
+function mergeValues(a, b) {
+  const seen = new Set()
+  return [...a, ...b].filter((v) => (seen.has(v.name) ? false : seen.add(v.name)))
+}
+
 export function FlowDesignerPage({ factory, flows, flowKey, urlKey, className, style }) {
   const [flow, setFlow] = useState(null)
   const [screens, setScreens] = useState(null)

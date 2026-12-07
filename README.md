@@ -1714,6 +1714,23 @@ import { EmailBuilder } from '@xeplr/ui-factory'
 - **`{{values}}`:** typing `{{` in the subject or any words offers `values`
   in the box; Enter puts one in.
 
+**Over a template store** — `@xeplr/email`'s routes, wherever the host
+mounts them (a CLI app: `/api/workflow`):
+
+```jsx
+import { EmailDesignerPage, createEmailApi } from '@xeplr/ui-factory'
+const emails = createEmailApi({ fetch: authFetch, base: '/api/workflow' })
+
+<EmailDesignerPage api={emails} name="Win-back" urlKey="email" />
+```
+
+It opens the template by that name (or a new one), offers its own values
+plus `unsubscribeLink` as you type `{{`, and Save stores the design — the
+server checks it again with the same rules. `createEmailApi` →
+`listEmails`, `loadEmail(name)` (null when there is none), `saveEmail({ id?,
+name, document })` → `{ id, warnings }` (a refusal throws with `.errors`),
+`emailTotals(name)` (tracked sends); each takes `{ signal }` last.
+
 `useEmailBuilder(props)` is the controller alone, for your own design
 (`<EmailBuilder design={Mine} />`, or the hook directly). Try it in this
 package's dev app: `npm run dev` → Designer → **Email**.
