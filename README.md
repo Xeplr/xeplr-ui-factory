@@ -794,6 +794,38 @@ actions.register({ name: 'orderActivity', event: 'rowDetails', execute: async (c
 - **Rows that are worked out are not a table's records**: no Delete, and Edit / New only with an `editScreen`. **New** (`actions: ["new"]`) shows a + New beside the title; `newScreen` makes it open a different screen from a row's click (rows open the task's view, New opens the task form), and `belongsTo` hands that screen the record the rows belong to — `{ orderId: <this order> }` as its params.
 - Routes: `GET /factory/rows/:screen` (`?node=&q=&filter=&kpi=&from=&to=&id=`) and `/factory/rows/:screen/details` (`?node=&column=&id=`) — see `@xeplr/factory`.
 
+## Text with suggestions inside a sentence — `SuggestTextBox`
+
+The `autocomplete` control below sets a whole field to a picked value. A
+question to Ask, a condition or a search needs something else: it completes
+the **word at the cursor** inside a sentence, or — for a suggestion that is a
+whole line, like a question asked before — replaces the text. **The host says
+what to suggest**; this package draws the box and the list and keeps it fast.
+
+```jsx
+import { SuggestTextBox } from '@xeplr/ui-factory'
+
+<SuggestTextBox value={question} onChange={setQuestion} onEnter={ask}
+  placeholder="Ask in plain words…" lines
+  suggest={(text, caret, { signal }) => api.suggestions({ text, caret }, { signal })} />
+```
+
+`suggest` answers `[{ insert, label?, sub?, kind?, replace?, caret?, noSpace? }]`:
+`insert` goes in place of the word at the cursor (a space after it), or of the
+whole text with `replace: 'all'`; `label`, `sub` and `kind` are what the list
+shows ("North", "region · 1,204 rows", "value"); `caret` puts the cursor inside
+what was inserted (`contains()` → between the brackets).
+
+- Asked after `minChars` letters of the word (default 2), or of the whole text
+  with `lines`, after a short pause (`delayMs`, 180). **A newer request aborts
+  the one before, and leaving aborts what is still asked** — the `signal`.
+- ↑ ↓ move, Enter or Tab takes the highlighted one, Esc closes; Enter with no
+  list open is `onEnter`. At most `max` (12) are shown.
+- `multiline` makes it a textarea. Classes `xeplr-suggest-*`.
+- The parts, for your own design: `useSuggestText(props)` (the controller) and,
+  React-free from `@xeplr/ui-factory/model`, `wordAt`, `takeSuggestion`,
+  `shouldSuggestWord`, `suggestionsList`.
+
 ## Text with suggestions — `autocomplete`
 
 A text field that suggests as the person types: a product from the shop, a
