@@ -1,7 +1,8 @@
 // The email document: its changes, what it refuses, and the HTML it sends.
 import {
   EMAIL_KIND, EMAIL_BLOCKS, createEmail, addBlock, setBlockProps, moveBlock, removeBlock, copyBlock, findBlock, emailBlocks,
-  setEmailProperty, validateEmail, validateDocument, emailHtml, emailWarnings, withBlocks, emailBlockGroups, emailHref, formatText, plainText
+  setEmailProperty, validateEmail, validateDocument, emailHtml, emailWarnings, withBlocks, emailBlockGroups, emailHref, formatText, plainText,
+  setColumnCount, emailErrorsByBlock, EMAIL_SETTINGS
 } from '../src/model.js'
 
 const results = []
@@ -123,6 +124,33 @@ console.log('\nblocks from the host')
   d = setBlockProps(d, 'b9', { form: 'interest' })
   const out = emailHtml(d, { blocks })
   check('it draws and writes its text', /Form interest/.test(out.html) && /Fill in the form: \{\{formLink\}\}$/.test(out.text))
+}
+
+console.log('\nwhat the designer needs')
+{
+  const d = sample()
+  const three = setColumnCount(d, 'b4', 3)
+  check('three columns: a new empty one', findBlock(three, 'b4').block.props.columns.length === 3 && findBlock(three, 'b4').block.props.columns[2].blocks.length === 0)
+  const filled = addBlock(three, 'text', { into: { id: 'b4', column: 2 } }).doc
+  const back = setColumnCount(filled, 'b4', 2)
+  check('back to two: the third column\'s blocks move to the second, nothing lost', findBlock(back, 'b4').block.props.columns[1].blocks.map((b) => b.id).join() === 'b6,b9')
+  check('four is refused (left as it was)', setColumnCount(d, 'b4', 4) === d)
+
+  const broken = setBlockProps(setBlockProps({ ...d, subject: '' }, 'b1', { alt: '' }), 'b6', { href: '' })
+  const by = emailErrorsByBlock(broken, validateEmail(broken).errors)
+  check('problems by block: the email\'s own under _email', by._email[0].field === 'subject')
+  check('...a block\'s under its id, with the field', by.b1[0].field === 'props.alt')
+  check('...a block inside a column under ITS id, not the columns\'', by.b6 && by.b6[0].field === 'props.href' && !by.b4)
+
+  const draft = emailHtml(broken, { draft: true })
+  check('a draft is drawn even with problems', /Hello \{\{firstName\}\}/.test(draft.html))
+  check('...every block marked with its id', ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8'].every((id) => draft.html.includes(`data-block="${id}"`)))
+  check('...an unfinished block drawn as what it needs', /Image: needs words that say what the picture shows/.test(draft.html) && /Button: needs where the button goes/.test(draft.html))
+  check('...an empty column says so', /Empty — add blocks here/.test(emailHtml(addBlock(d, 'columns').doc, { draft: true }).html))
+  check('...a look out of range is drawn with the default', /max-width:600px/.test(emailHtml(setEmailProperty(d, 'style.width', 5), { draft: true }).html))
+  check('...and the text leaves unfinished blocks out', !/Shop now/.test(draft.text))
+  check('the sent HTML carries no designer marks', !/data-block|Empty — add/.test(emailHtml(d).html))
+  check('every block has its settings, and the email has its own', Object.values(EMAIL_BLOCKS).every((b) => Array.isArray(b.properties) && b.properties.length) && EMAIL_SETTINGS.some((f) => f.path === 'style.font'))
 }
 
 console.log('\nwarnings for HTML written by hand')

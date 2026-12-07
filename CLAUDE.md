@@ -27,12 +27,14 @@ Model (React-free, `@xeplr/ui-factory/model` = `src/model.js` re-exports):
 - `flows.js` (`createFlowsApi` → `runnerProps`/`builderProps`), `screenSource.js` (screens for ui-workflow), `pagesInventory.js` (ui/pages.json web-only check), `uiGuard.js` (`guardChange`/`textAfter`/`hookOutput`: the apps' Claude Code hook — asks the person before UI is drawn by hand), `phoneMenu.js`, `urlState.js`, `propertyPath.js`, `portalHost.js`
 Controllers (hooks, no JSX):
 - `useFactoryScreen.js` — the big one: values, dirty/Save, options, lists, popups, buttons, subforms; composes `useFeeds.js`, `useRecordDetails.js`, `useFilePreview.js`, `useUrlPlaces.js`
+- `useEmailBuilder.js` — the email designer's controller: draft, selection + Desktop/Phone in the URL, add (after the selected, into its column), props, `setColumnCount`, Save (valid only), `sendTest`, `preview` = `emailHtml(..., { draft: true })`
 - `useFactoryBuilder.js` (designer), `useFlowBuilder.js` (autosave `FLOW_AUTOSAVE_DELAY`), `useFlowRun.js`, `useScreenEvents.js`, `useFunctionCatalog.js`, `useFormFields.js`, `useScreenSource.js`, `useScreenDocument.js`
 - `hooks.js` — `FactoryHooks` class (get/save/delete/actions; extend + `super`), resolved by `hookMethod`
 Web designs (`src/designs/`, props only, `factory.css` `xeplr-factory-*`):
 - `ScreenSample.jsx` (screen; dispatches per node to `ControlView.jsx`), `ControlView.jsx` (every control; delegates to `ListView` (→ `FedList` for `rowsFrom`, `BulkAdd`, `listExtras`), `ButtonsView`, `FeedView`, `DetailsView`, `TilesView`, `FileField`), `ScreenModal.jsx`
+- `EmailBuilderSample.jsx` — the email designer: Palette (click-only), the draft HTML WRITTEN into a sandboxed frame (`EmailFrame`; srcDoc would reload and blank it), click selects `[data-block]`, `EmailPanel` with `EDITORS`, `ValueText` ({{ suggestions)
 - `BuilderSample.jsx` + `Palette.jsx` + `PropertyPanel.jsx` (`EDITORS`), `FlowBuilderSample`, `FlowDesignerSample` (`FLOW_DESIGNER_TABS`), `FlowRunnerSample`, `ScreenEditorSample`; `styles.js` (style props → CSS)
-Web pages: `src/pages.jsx` — `FactoryBuilder`, `FactoryScreen`, `FlowRunner`, `FlowBuilder`, `FlowDesigner`, `FlowDesignerPage`.
+Web pages: `src/pages.jsx` — `FactoryBuilder`, `EmailBuilder`, `FactoryScreen`, `FlowRunner`, `FlowBuilder`, `FlowDesigner`, `FlowDesignerPage`.
 Native (`src/native/`, entry `index.js` = `@xeplr/ui-factory/native`):
 - `NativeScreen.jsx` — same `useFactoryScreen`, controls in `readingOrder`; `Control` switch → `NativeList`, `NativeButtons`, `NativeDetails`, `NativeFeed`, `NativeTiles`, `NativeTable`, subform = nested `NativeScreen`; inputs → `inputs.jsx` `NativeInput`
 - `pages.jsx` — `NativeFormRecords`, `NativeRecord`, `NativeMenu`, `NativeFlows` (no router; app handles `onOpen`/`onDone`); `NativeFlowRunner.jsx`
@@ -58,7 +60,7 @@ Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, cont
 - Form → table / publish plan → `tableSchema.js`
 - URL state keys → `urlState.js` + `useUrlPlaces.js`
 - What the apps' guard asks about (tags, folders) → `uiGuard.js` → `WEB_CONTROLS`/`PHONE_CONTROLS`, `guardChange()`; what the pre-commit refuses → `bin/xeplr-factory.js` `pages --check`
-- An email block, or what the email HTML looks like → `email.js` → `EMAIL_BLOCKS`; keep `test/email.check.js` (browser) passing
+- An email block, or what the email HTML looks like → `email.js` → `EMAIL_BLOCKS`; keep `test/email.check.js` (browser) passing; its settings → the block's `properties`; the designer → `useEmailBuilder.js` / `EmailBuilderSample.jsx` (`test/emailBuilder.check.js`)
 - Phone menu → `phoneMenu.js`; phone host abilities → `native/host.jsx`
 
 ## Rules and traps
@@ -76,4 +78,4 @@ Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, cont
 ## Test
 - `npm test` — runs each `test/*.test.js` as a plain node script (no framework, no services); `phone.check.js` is excluded.
 - Key files: `model.test.js` (document/values/schema), `buttons.test.js`, `table.test.js` (tableSchema), `feed`/`details`/`tiles`/`files`/`ask*`/`checklist`/`choice`/`autocomplete`/`tags`/`scan` tests (their model files), `flow.test.js`, `remote.test.js` (canned replies for both fetch kinds), `abort.test.js` (every call passes `signal`; controllers via `react-test-renderer`: newer aborts older, unmount aborts), `native.test.js` (import graph of `./native`), `urlState.test.js` (MemoryRouter via `react-dom/server`), `cli.test.js`, `email.test.js` (email document, checks, HTML, host blocks), `guard.test.js` (the guard as Claude Code runs it: hook JSON on stdin, real files; `pages --check`).
-- `npm run test:phone` — Playwright; also `test/email.check.js` (an email at 800/375/320px: no sideways scroll, columns stack, aligned, 16px text, 44px buttons); (`npx playwright install chromium-headless-shell` once); starts the `dev/` app and checks 360/390/430/1280px layouts. Run before releasing render changes.
+- `npm run test:phone` — Playwright; also `test/emailBuilder.check.js` (the designer clicked through on the dev app: add, type, columns, {{ values, select in the frame, phone, save, test) and `test/email.check.js` (an email at 800/375/320px: no sideways scroll, columns stack, aligned, 16px text, 44px buttons); (`npx playwright install chromium-headless-shell` once); starts the `dev/` app and checks 360/390/430/1280px layouts. Run before releasing render changes.

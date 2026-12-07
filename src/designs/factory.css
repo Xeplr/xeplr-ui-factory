@@ -1380,3 +1380,43 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
   background: linear-gradient(transparent, rgba(0,0,0,.6)); }
 .xeplr-factory-scan-bottom button { min-width: 180px; padding: 13px 22px; font: 600 16px system-ui, -apple-system, sans-serif; border-radius: 12px;
   border: 0; background: #fff; color: #111; cursor: pointer; }
+
+/* ── the email designer ─────────────────────────────────────────────────── */
+.xeplr-factory-email-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding: 8px 12px; border-bottom: 1px solid var(--xf-border); background: var(--xf-surface); }
+.xeplr-factory-email-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.xeplr-factory-email-line > span { flex: 0 0 auto; font-size: 12px; color: var(--xf-muted); white-space: nowrap; }
+.xeplr-factory-email-line .xeplr-factory-email-value { flex: 1; min-width: 0; }
+.xeplr-factory-email-lines > .xeplr-factory-prop-error { grid-column: 1 / -1; }
+.xeplr-factory-email-body { flex: 1; min-height: 0; display: flex; }
+.xeplr-factory-email-builder .xeplr-factory-palette-item { cursor: pointer; }
+.xeplr-factory-email-stage { flex: 1; min-width: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--xf-plane); }
+.xeplr-factory-email-views { display: inline-flex; border: 1px solid var(--xf-border); border-radius: 6px; overflow: hidden; flex: 0 0 auto; }
+.xeplr-factory-email-views button { font: inherit; padding: 5px 14px; border: 0; background: var(--xf-surface); color: var(--xf-ink); cursor: pointer; white-space: nowrap; }
+.xeplr-factory-email-views button + button { border-left: 1px solid var(--xf-border); }
+.xeplr-factory-email-views button[aria-pressed="true"] { background: var(--xf-accent); color: var(--xf-accent-ink); }
+.xeplr-factory-email-frame-wrap { width: 100%; max-width: 100%; flex: 0 0 auto; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.xeplr-factory-email-frame { display: block; width: 100%; border: 0; background: #fff; }
+.xeplr-factory-email-empty { margin: 0; color: var(--xf-muted); }
+.xeplr-factory-email-tools { display: inline-flex; gap: 10px; align-items: center; }
+.xeplr-factory-email-up { display: block; margin: 0 0 8px; padding: 0; }
+.xeplr-factory-email-value { position: relative; }
+.xeplr-factory-email-value .xeplr-factory-prop-input { width: 100%; box-sizing: border-box; }
+.xeplr-factory-email-values {
+  position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none;
+  background: var(--xf-surface); border: 1px solid var(--xf-border); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); max-height: 220px; overflow-y: auto;
+}
+.xeplr-factory-email-values li { display: flex; gap: 8px; align-items: baseline; padding: 5px 10px; cursor: pointer; }
+.xeplr-factory-email-values li[aria-selected="true"], .xeplr-factory-email-values li:hover { background: var(--xf-hover); }
+.xeplr-factory-email-values li span { color: var(--xf-muted); font-size: 12px; }
+.xeplr-factory-email-test-ok { color: var(--xf-good); font-size: 12px; white-space: nowrap; }
+.xeplr-factory-email-test-error { color: var(--xf-danger); font-size: 12px; white-space: nowrap; }
+.xeplr-factory-palette-icon--email-heading { border: none; border-top: 3px solid var(--xf-muted); height: 6px; }
+.xeplr-factory-palette-icon--email-text { height: 11px; background: repeating-linear-gradient(to bottom, var(--xf-muted) 0 1.5px, transparent 1.5px 4px); border: none; }
+.xeplr-factory-palette-icon--email-image { background: linear-gradient(135deg, transparent 55%, var(--xf-muted) 55%); }
+.xeplr-factory-palette-icon--email-button { border-radius: 4px; background: var(--xf-muted); border-color: var(--xf-muted); height: 8px; }
+.xeplr-factory-palette-icon--email-divider { border: none; border-top: 1.5px solid var(--xf-muted); height: 0; margin: 5px 0; }
+.xeplr-factory-palette-icon--email-space { border-style: dashed; }
+.xeplr-factory-palette-icon--email-columns { background: linear-gradient(to right, transparent 45%, var(--xf-muted) 45% 55%, transparent 55%); }
+@media (max-width: 900px) {
+  .xeplr-factory-email-lines { grid-template-columns: 1fr; }
+}

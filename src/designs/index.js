@@ -10,6 +10,7 @@ export { default as FlowBuilderSample } from './FlowBuilderSample.jsx'
 export { default as FlowDesignerSample, FLOW_DESIGNER_TABS } from './FlowDesignerSample.jsx'
 export { default as ControlView, VIEWS } from './ControlView.jsx'
 export { default as Palette, DRAG_TYPE } from './Palette.jsx'
+export { default as EmailBuilderSample } from './EmailBuilderSample.jsx'
 export { default as PropertyPanel, EDITORS } from './PropertyPanel.jsx'
 
 // The body of another package's "design this screen" window — see

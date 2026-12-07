@@ -590,6 +590,9 @@ console.log('\nthe stylesheet')
     // A FED LIST'S CELL, drawn by FedList and by its extra column kinds
     // (listExtras: the journey, the row menu) — one cell, two files.
     'xeplr-factory-cell',
+    // THE EMAIL DESIGNER is the third designer: same root, and a block's
+    // settings are the panel's own fields, help, errors and link buttons.
+    'xeplr-factory-builder', 'xeplr-factory-prop-error', 'xeplr-factory-prop-help', 'xeplr-factory-link', 'xeplr-factory-link-danger',
     // SCAN WITH THE CAMERA (webScan.js): one button, on a scanning field
     // (ControlView) and on a button's checklist or choice (ButtonsView).
     'xeplr-factory-scan-button'

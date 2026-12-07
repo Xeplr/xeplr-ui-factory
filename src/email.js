@@ -142,8 +142,9 @@ const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Nu
 const pick = (v, list, d) => (list.includes(v) ? v : d)
 
 // ── THE BLOCKS ───────────────────────────────────────────────────────────
-// Each: label and group (the designer's palette), defaults (a new block's
-// props), html(props, ctx) and text(props, ctx) (what it sends), and
+// Each: label and group (the designer's palette), properties (its panel:
+// { path, label, type, options?, help? }, the shape a control's are in),
+// defaults (a new block's props), html(props, ctx) and text(props, ctx) (what it sends), and
 // check(props, err, ctx) (what validateEmail refuses). ctx carries the
 // email's style and the width this block has, in px.
 
@@ -162,6 +163,12 @@ export const EMAIL_BLOCKS = {
   heading: {
     label: 'Heading',
     group: 'Text',
+    properties: [
+      { path: 'props.text', label: 'Words', type: 'line' },
+      { path: 'props.level', label: 'Size', type: 'select', options: [{ value: 1, label: 'Large' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Small' }] },
+      { path: 'props.align', label: 'Align', type: 'select', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }] },
+      { path: 'props.color', label: 'Colour', type: 'color' }
+    ],
     defaults: { text: 'Heading', level: 1, align: 'left' },
     html(p, ctx) {
       const level = pick(Number(p.level), [1, 2, 3], 1)
@@ -184,6 +191,12 @@ export const EMAIL_BLOCKS = {
   text: {
     label: 'Text',
     group: 'Text',
+    properties: [
+      { path: 'props.text', label: 'Words', type: 'words', help: 'A blank line starts a new paragraph. **bold** for bold, [words](https://…) for a link.' },
+      { path: 'props.align', label: 'Align', type: 'select', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }] },
+      { path: 'props.size', label: 'Text size (px)', type: 'number', help: 'Empty = the email\'s size' },
+      { path: 'props.color', label: 'Colour', type: 'color' }
+    ],
     defaults: { text: 'Write something here.', align: 'left' },
     html(p, ctx) {
       const style = css({
@@ -205,6 +218,13 @@ export const EMAIL_BLOCKS = {
   image: {
     label: 'Image',
     group: 'Media',
+    properties: [
+      { path: 'props.src', label: 'Picture address', type: 'line', help: 'Where the picture is on the web (https://…). A mail client cannot open a file from the app.' },
+      { path: 'props.alt', label: 'Describe the picture', type: 'line', help: 'Shown instead of the picture when a mail client hides pictures' },
+      { path: 'props.width', label: 'Width (px)', type: 'number', help: 'Empty = as wide as there is room' },
+      { path: 'props.href', label: 'Opens when clicked', type: 'line', help: 'Optional: a web address' },
+      { path: 'props.align', label: 'Align', type: 'select', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }] }
+    ],
     defaults: { src: '', alt: '', align: 'center' },
     html(p, ctx) {
       const width = Math.min(num(p.width, ctx.width), ctx.width)
@@ -228,6 +248,15 @@ export const EMAIL_BLOCKS = {
   button: {
     label: 'Button',
     group: 'Actions',
+    properties: [
+      { path: 'props.label', label: 'Words', type: 'line' },
+      { path: 'props.href', label: 'Opens', type: 'line', help: 'A web address (https://…), mailto: or tel:' },
+      { path: 'props.align', label: 'Align', type: 'select', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }] },
+      { path: 'props.fullWidth', label: 'As wide as the email', type: 'toggle' },
+      { path: 'props.background', label: 'Button colour', type: 'color' },
+      { path: 'props.color', label: 'Words colour', type: 'color' },
+      { path: 'props.radius', label: 'Rounded corners (px)', type: 'number' }
+    ],
     defaults: { label: 'Open', href: '', align: 'left', background: '#2563eb', color: '#ffffff', radius: 6 },
     html(p, ctx) {
       const radius = `${num(p.radius, 6)}px`
@@ -258,6 +287,10 @@ export const EMAIL_BLOCKS = {
   divider: {
     label: 'Divider',
     group: 'Layout',
+    properties: [
+      { path: 'props.color', label: 'Colour', type: 'color' },
+      { path: 'props.thickness', label: 'Thickness (px)', type: 'number' }
+    ],
     defaults: { color: '#e5e7eb', thickness: 1 },
     html: (p) => table(`<tr><td style="${css({ 'border-top': `${num(p.thickness, 1)}px solid ${p.color || '#e5e7eb'}`, 'font-size': 0, 'line-height': 0, height: '1px' })}">&nbsp;</td></tr>`),
     text: () => '----------',
@@ -270,6 +303,9 @@ export const EMAIL_BLOCKS = {
   space: {
     label: 'Space',
     group: 'Layout',
+    properties: [
+      { path: 'props.height', label: 'Height (px)', type: 'number' }
+    ],
     defaults: { height: 24 },
     html: (p) => table(`<tr><td height="${num(p.height, 24)}" style="${css({ height: `${num(p.height, 24)}px`, 'font-size': 0, 'line-height': 0 })}">&nbsp;</td></tr>`),
     text: () => '',
@@ -282,6 +318,10 @@ export const EMAIL_BLOCKS = {
     label: 'Columns',
     group: 'Layout',
     container: true,
+    properties: [
+      { path: 'props.count', label: 'Columns', type: 'columnCount', options: [{ value: 2, label: 'Two' }, { value: 3, label: 'Three' }] },
+      { path: 'props.gap', label: 'Space between (px)', type: 'number' }
+    ],
     defaults: { columns: [{ blocks: [] }, { blocks: [] }], gap: 16 },
     // Side by side where there is room, one under another where there is
     // not — with no media query: each column is an inline-block no wider
@@ -318,6 +358,18 @@ export const EMAIL_BLOCKS = {
 function table(rows) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>`
 }
+
+/** The email's own settings, for the panel when no block is selected. */
+export const EMAIL_SETTINGS = [
+  { path: 'style.width', label: 'Width (px)', type: 'number', help: `${EMAIL_WIDTH_MIN}–${EMAIL_WIDTH_MAX}; 600 suits most mail clients` },
+  { path: 'style.font', label: 'Font', type: 'select', options: Object.keys(EMAIL_FONTS).map((f) => ({ value: f, label: f })) },
+  { path: 'style.fontSize', label: 'Text size (px)', type: 'number' },
+  { path: 'style.color', label: 'Text colour', type: 'color' },
+  { path: 'style.linkColor', label: 'Link colour', type: 'color' },
+  { path: 'style.contentBackground', label: 'Email background', type: 'color' },
+  { path: 'style.background', label: 'Around the email', type: 'color' },
+  { path: 'style.padding', label: 'Space inside the edges (px)', type: 'number' }
+]
 
 /** The blocks, with a host's own added (or one of ours replaced). */
 export function withBlocks(extra, base = EMAIL_BLOCKS) {
@@ -417,6 +469,22 @@ export function setBlockProps(doc, id, patch) {
   }))
 }
 
+/**
+ * Two or three columns. Going down to two keeps the third column's blocks:
+ * they move to the end of the second, so nothing is lost by a click.
+ */
+export function setColumnCount(doc, id, count) {
+  const at = findBlock(doc, id)
+  if (!at || !Array.isArray(at.block.props.columns) || ![2, 3].includes(count)) return doc
+  let cols = at.block.props.columns.map((c) => ({ ...c, blocks: [...((c && c.blocks) || [])] }))
+  while (cols.length < count) cols.push({ blocks: [] })
+  while (cols.length > count) {
+    const gone = cols.pop()
+    cols[cols.length - 1].blocks.push(...gone.blocks)
+  }
+  return setBlockProps(doc, id, { columns: cols })
+}
+
 /** Move a block up (-1) or down (+1) within its list; at an end it stays. */
 export function moveBlock(doc, id, delta) {
   const at = findBlock(doc, id)
@@ -510,6 +578,31 @@ export function validateEmail(doc, blocks = EMAIL_BLOCKS) {
   return { ok: errors.length === 0, errors }
 }
 
+/**
+ * validateEmail's errors, by the block they are about: { [id]: [{ path, field,
+ * message }] }; ones about the email itself under '_email'.
+ */
+export function emailErrorsByBlock(doc, errors) {
+  const out = {}
+  ;(errors || []).forEach((e) => {
+    let list = (doc && doc.blocks) || []
+    let block = null
+    let rest = e.path
+    const re = /^(?:\.)?(blocks|props\.columns)\[(\d+)\]/
+    let m
+    while ((m = re.exec(rest))) {
+      const i = Number(m[2])
+      if (m[1] === 'blocks') block = list[i] || null
+      else list = (block && block.props && block.props.columns && block.props.columns[i] && block.props.columns[i].blocks) || []
+      rest = rest.slice(m[0].length)
+      if (m[1] === 'props.columns') rest = rest.replace(/^\./, '')
+    }
+    const key = block && block.id ? block.id : '_email'
+    ;(out[key] = out[key] || []).push({ ...e, field: rest.replace(/^\./, '') })
+  })
+  return out
+}
+
 // ── THE HTML ─────────────────────────────────────────────────────────────
 
 /**
@@ -517,37 +610,53 @@ export function validateEmail(doc, blocks = EMAIL_BLOCKS) {
  * left in all four for the sender to fill. Refuses (throws, `.errors`) a
  * document validateEmail refuses — a half-drawn mail cannot be recalled.
  */
-export function emailHtml(doc, { blocks = EMAIL_BLOCKS } = {}) {
+export function emailHtml(doc, { blocks = EMAIL_BLOCKS, draft = false } = {}) {
   const checked = validateEmail(doc, blocks)
-  if (!checked.ok) {
+  // A DRAFT is what the designer shows while it is being made: never refused,
+  // each block marked with its id (data-block) so a click can select it, and a
+  // block that is not finished drawn as a note saying what it still needs.
+  // Never sent — emailHtml without draft refuses what this shows.
+  const problems = draft ? emailErrorsByBlock(doc, checked.errors) : {}
+  if (!checked.ok && !draft) {
     const e = new Error(`The email cannot be sent as it is: ${checked.errors.map((x) => `${x.path} ${x.message}`).join('; ')}`)
     e.code = 'EMAIL_INVALID'
     e.errors = checked.errors
     throw e
   }
-  const style = emailStyle(doc)
+  // A draft may hold a look that is out of range while it is being typed:
+  // drawn with the defaults for those, so the preview never breaks.
+  const style = draft ? draftStyle(doc) : emailStyle(doc)
   const fontStack = EMAIL_FONTS[style.font] || EMAIL_FONTS.Arial
   const contentWidth = style.width - 2 * style.padding
 
-  const renderList = (list, ctx) => list.map((b) => {
-    const def = blocks[b.type]
-    return `<tr><td style="padding:${BLOCK_GAP}px 0">${def.html(b.props, ctx, renderList)}</td></tr>`
-  }).join('')
+  const renderList = (list, ctx) => {
+    if (draft && !list.length) return `<tr><td style="padding:${BLOCK_GAP}px 0">${draftNote('Empty — add blocks here', fontStack)}</td></tr>`
+    return list.map((b) => {
+      const def = b && blocks[b.type]
+      const mark = draft && b ? ` data-block="${escapeHtml(b.id)}"` : ''
+      const own = draft && b && (problems[b.id] || []).filter((e) => !/^props\.columns\[/.test(e.field))
+      const inner = !def || (own && own.length)
+        ? draftNote(`${def ? def.label : 'Unknown block'}: ${own && own.length ? own.map((e) => e.message).join('; ') : `"${b && b.type}" is not a block`}`, fontStack)
+        : def.html(b.props, ctx, renderList)
+      return `<tr><td${mark} style="padding:${BLOCK_GAP}px 0">${inner}</td></tr>`
+    }).join('')
+  }
   const textList = (list) => list.map((b) => {
-    const def = blocks[b.type]
+    const def = b && blocks[b.type]
+    if (!def || (draft && (problems[b.id] || []).some((e) => !/^props\.columns\[/.test(e.field)))) return ''
     return def.text ? def.text(b.props, { style }, textList) : ''
   }).filter((t) => t && t.trim()).join('\n\n')
 
   const ctx = { style, fontStack, width: contentWidth }
   const preheader = str(doc.preheader)
-  const body = renderList(doc.blocks, ctx)
+  const body = renderList(doc.blocks || [], ctx)
 
   const html = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">' +
     '<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head>' +
     '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="x-apple-disable-message-reformatting">' +
-    `<title>${escapeHtml(doc.subject)}</title></head>` +
+    `<title>${escapeHtml(str(doc.subject))}</title></head>` +
     `<body style="${css({ margin: 0, padding: 0, background: style.background, '-webkit-text-size-adjust': '100%', '-ms-text-size-adjust': '100%' })}">` +
     (preheader ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(preheader)}</div>` : '') +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${style.background}"><tr><td align="center" style="padding:24px 12px">` +
@@ -557,7 +666,20 @@ export function emailHtml(doc, { blocks = EMAIL_BLOCKS } = {}) {
     '<!--[if mso]></td></tr></table><![endif]-->' +
     '</td></tr></table></body></html>'
 
-  return { subject: doc.subject, preheader, html, text: textList(doc.blocks) }
+  return { subject: str(doc.subject), preheader, html, text: textList(doc.blocks || []) }
+}
+
+function draftNote(message, fontStack) {
+  return `<div style="${css({ border: '1px dashed #f59e0b', background: '#fffbeb', color: '#92400e', padding: '10px 12px', 'font-family': fontStack, 'font-size': '13px', 'line-height': 1.4, 'border-radius': '4px' })}">${escapeHtml(message)}</div>`
+}
+
+function draftStyle(doc) {
+  const s = emailStyle(doc)
+  const d = EMAIL_STYLE_DEFAULTS
+  const ok = validateEmail({ ...doc, kind: EMAIL_KIND, version: EMAIL_VERSION, id: 'x', name: 'x', subject: 'x', blocks: [] }).errors.map((e) => e.path)
+  const out = { ...s }
+  Object.keys(d).forEach((k) => { if (ok.includes(`style.${k}`)) out[k] = d[k] })
+  return out
 }
 
 // ── WHAT A MAIL CLIENT WILL NOT SHOW ─────────────────────────────────────
