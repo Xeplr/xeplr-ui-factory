@@ -15,6 +15,7 @@ import { suggestionsOf, shouldSuggest, pickValues, MAX_SUGGEST_QUERY, isTagField
 import { useRequestSlots } from './useRequestSlots.js'
 import { useFeeds } from './useFeeds.js'
 import { useRecordDetails } from './useRecordDetails.js'
+import { isGone, GONE_TEXT } from './gone.js'
 
 // A saved screen, running. No JSX — designs/ScreenSample.jsx draws it.
 //
@@ -899,7 +900,10 @@ export function useFactoryScreen({
       }
       setPopup((p) => (p && p.screenId === screenId ? { ...p, document: found, record: fresh, loading: false } : p))
     } catch (err) {
-      setPopup((p) => (p && p.screenId === screenId ? { ...p, loading: false, error: err.message } : p))
+      // Gone since the list was drawn: say so, and read the list again so the row leaves it.
+      const gone = isGone(err)
+      setPopup((p) => (p && p.screenId === screenId ? { ...p, loading: false, error: gone ? GONE_TEXT : err.message } : p))
+      if (gone) setListVersion((v) => v + 1)
     }
   }, [])
 
@@ -1034,7 +1038,8 @@ export function useFactoryScreen({
     const screenId = p.screenId
     Promise.resolve(fetchRecordRef.current({ screen: screenId, id }))
       .then((fresh) => { if (fresh) setPopup((q) => (q && q.screenId === screenId && q.record && q.record[live.current.recordKey] === id ? { ...q, record: fresh } : q)) })
-      .catch(() => {})
+      // The press removed the record (Delete): nothing left to show — the popup closes.
+      .catch((err) => { if (isGone(err)) { setPopup((q) => (q && q.screenId === screenId ? null : q)); setOpenPlace(null) } })
   }, [])
   const [pressing, setPressing] = useState(null)        // button id on the wire
   const [buttonNote, setButtonNote] = useState(null)    // { kind: 'done' | 'error', text, button }
@@ -1086,7 +1091,9 @@ export function useFactoryScreen({
         if (buttonDoneRef.current) buttonDoneRef.current({ button: b, result, record: rec })
         return true
       } catch (err) {
-        setButtonNote({ kind: 'error', text: err.message || `Could not ${b.label}`, button: b.id })
+        const gone = isGone(err)
+        setButtonNote({ kind: 'error', text: gone ? GONE_TEXT : (err.message || `Could not ${b.label}`), button: b.id })
+        if (gone) setListVersion((v) => v + 1)
         return false
       } finally {
         setPressing(null)
