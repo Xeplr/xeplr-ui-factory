@@ -58,7 +58,8 @@ export function useSuggestText(opts) {
     if (showing && e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => (h - 1 + items.length) % items.length); return null }
     if (showing && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); return take(items[Math.min(hi, items.length - 1)]) }
     if (e.key === 'Escape') { setOpen(false); return null }
-    if (e.key === 'Enter' && o.onEnter) { e.preventDefault(); stop(); setOpen(false); o.onEnter() }
+    // Shift+Enter is a new line (in a multiline box), not "ask".
+    if (e.key === 'Enter' && !e.shiftKey && o.onEnter) { e.preventDefault(); stop(); setOpen(false); o.onEnter() }
     return null
   }, [open, items, hi, take, o.onEnter, stop])
 

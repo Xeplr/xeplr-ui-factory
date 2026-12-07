@@ -820,7 +820,7 @@ what was inserted (`contains()` → between the brackets).
   with `lines`, after a short pause (`delayMs`, 180). **A newer request aborts
   the one before, and leaving aborts what is still asked** — the `signal`.
 - ↑ ↓ move, Enter or Tab takes the highlighted one, Esc closes; Enter with no
-  list open is `onEnter`. At most `max` (12) are shown.
+  list open is `onEnter` (Shift+Enter stays a new line). At most `max` (12) are shown.
 - `multiline` makes it a textarea. Classes `xeplr-suggest-*`.
 - The parts, for your own design: `useSuggestText(props)` (the controller) and,
   React-free from `@xeplr/ui-factory/model`, `wordAt`, `takeSuggestion`,
