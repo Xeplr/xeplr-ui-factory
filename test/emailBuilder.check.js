@@ -10,7 +10,8 @@
 //   - a column takes blocks; an unfinished block shows what it needs, in place;
 //   - typing {{ offers the values, and Enter puts one in;
 //   - a click on a block in the email selects it;
-//   - Phone draws it 375px wide; Save only once it is valid, and it is kept;
+//   - Phone draws it 375px wide; Save only once it is valid, and it is kept
+//     in the template store (EmailDesignerPage over createEmailApi) and opens again;
 //   - "Send me a test" gets the finished HTML; nothing logs an error.
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
@@ -30,7 +31,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-  await page.addInitScript(() => { if (!sessionStorage.getItem('started')) { localStorage.removeItem('dev-email'); sessionStorage.setItem('started', '1') } })
+  await page.addInitScript(() => { if (!sessionStorage.getItem('started')) { localStorage.removeItem('dev-email-templates'); sessionStorage.setItem('started', '1') } })
   await page.goto(url, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Email', exact: true }).click()
 
@@ -88,9 +89,9 @@ try {
   check('Save waits for a valid email', !(await save.isDisabled()) && (await page.locator('.xeplr-factory-problems').count()) === 0)
   await save.click()
   await page.getByText('Saved', { exact: true }).waitFor()
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('dev-email')))
+  const kept = await page.evaluate(() => (JSON.parse(localStorage.getItem('dev-email-templates')) || {})['Win-back, first mail'].document)
   // The button went in after the selected text — inside its column.
-  check('Save hands over the email document', kept && kept.kind === 'xeplr-email' && kept.subject === 'We miss you, {{firstName}}' && kept.blocks.length === 3 && kept.blocks[2].props.columns[0].blocks.map((b) => b.type).join() === 'text,button')
+  check('Save stores the design under the page\'s name (EmailDesignerPage → createEmailApi)', kept && kept.kind === 'xeplr-email' && kept.name === 'Win-back, first mail' && kept.subject === 'We miss you, {{firstName}}' && kept.blocks.length === 3 && kept.blocks[2].props.columns[0].blocks.map((b) => b.type).join() === 'text,button')
   await page.reload({ waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Email', exact: true }).click()
   check('it opens again as it was saved', (await frame.locator('h1').textContent()) === 'Hello {{firstName}}')
