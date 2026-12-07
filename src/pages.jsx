@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFactoryBuilder } from './useFactoryBuilder.js'
+import { useEmailBuilder } from './useEmailBuilder.js'
 import { useFactoryScreen } from './useFactoryScreen.js'
 import { useFlowRun } from './useFlowRun.js'
 import { useFlowBuilder } from './useFlowBuilder.js'
@@ -8,7 +9,7 @@ import { useScreenEvents } from './useScreenEvents.js'
 import { useFunctionCatalog } from './useFunctionCatalog.js'
 import { useUrlTab } from './useUrlPlaces.js'
 import { loadScreens } from './screenSource.js'
-import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample } from './designs/index.js'
+import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample } from './designs/index.js'
 
 /**
  * The builder, ready-made. Saves itself — there is no Save button.
@@ -51,6 +52,22 @@ export function FactoryBuilder(props) {
       )}
     />
   )
+}
+
+/**
+ * The email designer, ready-made: useEmailBuilder + EmailBuilderSample.
+ *
+ * @prop document    the email (kind 'xeplr-email'); omitted → a new one
+ * @prop onSave      async (document) → void — from Save, only a valid email
+ * @prop onSendTest  async (document, { subject, html, text }) → void — "Send me a test"; omitted → not offered
+ * @prop values      [{ name, label? }] — the {{values}} filled at send time, offered as you type {{
+ * @prop blocks      the block registry (withBlocks adds a host's own)
+ * @prop urlKey      where the selected block and Desktop/Phone live in the URL
+ * @prop design      your own design: ({ ctrl }) → JSX (default EmailBuilderSample)
+ */
+export function EmailBuilder({ design: Design = EmailBuilderSample, className, style, ...props }) {
+  const ctrl = useEmailBuilder(props)
+  return <Design ctrl={ctrl} className={className} style={style} />
 }
 
 /**

@@ -1679,9 +1679,42 @@ const { subject, preheader, html, text } = emailHtml(doc)
   and the rest will draw differently from a browser (flexbox, positioning,
   `<style>`, pictures without words or width, scripts).
 
-`npm run test:phone` draws an email in a real browser at 800, 375 and 320px:
-never sideways scrolling, columns side by side then stacked, 16px text,
-44px buttons.
+### The email designer — `<EmailBuilder>`
+
+```jsx
+import { EmailBuilder } from '@xeplr/ui-factory'
+
+<EmailBuilder
+  document={email}                                   // omitted → a new one
+  values={[{ name: 'firstName', label: 'Customer\'s first name' }]}
+  onSave={async (doc) => api.saveEmail(doc)}         // only a valid email
+  onSendTest={async (doc, { subject, html, text }) => api.sendTest(…)}   // optional
+  urlKey="email"                                     // the selected block + Desktop/Phone in the URL
+/>
+```
+
+- **Left:** the blocks. A click adds one after the selected block (inside its
+  column, when it is in one) or at the end, and opens its settings.
+- **Middle:** the email itself — the real HTML in a frame, drawn as a mail
+  client will draw it, with a **Desktop / Phone** switch. A click on a block
+  selects it. A block that is not finished is drawn as a note saying what it
+  still needs; an empty column says so.
+- **Right:** the selected block's settings (its `properties`), with ↑ ↓,
+  Copy and Delete; a columns block adds blocks into each column. With
+  nothing selected, the email's own: width, font, colours, space.
+- **Top:** the name, **Subject** and **Preview line**, problems, **Send me a
+  test** (only with `onSendTest`) and **Save** — nothing saves itself, as in
+  the form designer.
+- **`{{values}}`:** typing `{{` in the subject or any words offers `values`
+  in the box; Enter puts one in.
+
+`useEmailBuilder(props)` is the controller alone, for your own design
+(`<EmailBuilder design={Mine} />`, or the hook directly). Try it in this
+package's dev app: `npm run dev` → Designer → **Email**.
+
+`npm run test:phone` draws an email in a real browser at 800, 375 and 320px
+(never sideways scrolling, columns side by side then stacked, 16px text, 44px
+buttons) and clicks through the designer on the dev app (`test/emailBuilder.check.js`).
 
 ## Drafting screens with Claude
 

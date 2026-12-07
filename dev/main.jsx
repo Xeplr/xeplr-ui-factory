@@ -1,6 +1,6 @@
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { FactoryBuilder, FactoryScreen, inputNodes } from '../src/index.js'
+import { FactoryBuilder, FactoryScreen, EmailBuilder, inputNodes } from '../src/index.js'
 import listExample from '../examples/employee-list.screen.json'
 import editExample from '../examples/employee-edit.screen.json'
 import boardExample from '../examples/orders-board.screen.json'
@@ -191,8 +191,32 @@ const MENU = [
   { key: 'design-orders', group: 'Designer', label: 'Orders' },
   { key: 'design-buttons', group: 'Designer', label: 'Buttons' },
   { key: 'screen-photos', group: 'Screen', label: 'Photos' },
-  { key: 'screen-packing', group: 'Screen', label: 'Packing' }
+  { key: 'screen-packing', group: 'Screen', label: 'Packing' },
+  { key: 'design-email', group: 'Designer', label: 'Email' }
 ]
+
+// AN EMAIL, designed and kept in localStorage like the screens. The values a
+// real host fills at send time; "Send me a test" opens the HTML instead of
+// mailing it (a real app sends it with @xeplr/email).
+const EMAIL_VALUES = [
+  { name: 'firstName', label: 'Customer\'s first name' },
+  { name: 'lastOrderDate', label: 'Date of the last order' },
+  { name: 'shopLink', label: 'Link to the shop' },
+  { name: 'unsubscribeLink', label: 'Unsubscribe link' }
+]
+function EmailPage() {
+  const [doc] = useState(() => read('dev-email', null))
+  return (
+    <EmailBuilder
+      document={doc || undefined}
+      name="Win-back, first mail"
+      values={EMAIL_VALUES}
+      urlKey="email"
+      onSave={async (d) => { await wait(150); write('dev-email', d) }}
+      onSendTest={(d, { html }) => { window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank') }}
+    />
+  )
+}
 
 /** Packing: a card per order ready to pack; a card opens Packed in a popup. */
 function PackingPage() {
@@ -299,6 +323,7 @@ function App() {
         <FactoryBuilder key="design-orders" {...functionsApi} document={designs[boardExample.id]} onSave={saveDesign} onPublish={publish} screens={screenChoices} />
       )}
       {page === 'screen-packing' && <PackingPage />}
+      {page === 'design-email' && <EmailPage />}
       {page === 'screen-photos' && (
         <div className="dev-run">
           <FactoryScreen document={photosExample} {...api} />
