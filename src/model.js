@@ -31,6 +31,8 @@ export {
 } from './buttons.js'
 // An autocomplete field's suggestions — what a suggest function may answer, and what picking one writes.
 export { SUGGEST_EVENT, MAX_SUGGESTIONS, DEFAULT_MIN_CHARS, MAX_SUGGEST_QUERY, suggestionsOf, shouldSuggest, pickValues, MAX_CODE, MAX_SCAN_MISS, sameCode, suggestionForCode, missMessage, MAX_TAGS, MAX_TAG_QTY, isTagField, tagLimit, addTag, setTagQty, removeTag, tagsOf } from './suggest.js'
+// Text with suggestions inside a sentence (SuggestTextBox): the word at the cursor, taking one.
+export { wordAt, takeSuggestion, shouldSuggestWord, suggestionsList } from './suggestText.js'
 // A record's feed: comments and its history, from a function (event "feedEntries").
 export { FEED_EVENT, FEED_KINDS, FEED_ORDERS, MAX_FEED_ENTRIES, MAX_ENTRY_TEXT, MAX_ENTRY_BUTTONS, MIN_FEED_REFRESH, entriesOf, entryButtonsOf, shownEntries, initials, composeValues, convertParams, feedProblems } from './feed.js'
 // A record's details: read-only sections from a function (event "recordDetails").

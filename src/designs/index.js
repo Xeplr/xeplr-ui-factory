@@ -1,6 +1,8 @@
 import './factory.css'
 
 export { default as BuilderSample } from './BuilderSample.jsx'
+// Text with suggestions as you type (a question, a condition, a search): the host supplies them.
+export { default as SuggestTextBox } from './SuggestTextBox.jsx'
 export { default as ScreenSample } from './ScreenSample.jsx'
 export { default as ListView } from './ListView.jsx'
 export { default as ScreenModal } from './ScreenModal.jsx'
