@@ -12,7 +12,8 @@
 //   xeplr-factory validate screen.json                   check a document (exit 1 on problems)
 //   xeplr-factory controls                               the controls and their props
 //   xeplr-factory schema screen.json                     the form's @xeplr/schema-handler schema
-//   xeplr-factory pages [ui dir] [--strict]              warn about pages that are web only, or not listed in pages.json
+//   xeplr-factory pages [ui dir] [--check|--strict]      warn about pages that are web only, or not listed in pages.json
+//   xeplr-factory guard                                  Claude Code PreToolUse hook: ask the person before UI is drawn by hand
 //
 // "-" as the file reads stdin.
 
@@ -25,6 +26,7 @@ import { migrationFor, nextMigrationName } from '../src/tableSchema.js'
 import { validateDocument } from '../src/validateDocument.js'
 import { formSchema } from '../src/values.js'
 import { routesIn, pageWarnings } from '../src/pagesInventory.js'
+import { guardChange, textAfter, hookOutput } from '../src/uiGuard.js'
 
 const USAGE = `usage:
   xeplr-factory screens <entity.json|-> [-o <dir>] [--force] [--no-pages]
@@ -33,7 +35,8 @@ const USAGE = `usage:
   xeplr-factory validate <screen.json|->
   xeplr-factory controls
   xeplr-factory schema <screen.json|->
-  xeplr-factory pages [<ui dir>] [--strict]`
+  xeplr-factory pages [<ui dir>] [--check|--strict]
+  xeplr-factory guard   (reads a Claude Code PreToolUse hook's JSON on stdin)`
 
 function readJson(file) {
   const text = readFileSync(file === '-' ? 0 : file, 'utf8')
@@ -172,8 +175,11 @@ switch (cmd) {
 
   // WEB-ONLY PAGES, SAID OUT LOUD. Reads <ui dir>/pages.json and the routes
   // files it names; prints a warning per page written by hand for the browser
-  // and per route nobody listed. Warnings only — exit 0 — unless --strict.
-  // Run by an app's pre-commit hook, so a hand-written page is never a secret.
+  // and per route nobody listed. Warnings only — exit 0 — unless --check
+  // (exit 1 on anything but a web-only page that is listed with its reason:
+  // an unlisted route, a stale entry, a broken pages.json) or --strict (exit 1
+  // on any warning, web-only pages included). An app's pre-commit hook runs
+  // it with --check, so a page nobody accounted for never reaches a commit.
   case 'pages': {
     const dir = path.resolve(args.find((a) => !a.startsWith('--')) || '.')
     const file = path.join(dir, 'pages.json')
@@ -190,6 +196,31 @@ switch (cmd) {
     const web = warnings.filter((w) => w.kind === 'webOnly').length
     process.stderr.write(`pages: ${web} web-only page${web === 1 ? '' : 's'}, ${warnings.length - web} other warning${warnings.length - web === 1 ? '' : 's'}\n`)
     if (args.includes('--strict')) process.exit(1)
+    if (args.includes('--check') && warnings.some((w) => w.kind !== 'webOnly')) {
+      process.stderr.write('pages: refused — list every route in ui/pages.json ("documents", or "webOnly" with the reason the person agreed to)\n')
+      process.exit(1)
+    }
+    break
+  }
+
+  // THE APP'S GUARD, run by Claude Code before every Write / Edit / MultiEdit
+  // (an app's .claude/settings.json). Reads the hook's JSON from stdin; when
+  // the change draws UI by hand it prints a PreToolUse "ask", so the PERSON
+  // decides (src/uiGuard.js says what counts). Anything else: silent, exit 0.
+  case 'guard': {
+    let hook
+    try { hook = JSON.parse(readFileSync(0, 'utf8')) } catch (e) { fail(`guard: the hook's input is not JSON — ${e.message}`) }
+    const input = (hook && hook.tool_input) || {}
+    const root = path.resolve(process.env.CLAUDE_PROJECT_DIR || hook.cwd || '.')
+    if (!input.file_path) break
+    const abs = path.resolve(root, input.file_path)
+    const rel = path.relative(root, abs)
+    if (rel.startsWith('..') || path.isAbsolute(rel)) break
+    const before = existsSync(abs) ? readFileSync(abs, 'utf8') : null
+    const after = textAfter(hook.tool_name, input, before)
+    if (after === null) break
+    const out = hookOutput(guardChange({ file: rel.split(path.sep).join('/'), before, after }))
+    if (out) process.stdout.write(JSON.stringify(out) + '\n')
     break
   }
 

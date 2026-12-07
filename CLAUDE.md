@@ -23,7 +23,7 @@ Model (React-free, `@xeplr/ui-factory/model` = `src/model.js` re-exports):
 - `tableSchema.js` — form → table: `tableForScreen`, `planTableChange`, `migrationFor`, `diffTables`
 - `remote.js` — `createFactoryApi({ fetch, fetchFile, base })` → `/factory/*` calls + `screenProps` / `builderProps` bundles; every call takes an optional `signal` (in its object, or a last `{ signal }`) passed to fetch only when given
 - `requests.js` — `createRequestSlots()` (`start(key)` aborts the request before in that place, `finish`, `abortAll`), `isAbortError`; hook `useRequestSlots.js` aborts all on unmount
-- `flows.js` (`createFlowsApi` → `runnerProps`/`builderProps`), `screenSource.js` (screens for ui-workflow), `pagesInventory.js` (ui/pages.json web-only check), `phoneMenu.js`, `urlState.js`, `propertyPath.js`, `portalHost.js`
+- `flows.js` (`createFlowsApi` → `runnerProps`/`builderProps`), `screenSource.js` (screens for ui-workflow), `pagesInventory.js` (ui/pages.json web-only check), `uiGuard.js` (`guardChange`/`textAfter`/`hookOutput`: the apps' Claude Code hook — asks the person before UI is drawn by hand), `phoneMenu.js`, `urlState.js`, `propertyPath.js`, `portalHost.js`
 Controllers (hooks, no JSX):
 - `useFactoryScreen.js` — the big one: values, dirty/Save, options, lists, popups, buttons, subforms; composes `useFeeds.js`, `useRecordDetails.js`, `useFilePreview.js`, `useUrlPlaces.js`
 - `useFactoryBuilder.js` (designer), `useFlowBuilder.js` (autosave `FLOW_AUTOSAVE_DELAY`), `useFlowRun.js`, `useScreenEvents.js`, `useFunctionCatalog.js`, `useFormFields.js`, `useScreenSource.js`, `useScreenDocument.js`
@@ -37,7 +37,7 @@ Native (`src/native/`, entry `index.js` = `@xeplr/ui-factory/native`):
 - `pages.jsx` — `NativeFormRecords`, `NativeRecord`, `NativeMenu`, `NativeFlows` (no router; app handles `onOpen`/`onDone`); `NativeFlowRunner.jsx`
 - `host.jsx` — `NativeHostProvider({ modules })` / `useNativeHost()`: Expo pickers/camera handed in, never imported
 - `parts.jsx` (`Btn`, `Field`, `Sheet`, `PickList`), `theme.js` (`DARK`/`LIGHT`), `safeArea.js`, `noRouter.js` (stand-in for `react-router-dom`)
-Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, controls, schema, pages), `examples/` (entity + screens + pages), `dev/` (stand-in app for `npm run dev`).
+Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, controls, schema, pages [--check|--strict], guard), `examples/` (entity + screens + pages), `dev/` (stand-in app for `npm run dev`).
 
 ## Flow
 - Run: `createFactoryApi({ fetch: authFetch })` → `<FactoryScreen document {...api.screenProps} />` → `useFactoryScreen` → `validateDocument` (invalid → `ScreenSample` / `NativeScreen` render the problems, nothing else) → `inputNodes` → Save → `hook('save')` → `onSave(values, { id, screen })` → `POST /factory/records/:screen/save`.
@@ -56,6 +56,7 @@ Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, cont
 - Spec → layout (Claude drafting) → `generate.js`; entity scaffold → `scaffold.js`; CLI → `bin/xeplr-factory.js`
 - Form → table / publish plan → `tableSchema.js`
 - URL state keys → `urlState.js` + `useUrlPlaces.js`
+- What the apps' guard asks about (tags, folders) → `uiGuard.js` → `WEB_CONTROLS`/`PHONE_CONTROLS`, `guardChange()`; what the pre-commit refuses → `bin/xeplr-factory.js` `pages --check`
 - Phone menu → `phoneMenu.js`; phone host abilities → `native/host.jsx`
 
 ## Rules and traps
@@ -71,5 +72,5 @@ Other: `bin/xeplr-factory.js` (CLI: screens, migration, generate, validate, cont
 
 ## Test
 - `npm test` — runs each `test/*.test.js` as a plain node script (no framework, no services); `phone.check.js` is excluded.
-- Key files: `model.test.js` (document/values/schema), `buttons.test.js`, `table.test.js` (tableSchema), `feed`/`details`/`tiles`/`files`/`ask*`/`checklist`/`choice`/`autocomplete`/`tags`/`scan` tests (their model files), `flow.test.js`, `remote.test.js` (canned replies for both fetch kinds), `abort.test.js` (every call passes `signal`; controllers via `react-test-renderer`: newer aborts older, unmount aborts), `native.test.js` (import graph of `./native`), `urlState.test.js` (MemoryRouter via `react-dom/server`), `cli.test.js`.
+- Key files: `model.test.js` (document/values/schema), `buttons.test.js`, `table.test.js` (tableSchema), `feed`/`details`/`tiles`/`files`/`ask*`/`checklist`/`choice`/`autocomplete`/`tags`/`scan` tests (their model files), `flow.test.js`, `remote.test.js` (canned replies for both fetch kinds), `abort.test.js` (every call passes `signal`; controllers via `react-test-renderer`: newer aborts older, unmount aborts), `native.test.js` (import graph of `./native`), `urlState.test.js` (MemoryRouter via `react-dom/server`), `cli.test.js`, `guard.test.js` (the guard as Claude Code runs it: hook JSON on stdin, real files; `pages --check`).
 - `npm run test:phone` — Playwright (`npx playwright install chromium-headless-shell` once); starts the `dev/` app and checks 360/390/430/1280px layouts. Run before releasing render changes.

@@ -1050,15 +1050,48 @@ hand-written for the browser (and so **not** in a phone app).
 
 ```sh
 npx xeplr-factory pages ui            # warnings, exit 0
-npx xeplr-factory pages ui --strict   # warnings fail
+npx xeplr-factory pages ui --check    # fails on anything not accounted for; a listed web-only page stays a warning
+npx xeplr-factory pages ui --strict   # every warning fails, web-only pages included
 ```
 
 It warns about every web-only page (with its reason), every `<Route path>`
 in the `routes` files that the inventory does not list, and every listed page
-no route declares any more. Redirects and `*` are not pages. Run it from the
-app's pre-commit hook; it never blocks a commit. `webOnlyMenus(inventory)`
+no route declares any more. Redirects and `*` are not pages. An app's
+pre-commit hook runs it with `--check`: a web-only page listed with its reason
+was agreed to and passes with a warning; a route nobody listed, a stale entry,
+or a web-only page with no reason fails the commit. `webOnlyMenus(inventory)`
 gives `{ menu key → reason }`, for a menu-settings screen to tag those items
 "Web only".
+
+### The guard — UI drawn by hand needs the person's yes
+
+`xeplr-factory guard` is a [Claude Code](https://claude.com/claude-code)
+`PreToolUse` hook. An app made by `@xeplr/cli` runs it before every file
+Claude writes (`.claude/settings.json`):
+
+```json
+{ "hooks": { "PreToolUse": [{ "matcher": "Write|Edit|MultiEdit", "hooks": [
+  { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ui/node_modules/@xeplr/ui-factory/bin/xeplr-factory.js\" guard" }
+] }] } }
+```
+
+It stops and **asks the person** (a `permissionDecision: "ask"`, with the
+reason) when a change:
+
+- creates a page or component in `ui/src/` or `mobile/src/` that does not use
+  `@xeplr/ui-factory` — a page written by hand;
+- adds raw controls to one — `<input>`, `<button>`, `<select>`, `<textarea>`,
+  `<form>`, `<table>`, a hand-placed `XeplrTable` / `XeplrChart`; on the phone
+  `TextInput`, `Pressable`, `Touchable*`, `Switch`, `Button`, `FlatList`
+  (only what the change adds: controls already in the file ask nothing);
+- creates a stylesheet in `ui/src/` or `mobile/src/`;
+- adds a `webOnly` page to `ui/pages.json`.
+
+Anything else — screens, server code, wiring — passes without a word. A rule
+written in CLAUDE.md is read once and can be forgotten in a long task; the
+guard runs on every write. The logic is `guardChange({ file, before, after })`
+in `src/uiGuard.js` (exported from `@xeplr/ui-factory/model`), so updating
+this package updates every app's guard.
 
 ## On a phone — `@xeplr/ui-factory/native`
 
