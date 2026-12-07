@@ -589,7 +589,10 @@ console.log('\nthe stylesheet')
     'xeplr-factory-list', 'xeplr-factory-list-title', 'xeplr-factory-list-empty', 'xeplr-factory-error-inline', 'xeplr-factory-list-new',
     // A FED LIST'S CELL, drawn by FedList and by its extra column kinds
     // (listExtras: the journey, the row menu) — one cell, two files.
-    'xeplr-factory-cell'
+    'xeplr-factory-cell',
+    // SCAN WITH THE CAMERA (webScan.js): one button, on a scanning field
+    // (ControlView) and on a button's checklist or choice (ButtonsView).
+    'xeplr-factory-scan-button'
   ]
   const clashes = [...used.entries()].filter(([c, fs2]) => fs2.size > 1 && !SHARED.includes(c)).map(([c]) => c)
   check('no class is used by two components that did not agree to share it', clashes.length === 0, clashes.join(', '))

@@ -840,6 +840,17 @@ actions.register({ name: 'productSuggestions', event: 'suggest', execute: async 
   the camera again for the next. On a computer a handheld scanner types the
   code and Enter: the same match picks. Nothing with that code says so; the
   only suggestion is never picked unless its code matches.
+- **Scanning in a browser** — an iPhone's Home Screen app or Safari, Chrome on
+  Android, a laptop's camera: a `scan` field (and a button's `scan` checklist
+  or choice) has a **Scan** button there too, wherever the page may open a
+  camera (`webScanSupported`: https or localhost). It opens a sheet over the
+  page — the back camera, a box to hold the code in, the field's name, what the
+  last scan did, Done — and reads EAN-13/8, UPC-A/E, Code 128/39, QR and Data
+  Matrix (`SCAN_FORMATS`): with the browser's own `BarcodeDetector` where it has
+  one (Chrome), else ZXing (`@zxing/library`, loaded the first time the camera
+  opens — Safari has no detector). The steps after a read are the phone's
+  (`scanLoop`). The first scan asks for the camera; a Home Screen app remembers.
+  Model `webScan.js`, sheet `designs/WebScanner.jsx` (`scanCodeOnWeb`).
 
 ### Several values, as chips — `multiple`
 

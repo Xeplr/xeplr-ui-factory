@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { portalHost } from '../portalHost.js'
 import { boxStyle, fieldStyle } from './styles.js'
 import FileField from './FileField.jsx'
+import { scanCodeOnWeb } from './WebScanner.jsx'
+import { webScanSupported } from '../webScan.js'
 import { askFields, askFieldStart, askFieldValues, askDayLimit, checklistOptionsOf, askChoiceOptions, isFedChoice, emptyRow, startRowsOf, MAX_ASK_ROWS, tickByCode, chooseByCode } from '../buttons.js'
 
 // A PANEL OF BUTTONS. Each runs a function of the app on the server, with the
@@ -124,6 +126,28 @@ function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile,
   const [given, setGiven] = useState(() => Object.fromEntries(fields.map((f) => [f.name, askFieldStart(f, record)])))
   const [shown, setShown] = useState({})          // field → message, after a try
   const [codes, setCodes] = useState({})          // a scan checklist's code box: field → { typed, said, bad }
+  // SCAN WITH THE CAMERA (a field with `scan`, where the page may open one): a
+  // checklist ticks each code read and opens the camera again; a choice picks once.
+  const givenRef = useRef(given); givenRef.current = given
+  const camera = webScanSupported()
+  const scanInto = async (f, list, many) => {
+    let note = null
+    for (;;) {
+      let code
+      try { code = await scanCodeOnWeb({ title: f.label, note, many }) } catch (err) { setCodes((c) => ({ ...c, [f.name]: { typed: '', said: err.message || 'Could not open the camera', bad: true } })); return }
+      if (!code) return
+      const out = many ? tickByCode(list, givenRef.current[f.name], code, f.scanMiss) : chooseByCode(list, code, f.scanMiss)
+      if (out.option) {
+        const v = many ? out.ticked : String(out.value)
+        givenRef.current = { ...givenRef.current, [f.name]: v }
+        setGiven((g) => ({ ...g, [f.name]: v }))
+        setShown((m) => ({ ...m, [f.name]: undefined }))
+      }
+      setCodes((c) => ({ ...c, [f.name]: { typed: '', said: out.message, bad: !out.option } }))
+      if (!out.option || !many) return
+      note = out.message
+    }
+  }
   // A CHECKLIST's entries, asked for when the dialog opens: field → { loading, list, error }.
   const [offered, setOffered] = useState({})
   useEffect(() => {
@@ -213,6 +237,7 @@ function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile,
                               setCodes((c) => ({ ...c, [f.name]: { typed: out.option ? '' : e.target.value, said: out.message, bad: !out.option } }))
                             }}
                           />
+                          {camera && <button type="button" className="xeplr-factory-secondary xeplr-factory-scan-button" disabled={busy} onClick={() => scanInto(f, o.list, true)}>Scan</button>}
                           {(codes[f.name] || {}).said && <span className={(codes[f.name] || {}).bad ? 'xeplr-factory-ask-field-error' : 'xeplr-factory-hint'} role={(codes[f.name] || {}).bad ? 'alert' : 'status'}>{codes[f.name].said}</span>}
                         </div>
                       )}
@@ -333,6 +358,7 @@ function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile,
                               setCodes((c) => ({ ...c, [f.name]: { typed: out.option ? '' : e.target.value, said: out.message, bad: !out.option } }))
                             }}
                           />
+                          {camera && <button type="button" className="xeplr-factory-secondary xeplr-factory-scan-button" disabled={busy} onClick={() => scanInto(f, fed.list, false)}>Scan</button>}
                           {(codes[f.name] || {}).said && <span className={(codes[f.name] || {}).bad ? 'xeplr-factory-ask-field-error' : 'xeplr-factory-hint'} role={(codes[f.name] || {}).bad ? 'alert' : 'status'}>{codes[f.name].said}</span>}
                         </div>
                       )}
