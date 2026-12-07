@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { tableColumns, LABEL_PRESETS } from '../controls.js'
 import { stepsOf } from '../document.js'
-import { addTag, removeTag, setTagQty, tagLimit, suggestionForCode } from '../suggest.js'
+import { addTag, removeTag, setTagQty, tagLimit, suggestionForCode, missMessage } from '../suggest.js'
+import { webScanSupported, scanLoop } from '../webScan.js'
+import { scanCodeOnWeb } from './WebScanner.jsx'
 import ListView from './ListView.jsx'
 import ButtonsView from './ButtonsView.jsx'
 import FeedView from './FeedView.jsx'
@@ -179,6 +181,35 @@ function useSuggestions({ suggest, design }) {
   return { items, open, setOpen, active, setActive, loading, asked, setAsked, close }
 }
 
+/**
+ * SCAN WITH THE CAMERA (`scan: true`) — a Scan button beside the box, where
+ * the page may open a camera (webScanSupported): the code read is looked up as
+ * if typed and the suggestion with that code is taken; a field of several
+ * opens the camera again for the next. What it did shows under the box.
+ */
+function useWebScan({ p, suggest, design, disabled }) {
+  const [said, setSaid] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const can = Boolean(p.scan && suggest && !design && webScanSupported())
+  const run = async (take, opts) => {
+    setSaid(null)
+    setBusy(true)
+    try {
+      await scanLoop({
+        scanCode: scanCodeOnWeb, lookup: (code) => suggest(code), match: suggestionForCode,
+        take, say: setSaid, miss: (code) => missMessage(p.scanMiss, code), title: p.label || 'Scan',
+        many: opts && opts.many, full: opts && opts.full
+      })
+    } finally { setBusy(false) }
+  }
+  const button = (onClick) => can && (
+    <button type="button" className="xeplr-factory-secondary xeplr-factory-scan-button" onClick={onClick} disabled={disabled || busy}
+      aria-label={`Scan ${p.label || 'a code'} with the camera`}>Scan</button>
+  )
+  const note = said && <span className={said.bad ? 'xeplr-factory-error-inline' : 'xeplr-factory-hint'} role={said.bad ? 'alert' : 'status'}>{said.text}</span>
+  return { button, note, run }
+}
+
 /** The drop-down under the box: a picture, the name, a line under it. */
 function SuggestionList({ listId, s: sg, onPick, none }) {
   return (
@@ -217,6 +248,18 @@ function TagsView({ node, p, design, value, error, onChange, onBlur, disabled, s
   const [typed, setTyped] = useState('')
   const sg = useSuggestions({ suggest, design })
   const full = tags.length >= tagLimit(p)
+  const camera = useWebScan({ p, suggest, design, disabled: disabled || full })
+  // Scanned one after another: each adds a chip (or one more of it), the camera opens again.
+  const tagsRef = useRef(tags); tagsRef.current = tags
+  const scan = () => camera.run((hit) => {
+    const before = tagsRef.current
+    const again = before.some((x) => x && x.value === hit.value)
+    const next = addTag(before, hit, Boolean(p.quantity))
+    tagsRef.current = next
+    sg.close(); setTyped(''); onChange(next)
+    const name = hit.label || hit.value
+    return !again ? `Added ${name}` : p.quantity ? `One more ${name}` : `${name} is added already`
+  }, { many: true, full: () => tagsRef.current.length >= tagLimit(p) })
   const add = (s) => {
     sg.close()
     setTyped('')
@@ -288,7 +331,9 @@ function TagsView({ node, p, design, value, error, onChange, onBlur, disabled, s
           {sg.loading && <span className="xeplr-factory-autocomplete-busy" aria-hidden="true" />}
           {shown && <SuggestionList listId={listId} s={sg} onPick={add} none="No suggestions — Enter adds what you typed." />}
         </div>
+        {camera.button(scan)}
       </div>
+      {camera.note}
     </Field>
   )
 }
@@ -300,6 +345,8 @@ function SingleAutocompleteView({ node, p, design, value, error, onChange, onBlu
     if (onPick) onPick(s)
     else onChange(s.value)
   }
+  const camera = useWebScan({ p, suggest, design, disabled })
+  const scan = () => camera.run((hit) => { pick(hit); return `Picked ${hit.label || hit.value}` })
   const onKey = (e) => {
     if (!sg.open || !sg.items.length) return
     if (e.key === 'ArrowDown') { e.preventDefault(); sg.setActive((i) => (i + 1) % sg.items.length) }
@@ -329,7 +376,9 @@ function SingleAutocompleteView({ node, p, design, value, error, onChange, onBlu
         />
         {sg.loading && <span className="xeplr-factory-autocomplete-busy" aria-hidden="true" />}
         {shown && <SuggestionList listId={listId} s={sg} onPick={pick} none="No suggestions — what you typed is kept." />}
+        {camera.button(scan)}
       </div>
+      {camera.note}
     </Field>
   )
 }

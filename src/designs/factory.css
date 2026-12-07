@@ -1360,3 +1360,23 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-tile-label { font-weight: 600; font-size: 1em; }
 .xeplr-factory-tile-sub { font-size: .82em; color: var(--xf-muted, #6b7280); }
 @media (max-width: 640px) { .xeplr-factory-tiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* SCAN WITH THE CAMERA (webScan.js, WebScanner.jsx) — the button under a
+   scanning field, and the camera's sheet over the page. */
+.xeplr-factory-scan-button { align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; }
+.xeplr-factory-scan-button::before { content: ''; width: 14px; height: 14px; border: 2px solid currentColor; border-radius: 3px; box-sizing: border-box;
+  background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
+.xeplr-factory-scan { position: fixed; inset: 0; z-index: 2147483000; background: #000; display: flex; align-items: center; justify-content: center;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+.xeplr-factory-scan-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.xeplr-factory-scan-frame { position: relative; width: min(78vw, 420px); height: min(46vw, 240px); border: 3px solid rgba(255,255,255,.92); border-radius: 14px;
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
+.xeplr-factory-scan-top { position: absolute; top: 0; left: 0; right: 0; padding: max(16px, env(safe-area-inset-top)) 18px 14px; color: #fff;
+  display: flex; flex-direction: column; gap: 4px; text-align: center; background: linear-gradient(rgba(0,0,0,.6), transparent); }
+.xeplr-factory-scan-top strong { font-size: 17px; }
+.xeplr-factory-scan-top span { font-size: 14px; opacity: .9; }
+.xeplr-factory-scan-note { margin-top: 4px; align-self: center; background: rgba(255,255,255,.16); padding: 4px 10px; border-radius: 999px; opacity: 1 !important; }
+.xeplr-factory-scan-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 18px max(18px, env(safe-area-inset-bottom)); display: flex; justify-content: center;
+  background: linear-gradient(transparent, rgba(0,0,0,.6)); }
+.xeplr-factory-scan-bottom button { min-width: 180px; padding: 13px 22px; font: 600 16px system-ui, -apple-system, sans-serif; border-radius: 12px;
+  border: 0; background: #fff; color: #111; cursor: pointer; }
