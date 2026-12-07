@@ -22,9 +22,9 @@
 // mail client still draws the same.
 //
 // ── VALUES ───────────────────────────────────────────────────────────────
-// `{{firstName}}` in the subject, any text or a link stays as written: the
-// sender fills them in (@xeplr/email's template rendering, which escapes them
-// for HTML). Single braces are left alone, as in templates.
+// `{{firstName}}` in the subject, any text or a link stays as written in what
+// emailHtml makes; fillEmail() puts one recipient's values in at send time
+// (escaped; a link value must make a link). Single braces are left alone.
 //
 // ── BLOCKS FROM THE HOST ─────────────────────────────────────────────────
 // withBlocks({ form: { label, defaults, html, text, check } }) adds a block
@@ -667,6 +667,73 @@ export function emailHtml(doc, { blocks = EMAIL_BLOCKS, draft = false } = {}) {
     '</td></tr></table></body></html>'
 
   return { subject: str(doc.subject), preheader, html, text: textList(doc.blocks || []) }
+}
+
+// ── FILLING IN THE VALUES, AT SEND TIME ──────────────────────────────────
+
+const VALUE_TOKEN = /\{\{\s*([A-Za-z_][\w.]*)\s*\}\}/g
+
+/** The {{values}} an email uses, in order of first appearance: what a sender must supply. */
+export function emailValues(doc) {
+  const found = []
+  const walk = (v) => {
+    if (typeof v === 'string') { for (const m of v.matchAll(VALUE_TOKEN)) if (!found.includes(m[1])) found.push(m[1]) }
+    else if (Array.isArray(v)) v.forEach(walk)
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+  }
+  walk([doc && doc.subject, doc && doc.preheader, doc && doc.blocks])
+  return found
+}
+
+const unescapeAttr = (v) => v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+
+/**
+ * One recipient's copy of what emailHtml made: { subject, preheader, html, text }
+ * with the {{values}} filled in.
+ *
+ * AFTER the HTML is made, never before: a value put into the document first
+ * would be read as the text box's markup, so a customer named
+ * "[click](https://…)" would become a link. Here a value is only ever text —
+ * escaped in the HTML — and a value in a link must make a link: a filled
+ * address that is not http(s), mailto: or tel: (a picture: not http(s)) is
+ * refused (EMAIL_BAD_VALUE), as a mail that cannot be recalled should be.
+ *
+ * @param values  { name: value }; a missing one is left empty
+ * @param link    optional (url, n) → the address to write instead: tracking
+ *                swaps every link for its own, n counting links from 0
+ * @param pixel   optional address of a 1×1 picture added at the end (opens)
+ */
+export function fillEmail(message, values = {}, { link, pixel } = {}) {
+  const valueOf = (name) => {
+    const v = Object.prototype.hasOwnProperty.call(values || {}, name) ? values[name] : undefined
+    return v === undefined || v === null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v))
+  }
+  const plain = (s) => String(s == null ? '' : s).replace(VALUE_TOKEN, (m, name) => valueOf(name))
+  const bad = (what, url) => {
+    const e = new Error(`A value made ${what} that cannot go in an email: "${url.slice(0, 100)}"`)
+    e.code = 'EMAIL_BAD_VALUE'
+    return e
+  }
+  let n = 0
+  let html = String(message.html || '').replace(/ (href|src)="([^"]*)"/g, (m, attr, raw) => {
+    const given = unescapeAttr(raw)
+    let url = plain(given)
+    if (attr === 'href') {
+      if (given !== url && !safeHref(url.trim())) throw bad('a link', url)
+      url = url.trim()
+      if (link) url = String(link(url, n++))
+    } else if (given !== url) {
+      url = url.trim()
+      if (!/^https?:\/\//i.test(url)) throw bad('a picture address', url)
+    }
+    return ` ${attr}="${escapeHtml(url)}"`
+  })
+  html = html.replace(VALUE_TOKEN, (m, name) => escapeHtml(valueOf(name)))
+  if (pixel) {
+    const img = `<img src="${escapeHtml(pixel)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;margin:0">`
+    html = html.includes('</body>') ? html.replace('</body>', `${img}</body>`) : html + img
+  }
+  return { subject: plain(message.subject), preheader: plain(message.preheader), html, text: plain(message.text) }
 }
 
 function draftNote(message, fontStack) {
