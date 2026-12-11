@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import {
-  SLACK_BLOCKS, SLACK_SETTINGS, MAX_SAMPLE_BYTES, createSlack, addSlackBlock, setSlackBlockProps, moveSlackBlock, removeSlackBlock,
+  SLACK_BLOCKS, SLACK_SETTINGS, createSlack, addSlackBlock, setSlackBlockProps, moveSlackBlock, removeSlackBlock,
   copySlackBlock, findSlackBlock, setSlackProperty, validateSlack, slackErrorsByBlock, fillSlack, slackBlockGroups, samplePaths
 } from './slack.js'
 import { getAtPath } from './propertyPath.js'
 import { useUrlSelection } from './useUrlPlaces.js'
 import { useDocumentDraft } from './useDocumentDraft.js'
+import { useDesignSample, useDesignTest } from './useDesignParts.js'
 
 // The Slack message designer's controller: the message being made, the
 // sample it is designed against, which block is selected, every change, and
 // the preview — the message Slack would be sent for the sample. No JSX:
 // designs/SlackBuilderSample.jsx draws it; a host with its own design uses
-// this hook directly. The draft and Save are useDocumentDraft's.
+// this hook directly. The draft and Save are useDocumentDraft's; the sample and the test
+// are useDesignParts' (shared with the text designer).
 
 /**
  * @param document   the message to edit; omitted → a new empty one
@@ -28,12 +30,7 @@ import { useDocumentDraft } from './useDocumentDraft.js'
  * @param urlKey     where the selected block lives in the URL (`<urlKey>Selected`)
  */
 export function useSlackBuilder({ document: given, name, onSave, onChange, onSendTest, testTargets = null, samples = [], blocks = SLACK_BLOCKS, urlKey } = {}) {
-  const [testing, setTesting] = useState(false)
-  const [chosenTarget, setTestTarget] = useState(null)
-  // The target chosen, while it is still offered; else the first offered.
-  const targets = Array.isArray(testTargets) ? testTargets : null
-  const testTarget = targets ? (targets.find((t) => t.id === chosenTarget) || targets[0] || null) : null
-  const [testResult, setTestResult] = useState(null)
+  const clearTest = useRef(null)
   const validate = useCallback((d) => validateSlack(d, blocks), [blocks])
   const { doc, docRef, update, dirty, saving, saveError, savedAt, save, statusOf } = useDocumentDraft({
     given,
@@ -41,8 +38,16 @@ export function useSlackBuilder({ document: given, name, onSave, onChange, onSen
     validate,
     onSave,
     onChange,
-    onEdit: () => setTestResult(null)
+    onEdit: () => clearTest.current?.()
   })
+  const test = useDesignTest({
+    docRef,
+    isValid: (d) => validateSlack(d, blocks).ok,
+    fill: (d) => fillSlack(d, d.sample || {}, { blocks }),
+    onSendTest,
+    testTargets
+  })
+  clearTest.current = test.clearTestResult
 
   // ── selection ──────────────────────────────────────────────────────────
   const [selectedId, select] = useUrlSelection(urlKey)
@@ -77,35 +82,8 @@ export function useSlackBuilder({ document: given, name, onSave, onChange, onSen
   }, [update, select])
   const valueOf = useCallback((block, path) => getAtPath(block, path), [])
 
-  // ── the sample: what a sender posts, typed or pasted as JSON ──────────
-  // The words typed are kept as typed until they read as JSON; only then do
-  // they become the message's sample (so a half-pasted sample never clears it).
-  const [sampleText, setSampleTextState] = useState(() => (doc.sample === undefined ? '' : JSON.stringify(doc.sample, null, 2)))
-  const [sampleError, setSampleError] = useState(null)
-  // A different message handed in shows its own sample.
-  useEffect(() => {
-    if (!given) return
-    setSampleTextState(given.sample === undefined ? '' : JSON.stringify(given.sample, null, 2))
-    setSampleError(null)
-  }, [given])
-  const setSampleText = useCallback((text) => {
-    setSampleTextState(text)
-    if (!String(text).trim()) { setSampleError(null); update((d) => setSlackProperty(d, 'sample', undefined)); return }
-    if (String(text).length > MAX_SAMPLE_BYTES) { setSampleError(`A sample must be under ${MAX_SAMPLE_BYTES / 1024} KB`); return }
-    try {
-      const value = JSON.parse(text)
-      if (!value || typeof value !== 'object') { setSampleError('A sample is what the sender posts: an object { … } or a list [ … ]'); return }
-      setSampleError(null)
-      update((d) => setSlackProperty(d, 'sample', value))
-    } catch (e) {
-      setSampleError(`Not JSON yet: ${e.message}`)
-    }
-  }, [update])
-  /** One of `samples` (a call a sender really made) becomes the sample. */
-  const useSample = useCallback((id) => {
-    const hit = (samples || []).find((x) => x.id === id)
-    if (hit) setSampleText(JSON.stringify(hit.payload, null, 2))
-  }, [samples, setSampleText])
+  // ── the sample: what a sender posts ───────────────────────────────────
+  const sample = useDesignSample({ given, initial: doc.sample, samples, setSample: (v) => update((d) => setSlackProperty(d, 'sample', v)) })
 
   // ── checks, preview ────────────────────────────────────────────────────
   const validation = useMemo(() => validateSlack(doc, blocks), [doc, blocks])
@@ -117,35 +95,14 @@ export function useSlackBuilder({ document: given, name, onSave, onChange, onSen
   const values = useMemo(() => offered.filter((p) => !p.list || p.of).map((p) => ({ name: p.path, label: p.value })), [offered])
   const lists = useMemo(() => offered.filter((p) => p.list && !p.of).map((p) => ({ value: p.path, label: `${p.path} (${p.value})` })), [offered])
 
-  // ── a test, to where the host says ────────────────────────────────────
-  const onSendTestRef = useRef(onSendTest); onSendTestRef.current = onSendTest
-  const targetRef = useRef(testTarget); targetRef.current = testTarget
-  const needsTarget = Boolean(targets)
-  const sendTest = useCallback(async () => {
-    const current = docRef.current
-    if (!onSendTestRef.current || !validateSlack(current, blocks).ok) return
-    if (needsTarget && !targetRef.current) { setTestResult({ ok: false, message: 'Choose where the test goes' }); return }
-    setTesting(true)
-    setTestResult(null)
-    try {
-      const message = fillSlack(current, current.sample || {}, { blocks })
-      await onSendTestRef.current(current, message, targetRef.current)
-      setTestResult({ ok: true, message: targetRef.current ? `Test sent to ${targetRef.current.label}` : 'Test sent' })
-    } catch (err) {
-      setTestResult({ ok: false, message: err.message || 'Could not send the test' })
-    } finally {
-      setTesting(false)
-    }
-  }, [blocks, docRef, needsTarget])
-
   return {
     document: doc, blocks, groups, settings: SLACK_SETTINGS, values, lists,
     selected, selectedBlock, selectedDef: selectedBlock ? blocks[selectedBlock.type] || null : null, select,
     addBlock, setProperty, setMessage, moveBlock, remove, copy, valueOf,
-    sampleText, sampleError, setSampleText, samples, useSample,
+    sampleText: sample.sampleText, sampleError: sample.sampleError, setSampleText: sample.setSampleText, samples: sample.samples, useSample: sample.useSample,
     validation, errorsByBlock, preview,
     dirty, saving, saveError, savedAt, status: statusOf(validation.ok), save,
-    canSendTest: Boolean(onSendTest), sendTest, testing, testResult,
-    testTargets: targets, testTarget, setTestTarget
+    canSendTest: test.canSendTest, sendTest: test.sendTest, testing: test.testing, testResult: test.testResult,
+    testTargets: test.testTargets, testTarget: test.testTarget, setTestTarget: test.setTestTarget
   }
 }

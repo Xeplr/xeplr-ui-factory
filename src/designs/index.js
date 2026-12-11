@@ -14,6 +14,8 @@ export { default as ControlView, VIEWS } from './ControlView.jsx'
 export { default as Palette, DRAG_TYPE } from './Palette.jsx'
 export { default as EmailBuilderSample } from './EmailBuilderSample.jsx'
 export { default as SlackBuilderSample, SlackPreview, Mrkdwn } from './SlackBuilderSample.jsx'
+export { default as TextBuilderSample } from './TextBuilderSample.jsx'
+export { default as DesignBar, SampleBox } from './DesignBar.jsx'
 export { default as PropertyPanel, EDITORS } from './PropertyPanel.jsx'
 
 // The body of another package's "design this screen" window — see

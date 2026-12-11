@@ -1,6 +1,6 @@
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { FactoryBuilder, FactoryScreen, EmailDesignerPage, SlackBuilder, createEmailApi, emailValues, inputNodes } from '../src/index.js'
+import { FactoryBuilder, FactoryScreen, EmailDesignerPage, SlackBuilder, TextBuilder, createEmailApi, emailValues, inputNodes } from '../src/index.js'
 import listExample from '../examples/employee-list.screen.json'
 import editExample from '../examples/employee-edit.screen.json'
 import boardExample from '../examples/orders-board.screen.json'
@@ -193,7 +193,8 @@ const MENU = [
   { key: 'screen-photos', group: 'Screen', label: 'Photos' },
   { key: 'screen-packing', group: 'Screen', label: 'Packing' },
   { key: 'design-email', group: 'Designer', label: 'Email' },
-  { key: 'design-slack', group: 'Designer', label: 'Slack' }
+  { key: 'design-slack', group: 'Designer', label: 'Slack' },
+  { key: 'design-text', group: 'Designer', label: 'Text' }
 ]
 
 // AN EMAIL TEMPLATE, designed over a stand-in template store: a fetch that
@@ -255,6 +256,23 @@ function SlackPage() {
       urlKey="slack"
       onSave={async (d) => { await wait(150); localStorage.setItem(SLACK_STORE, JSON.stringify(d)) }}
       onSendTest={async (d, message) => { await wait(150); console.log('slack test', JSON.stringify(message)) }}
+    />
+  )
+}
+
+// A TEXT MESSAGE: plain words with {{values}}, any sender — kept in
+// localStorage; the same calls as the Slack page, and two places a test goes.
+const TEXT_STORE = 'dev-text-message'
+function TextPage() {
+  const [doc] = useState(() => read(TEXT_STORE, null) || undefined)
+  return (
+    <TextBuilder
+      document={doc}
+      name="Shipment update"
+      samples={SLACK_CALLS}
+      testTargets={[{ id: 'k:C1', label: '#ops-alerts · Acme Slack' }, { id: 'k:C2', label: '#sales · Acme Slack' }]}
+      onSave={async (d) => { await wait(150); localStorage.setItem(TEXT_STORE, JSON.stringify(d)) }}
+      onSendTest={async (d, message, target) => { await wait(150); console.log('text test', target.id, JSON.stringify(message)) }}
     />
   )
 }
@@ -366,6 +384,7 @@ function App() {
       {page === 'screen-packing' && <PackingPage />}
       {page === 'design-email' && <EmailPage />}
       {page === 'design-slack' && <SlackPage />}
+      {page === 'design-text' && <TextPage />}
       {page === 'screen-photos' && (
         <div className="dev-run">
           <FactoryScreen document={photosExample} {...api} />

@@ -1,6 +1,7 @@
-// THE SLACK DESIGNS a host keeps, and what the designer asks it for — the
-// host's routes — @xeplr/factory's /factory/slack/… (3.5), mounted where the
-// host says, e.g. /api/factory/slack. Pure: no React. `fetch` is the host's — usually authFetch from
+// THE MESSAGE DESIGNS a host keeps (Slack, text), and what a designer asks it
+// for — the host's routes — @xeplr/factory's /factory/<kind>/… (slack 3.5,
+// text 3.6), mounted where the host says, e.g. /api/factory/slack or
+// /api/factory/text. One client for every kind: the routes are the same. Pure: no React. `fetch` is the host's — usually authFetch from
 // @xeplr/ui-account.
 //
 //   GET  /designs/:id   { id, name, document }
@@ -11,7 +12,7 @@
 //   POST /test          { document, payload, connectionId, channelId } → { ok, channel, ts }
 //
 // A design is checked on the server with the designer's own rules
-// (validateSlack); a refusal comes back as an Error with `errors`.
+// (validateSlack, validateText); a refusal comes back as an Error with `errors`.
 // Every call takes an optional `signal` (its last argument, `{ signal }`).
 
 import { jsonCaller, signalOf } from './jsonApi.js'
@@ -20,8 +21,8 @@ import { jsonCaller, signalOf } from './jsonApi.js'
  * @param fetch  window.fetch (a Response) or authFetch (the parsed body)
  * @param base   where the routes are mounted, e.g. '/api/factory/slack'
  */
-export function createSlackApi({ fetch: doFetch, base = '' } = {}) {
-  if (typeof doFetch !== 'function') throw new Error('createSlackApi: pass { fetch } — usually authFetch from @xeplr/ui-account')
+export function createDesignApi({ fetch: doFetch, base = '' } = {}) {
+  if (typeof doFetch !== 'function') throw new Error('createDesignApi: pass { fetch } — usually authFetch from @xeplr/ui-account')
   const call = jsonCaller(doFetch, base)
 
   return {
@@ -60,6 +61,12 @@ export function createSlackApi({ fetch: doFetch, base = '' } = {}) {
     }
   }
 }
+
+/** The Slack designer's routes: createDesignApi, base e.g. '/api/factory/slack'. */
+export function createSlackApi(opts) { return createDesignApi(opts) }
+
+/** The text designer's routes: createDesignApi, base e.g. '/api/factory/text'. */
+export function createTextApi(opts) { return createDesignApi(opts) }
 
 /** A channel as the designer's "where the test goes" offers it. */
 // A webhook posts to its own channel, so it is one choice named by its

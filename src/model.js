@@ -26,8 +26,12 @@ export {
   SLACK_KIND, SLACK_VERSION, SLACK_BLOCKS, SLACK_SETTINGS, SLACK_FORMATS, SLACK_LOCALE, SLACK_TIME_ZONE,
   MAX_SLACK_BLOCKS, MAX_SLACK_TEXT, MAX_SLACK_HEADER, MAX_SLACK_FIELDS, MAX_SLACK_BUTTONS, MAX_SLACK_LINE, MAX_LIST_ITEMS, MAX_SAMPLE_BYTES,
   slackBlockGroups, createSlack, addSlackBlock, setSlackBlockProps, moveSlackBlock, removeSlackBlock, copySlackBlock, findSlackBlock, setSlackProperty,
-  validateSlack, slackErrorsByBlock, slackValues, samplePaths, valueAt, slackWhen, fillSlack
+  validateSlack, slackErrorsByBlock, slackValues, samplePaths, valueAt, slackWhen, fillSlack, fillValues, isTimeZone, formatProblems
 } from './slack.js'
+// A message as plain words with {{values}}, for any sender (Slack today).
+export {
+  TEXT_KIND, TEXT_VERSION, MAX_TEXT, TEXT_SETTINGS, TEXT_FORMATS, createText, setTextProperty, validateText, textValues, textSamplePaths, fillText
+} from './text.js'
 export { ROW_MENU_ACTIONS, ROW_RUN_KEYS, rowMenuButton, rowMenuButtons, journeyOf, menuItemsFor } from './listRows.js'
 // A screen's events: functions picked by name, run on the server.
 export { SCREEN_EVENTS, SCREEN_EVENT_KEYS, DECIDE_EVENT, FUNCTION_NAME, screenFunctions, missingFunctions, functionProblems, setEvent, functionsFor } from './events.js'
@@ -64,7 +68,7 @@ export { codeFields, countedFields, generateCode } from './values.js'
 export { FIELD_PRESETS, PATTERNS, INPUT_TYPES, presetFor, presetProps, suggestPreset, presetGroup, presetHints, convertField } from './presets.js'
 export { createFlowsApi } from './flows.js'
 export { createEmailApi } from './emails.js'
-export { createSlackApi, testTargetsOf } from './slacks.js'
+export { createDesignApi, createSlackApi, createTextApi, testTargetsOf } from './slacks.js'
 export {
   FLOW_KIND, FLOW_VERSION, FLOW_END, FLOW_OPERATORS, VALUELESS_OPERATORS,
   createFlow, flowKey, addStep, uniqueStepKey, moveStep, setStep, removeStep,

@@ -88,6 +88,33 @@ export const SLACK_TIME_ZONE = 'Asia/Kolkata'
 
 const knownZone = (z) => { try { new Intl.DateTimeFormat('en', { timeZone: z }); return true } catch (e) { return false } }
 
+/** Whether `z` is a time zone this runtime knows (Asia/Kolkata). */
+export const isTimeZone = (z) => typeof z === 'string' && knownZone(z)
+
+/** {{x|fmt}} with a format that is not one of SLACK_FORMATS, in any words of `v`: [{ path, message }]. */
+export function formatProblems(v, path = 'text') {
+  const out = []
+  ;[...String(JSON.stringify(v)).matchAll(VALUE_TOKEN)].forEach((m) => {
+    if (m[2] && !SLACK_FORMATS[m[2]]) out.push({ path, message: `{{${m[1]}|${m[2]}}}: "${m[2]}" is not a format — ${Object.keys(SLACK_FORMATS).join(', ')}` })
+  })
+  return out
+}
+
+/**
+ * Words with their {{values}} put in, as they are: no marks, nothing escaped
+ * (a sender escapes for where it posts). Formats and time zones as a Slack
+ * message's. `{{item.x}}` reads `item` when given.
+ */
+export function fillValues(s, payload, { timeZone, item } = {}) {
+  const data = payload && typeof payload === 'object' ? payload : {}
+  const zone = timeZone && knownZone(timeZone) ? timeZone : SLACK_TIME_ZONE
+  const read = (path) => {
+    if (item !== undefined && (path === 'item' || path.startsWith('item.'))) return path === 'item' ? item : getAtPath(item, path.slice(5))
+    return getAtPath(data, path)
+  }
+  return String(s == null ? '' : s).replace(VALUE_TOKEN, (m, path, format) => shown(read(path), format, zone))
+}
+
 // ── THE BLOCKS ───────────────────────────────────────────────────────────
 // Each: label and group (the palette), properties (its panel, the shape the
 // email's are in), defaults, check(props, err) and make(props, fill) → Block
@@ -315,9 +342,7 @@ export function validateSlack(doc, blocks = SLACK_BLOCKS) {
     if (!b.props || typeof b.props !== 'object') { err(`${path}.props`, 'must be an object'); return }
     def.check(b.props, (key, message) => err(`${path}.props.${key}`, message))
   })
-  ;[...String(JSON.stringify([doc.text, doc.blocks])).matchAll(VALUE_TOKEN)].forEach((m) => {
-    if (m[2] && !SLACK_FORMATS[m[2]]) err('blocks', `{{${m[1]}|${m[2]}}}: "${m[2]}" is not a format — ${Object.keys(SLACK_FORMATS).join(', ')}`)
-  })
+  formatProblems([doc.text, doc.blocks], 'blocks').forEach((e) => err(e.path, e.message))
   return { ok: errors.length === 0, errors }
 }
 
@@ -443,7 +468,7 @@ export function fillSlack(doc, payload, { draft = false, blocks: registry = SLAC
     if (scope && scope.item !== undefined && (path === 'item' || path.startsWith('item.'))) return path === 'item' ? scope.item : getAtPath(scope.item, path.slice(5))
     return getAtPath(data, path)
   }
-  const fillPlain = (s, scope) => String(s == null ? '' : s).replace(VALUE_TOKEN, (m, path, format) => shown(read(path, scope), format, zone))
+  const fillPlain = (s, scope) => fillValues(s, data, { timeZone: zone, item: scope ? scope.item : undefined })
   const fillUrl = (s, picture, scope) => {
     const given = String(s == null ? '' : s).trim()
     const url = fillPlain(given, scope).trim()
