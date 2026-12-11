@@ -138,7 +138,8 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     fetchRecord: async ({ screen, id, signal }) => one(await call('GET', `/records/${enc(screen)}/${enc(id)}`, undefined, signal)),
     onSave: async (values, { id, screen, signal }) => one(await call('POST', `/records/${enc(screen)}/save`, { id, values }, signal)),
     onDelete: ({ id, screen, signal }) => call('POST', `/records/${enc(screen)}/delete`, { id }, signal),
-    fetchOptions: ({ table, signal }) => call('GET', `/options/${enc(table)}`, undefined, signal),
+    // `with`: a column the rows also carry — what a dependent dropdown narrows by (filterBy).
+    fetchOptions: ({ table, with: column, signal }) => call('GET', `/options/${enc(table)}${query({ with: column })}`, undefined, signal),
 
     // ROWS A FUNCTION WORKS OUT, for a list with rowsFrom: { rows, counts }.
     // Only what the person typed goes with it — the function is the screen's.

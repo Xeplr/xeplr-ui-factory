@@ -97,9 +97,9 @@ function Choice({ node, value, onChange, onBlur, options, invalid }) {
   const close = () => { setOpen(false); if (onBlur) onBlur() }
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${node.props.label || 'Choose'}: ${names.join(', ') || 'none'}`}
+      <Pressable onPress={() => setOpen(true)} disabled={Boolean(o.waiting)} accessibilityRole="button" accessibilityState={{ disabled: Boolean(o.waiting) }} accessibilityLabel={`${node.props.label || 'Choose'}: ${names.join(', ') || o.waiting || 'none'}`}
                  style={[styles.input, { borderColor: invalid ? t.danger : t.border, backgroundColor: t.field, flexDirection: 'row', alignItems: 'center' }]}>
-        <Text style={{ flex: 1, color: names.length ? t.ink : t.muted, fontSize: 16 }} numberOfLines={2}>{names.length ? names.join(', ') : node.props.placeholder || 'Select…'}</Text>
+        <Text style={{ flex: 1, color: names.length ? t.ink : t.muted, fontSize: 16 }} numberOfLines={2}>{names.length ? names.join(', ') : o.waiting || node.props.placeholder || 'Select…'}</Text>
         <Text style={{ color: t.muted }}>▾</Text>
       </Pressable>
       <PickList visible={open} title={node.props.label || 'Choose'} items={items} value={picked} multiple={multiple} loading={o.loading} error={o.error}

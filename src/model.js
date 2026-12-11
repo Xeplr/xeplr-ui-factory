@@ -80,3 +80,5 @@ export { DATE_PRESETS, DATE_PRESET_VALUES, resolveRange, customRange, isDay, day
 
 export { MAX_TILES, tilesOf } from './tiles.js'
 export { createRequestSlots, isAbortError } from './requests.js'
+// A dropdown narrowed by another's choice (filterBy) — what it offers, and what a change empties.
+export { filterOf, narrowOptions, dependentsOf, clearStale } from './dependent.js'

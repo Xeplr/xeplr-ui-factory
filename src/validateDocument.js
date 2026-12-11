@@ -222,6 +222,7 @@ export function validateDocument(doc, controls = CONTROLS) {
       if (props.variant !== undefined && !LABEL_VARIANTS.includes(props.variant)) err(`${at}.props.variant`, `must be one of: ${LABEL_VARIANTS.join(', ')}`)
     }
   })
+  checkDependents(doc, names, err)
 
   return { ok: errors.length === 0, errors }
 }
@@ -410,6 +411,7 @@ function checkDataSource(data, at, err, multi) {
     return
   }
   if (data.source === 'static') {
+    if (data.filterBy !== undefined) err(`${at}.filterBy`, 'narrows rows read from a table — a fixed list has none to narrow')
     if (!Array.isArray(data.options)) { err(`${at}.options`, 'must be an array of { id, name }'); return }
     const seen = new Set()
     data.options.forEach((o, j) => {
@@ -425,11 +427,53 @@ function checkDataSource(data, at, err, multi) {
     })
   } else if (data.source === 'table') {
     if (!nonEmptyString(data.table)) err(`${at}.table`, 'must name the table to read { id, name } rows from')
-    const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'table')
-    if (extra.length) err(at, `a table source takes only "table" — remove: ${extra.join(', ')}`)
+    const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'table' && k !== 'filterBy')
+    if (extra.length) err(at, `a table source takes only "table" and "filterBy" — remove: ${extra.join(', ')}`)
+    if (data.filterBy !== undefined) checkFilterBy(data.filterBy, `${at}.filterBy`, err, multi)
   } else {
     err(`${at}.source`, 'must be "static" or "table"')
   }
+}
+
+/**
+ * A DEPENDENT DROPDOWN's filterBy: { field, column } — offered only the rows
+ * whose `column` holds the value of `field` on this screen. Its shape here;
+ * the field it names is checked once every node is known (checkDependents).
+ */
+function checkFilterBy(f, at, err, multi) {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) { err(at, 'must be { "field": "<a dropdown on this screen>", "column": "<the column of the table that holds its value>" }'); return }
+  if (multi) err(at, 'is for a dropdown or a radio — a multi-select cannot depend on another field')
+  if (!(nonEmptyString(f.field) && FIELD_NAME.test(f.field))) err(`${at}.field`, 'must name the field on this screen whose choice narrows these options, e.g. "failureTypeId"')
+  if (!(nonEmptyString(f.column) && FIELD_NAME.test(f.column))) err(`${at}.column`, 'must name the column of the options\' table that holds that choice, e.g. "failureTypeId"')
+  else if (f.column === 'id' || f.column === 'name') err(`${at}.column`, `"${f.column}" is the option itself — name the column that points at the field above`)
+  const extra = Object.keys(f).filter((k) => k !== 'field' && k !== 'column')
+  if (extra.length) err(at, `takes only "field" and "column" — remove: ${extra.join(', ')}`)
+}
+
+/**
+ * The field a dependent dropdown names must be another dropdown or radio on
+ * this screen — one value to narrow by — and no chain may lead back to itself.
+ */
+function checkDependents(doc, names, err) {
+  const byName = new Map()
+  doc.nodes.forEach((n) => { if (n && n.props && typeof n.props.name === 'string') byName.set(n.props.name, n) })
+  const parentOf = (n) => { const f = n && n.props && n.props.data && n.props.data.filterBy; return f && typeof f === 'object' && typeof f.field === 'string' ? f.field : null }
+  doc.nodes.forEach((n, i) => {
+    const field = parentOf(n)
+    if (!field || !FIELD_NAME.test(field)) return
+    const at = `nodes[${i}].props.data.filterBy.field`
+    if (n.props.name === field) { err(at, 'names this field itself — name the one above it whose choice narrows these options'); return }
+    const parent = byName.get(field)
+    if (!parent || !names.has(field)) { err(at, `"${field}" is not a field on this screen`); return }
+    if (parent.type !== 'dropdown' && parent.type !== 'radio') { err(at, `"${field}" is a ${parent.type} — a dropdown or a radio has the one value to narrow by`); return }
+    const seen = new Set([n.props.name])
+    let next = field
+    while (next) {
+      if (seen.has(next)) { err(at, `goes round in a circle (${[...seen, next].join(' → ')}) — one of them must not depend on another`); return }
+      seen.add(next)
+      next = parentOf(byName.get(next))
+    }
+  })
 }
 
 /** `props.style` / the screen's `style`: only known keys, each in range. */

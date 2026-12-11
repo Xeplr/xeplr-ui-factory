@@ -47,7 +47,7 @@ export const SPEC_HEIGHTS = {
  */
 export const ROW_GAP = 0.04
 
-const FIELD_KEYS = ['type', 'preset', 'label', 'name', 'required', 'hidden', 'placeholder', 'default', 'validation', 'data', 'options', 'table', 'layout', 'accept', 'maxSize', 'multiple', 'maxFiles', 'suggestFrom', 'minChars', 'quantity', 'maxTags', 'scan', 'scanMiss', 'step', 'steps', 'showNumbers', 'display', 'width', 'text', 'variant', 'style']
+const FIELD_KEYS = ['type', 'preset', 'label', 'name', 'required', 'hidden', 'placeholder', 'default', 'validation', 'data', 'options', 'table', 'filterBy', 'layout', 'accept', 'maxSize', 'multiple', 'maxFiles', 'suggestFrom', 'minChars', 'quantity', 'maxTags', 'scan', 'scanMiss', 'step', 'steps', 'showNumbers', 'display', 'width', 'text', 'variant', 'style']
 const SPEC_KEYS = ['name', 'id', 'source', 'columns', 'heading', 'fields', 'list', 'aspect', 'width', 'layout', 'style']
 const LIST_KEYS = ['title', 'source', 'columns', 'pageSize', 'actions', 'style']
 
@@ -210,6 +210,7 @@ function propsFromField(type, field, at, fromPreset) {
     if (field[k] !== undefined) props[k] = field[k]
   })
   if (type === 'dropdown' && props.placeholder === undefined && !fromPreset) props.placeholder = 'Select…'
+  if (field.filterBy !== undefined && !field.table) throw new Error(`screenFromSpec: ${at} — filterBy narrows a "table" dropdown's rows; set "table" too`)
   if (CHOICE_TYPES.includes(type) && fromPreset && !field.options && !field.table && !field.data) {
     if (field.layout !== undefined && type !== 'dropdown') props.layout = field.layout
   } else if (CHOICE_TYPES.includes(type)) {
@@ -241,7 +242,14 @@ function propsFromField(type, field, at, fromPreset) {
 
 function dataFromField(field, at, type) {
   if (field.data) return field.data
-  if (field.table) return { source: 'table', table: field.table }
+  if (field.table) {
+    // A DEPENDENT DROPDOWN: "filterBy": "failureTypeId" — the field above whose
+    // choice narrows these rows, held in a column of the same name — or
+    // { "field", "column" } when the column is called something else.
+    if (field.filterBy === undefined) return { source: 'table', table: field.table }
+    const by = typeof field.filterBy === 'string' ? { field: field.filterBy, column: field.filterBy } : field.filterBy
+    return { source: 'table', table: field.table, filterBy: by }
+  }
   if (Array.isArray(field.options)) {
     return {
       source: 'static',
