@@ -35,7 +35,10 @@ export function asFlow(row) {
       screen: s.screen,
       label: s.label || s.screen,
       layout: s.layout || { x: 40, y: 40 },
-      transitions: s.transitions || []
+      transitions: s.transitions || [],
+      // A case's step edits the record the case is for (the engine hands the
+      // screen its id). Kept through every save, or the step opens empty.
+      ...(s.opensRecord ? { opensRecord: true } : {})
     }))
   }
 }
@@ -92,7 +95,7 @@ export function createFlowsApi({ fetch: doFetch, base = '' } = {}) {
     loadFlow: async (key) => asFlow(one(await call('GET', `/${enc(key)}`))),
     saveFlow: async (flow) => asFlow(one(await call('PUT', `/${enc(flow.key)}`, {
       name: flow.name,
-      steps: flow.steps.map((s) => ({ stepKey: s.stepKey, label: s.label, screen: s.screen, layout: s.layout, transitions: s.transitions }))
+      steps: flow.steps.map((s) => ({ stepKey: s.stepKey, label: s.label, screen: s.screen, layout: s.layout, transitions: s.transitions, opensRecord: Boolean(s.opensRecord) }))
     }))),
     // Answers with the flow's status, not its steps — nothing to rebuild from it.
     publishFlow: async (key) => one(await call('POST', `/${enc(key)}/publish`)),

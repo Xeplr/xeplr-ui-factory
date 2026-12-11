@@ -234,7 +234,15 @@ function CardPart({ column: c, row, host }) {
   const badges = (c.badges || []).filter((b) => row[b.field])
   if (!shown && !sub && !badges.length) return null
   if (c.display === 'chip') {
-    return labelled(<Pill text={shown || '0'} tone={cellTone || c.tone || 'accent'} zero={isNothing(value) && isNothing(row[c.text])} />)
+    const pill = <Pill text={shown || '0'} tone={cellTone || c.tone || 'accent'} zero={isNothing(value) && isNothing(row[c.text])} />
+    if (!sub) return labelled(pill)
+    // The second line under it, as any cell has — how long a step has waited.
+    return labelled(
+      <View style={{ alignItems: 'flex-start', gap: 4 }}>
+        {pill}
+        <Text style={{ color: t.muted, fontSize: 13 }}>{sub}</Text>
+      </View>
+    )
   }
   return labelled(
     <View>

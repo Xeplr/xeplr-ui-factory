@@ -237,6 +237,11 @@ function RangePicker({ label, presets, range, onChange }) {
   )
 }
 
+/** Whether a column's second line (`sub`) has anything to say for this row. */
+function hasSub(c, row) {
+  return Boolean(c.sub) && row[c.sub] !== undefined && row[c.sub] !== null && row[c.sub] !== ''
+}
+
 /** One cell: the server's text, and how this column draws it. */
 function Cell({ column: c, row, index, first, open, details, onOpenAt }) {
   const value = row[c.field]
@@ -253,7 +258,9 @@ function Cell({ column: c, row, index, first, open, details, onOpenAt }) {
     const zero = isNothing(value) && isNothing(shown)
     const t = zero ? 'zero' : (cellTone || c.tone || 'accent')
     const icon = c.iconFrom && COLUMN_ICONS.includes(row[c.iconFrom]) ? <Icon name={row[c.iconFrom]} size={14} /> : null
-    const pill = <span className={'xeplr-factory-pill xeplr-factory-pill--' + t + bold}>{icon}{text(shown)}</span>
+    const chip = <span className={'xeplr-factory-pill xeplr-factory-pill--' + t + bold}>{icon}{text(shown)}</span>
+    // The second line under it, as any cell has — how long a step has waited.
+    const pill = hasSub(c, row) ? <>{chip}<span className="xeplr-factory-cell-sub">{text(row[c.sub])}</span></> : chip
     if (first && open) return <button type="button" className="xeplr-factory-cell xeplr-factory-cell-open" onClick={(e) => { e.stopPropagation(); open(row) }} {...marker}>{pill}</button>
     return <span className="xeplr-factory-cell" {...marker}>{pill}</span>
   }
@@ -291,7 +298,7 @@ function Cell({ column: c, row, index, first, open, details, onOpenAt }) {
     <>
       <span className="xeplr-factory-cell-main">{text(shown)}</span>
       {badges.map((b) => <span key={b.field} className={`xeplr-factory-badge xeplr-factory-badge--${b.tone || 'accent'}`}>{b.label}</span>)}
-      {c.sub && row[c.sub] !== undefined && row[c.sub] !== null && row[c.sub] !== '' && <span className="xeplr-factory-cell-sub">{text(row[c.sub])}</span>}
+      {hasSub(c, row) && <span className="xeplr-factory-cell-sub">{text(row[c.sub])}</span>}
     </>
   )
   // The first cell of a row that opens is a button: the keyboard's way in.

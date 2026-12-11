@@ -916,6 +916,9 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
 /* a card: the events, or the navigation */
 .xeplr-factory-fd-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--xf-border); border-radius: 12px; background: var(--xf-surface); }
 .xeplr-factory-fd-card-head h3 { margin: 0 0 4px; font-size: 15px; }
+/* A step's Record card: one checkbox and what it means. */
+.xeplr-factory-fd-record { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 1.4; }
+.xeplr-factory-fd-record input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--xf-accent); }
 .xeplr-factory-fd-card-head p { margin: 0; color: var(--xf-muted); line-height: 1.45; }
 .xeplr-factory-fd-card-foot { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding-top: 4px; }
 .xeplr-factory-fd-save { color: var(--xf-muted); font-size: 12px; }

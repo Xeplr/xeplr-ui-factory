@@ -27,7 +27,8 @@ export function NativeFlowRunner(props) {
   const screen = useFactoryScreen({
     ...props,
     document: run.document || EMPTY,
-    record: run.values || undefined,
+    // The record the step opens (a case's), else what the run kept for it.
+    record: run.record || run.values || undefined,
     // What the flow called this screen with, and what the screens before it saved.
     params: run.given || undefined,
     previous: run.previous || undefined

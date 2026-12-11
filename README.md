@@ -764,7 +764,7 @@ actions.register({ name: 'orderActivity', event: 'rowDetails', execute: async (c
 | `text` | the field holding what is **shown** — written by the function, in the app's words and time zone. Blank → the value |
 | `sub` | a second line, smaller |
 | `badges` | `[{ field, label, tone }]` after the text, where `field` is true. Tones: `accent`, `success`, `warning`, `danger`, `muted` |
-| `display` | `text` (default), `images` (`[{ src, name }]`, plus `more`: how many others), `activity` (a line with a hover box), `items` (`[{ src, name, detail, qty }]` — each thing with its picture, name, a detail line such as the variant, and how many), `chip` (the text as a rounded pill in the column's `tone`, or the cell's `toneFrom`; a neutral grey one when the value is 0 or empty — counts by stage), `steps` (a journey: `[{ label, at, done, tone? }]` as a stepper — a dot per step, filled with a check when done, joined by a line, the label and its time under it; tone `success` when done unless the step says `danger` (late) or another, `muted` when not; on a narrow screen it scrolls sideways inside its cell) |
+| `display` | `text` (default), `images` (`[{ src, name }]`, plus `more`: how many others), `activity` (a line with a hover box), `items` (`[{ src, name, detail, qty }]` — each thing with its picture, name, a detail line such as the variant, and how many), `chip` (the text as a rounded pill in the column's `tone`, or the cell's `toneFrom`; a neutral grey one when the value is 0 or empty — counts by stage; `sub` goes under the pill), `steps` (a journey: `[{ label, at, done, tone? }]` as a stepper — a dot per step, filled with a check when done, joined by a line, the label and its time under it; tone `success` when done unless the step says `danger` (late) or another, `muted` when not; on a narrow screen it scrolls sideways inside its cell) |
 | `details` | for `activity`: the function (event `rowDetails`) whose entries the hover box lists; an entry with `open` opens the row at that place (passed to `onOpenRecord` as `params`) |
 | `detailsAs` | with `details`: how the hover box draws its entries — `"list"` (default: one under another, `{ text, sub, at, open }`) or `"steps"`: a journey across, joined by a line, as a `steps` column draws it — each entry `{ label, at, sub, done, tone }`; a step not reached says "Not yet" |
 | `icon` | an icon before the header's label: `file`, `clock`, `box`, `layers`, `truck`, `check-circle`, `return`, `warehouse`, `x-circle`, `rupee`, `calendar`, `user` |
@@ -1471,6 +1471,17 @@ run is only what the arrows need and the id of the row that was written
 `validateFlow(flow, { screens })` is the same check on both sides: a screen
 that exists, arrows that point somewhere, one "otherwise" at the end, and
 nothing unreachable.
+
+### A record going through a flow — `opensRecord`
+
+When a flow is about ONE record — a complaint through its 8D, an audit
+through its plan (the engine calls this a **case**) — each step edits that
+record rather than adding one. Mark the step `"opensRecord": true` (in the
+flow designer: the step's settings → **Record**). The run then hands the
+screen `given.recordId`; `FlowRunner` and `NativeFlowRunner` read that record
+with `fetchRecord` (in `factory.screenProps`) — again at every step, since the
+one before may have saved it — and **Next** saves it in place. Without a
+`fetchRecord` the form starts empty but still saves to that row.
 
 ### A review screen inside a workflow
 
