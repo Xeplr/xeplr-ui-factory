@@ -10,6 +10,7 @@
 // Loud by design: a screen that half-renders — a dropdown with no options, two
 // fields writing the same key — looks like a data problem to whoever uses it.
 
+import { checkAddNew } from './addNew.js'
 import { SCREEN_EVENT_KEYS, FUNCTION_NAME } from './events.js'
 import { CONTROLS, LABEL_VARIANTS, LIST_ACTIONS, STYLE_KEYS, SCREEN_STYLE_KEYS, LAYOUTS, MULTI_SEPARATOR, MAX_FILE_MB, STEP_LIMIT, STEPPER_DISPLAYS, acceptList, FILE_SOURCES, IMAGE_EXTENSIONS, MAX_FILES } from './controls.js'
 import { DOCUMENT_KIND, DOCUMENT_VERSION, SCREEN_LAYOUTS } from './document.js'
@@ -181,6 +182,11 @@ export function validateDocument(doc, controls = CONTROLS) {
     if (node.type === 'dropdown' || node.type === 'radio' || node.type === 'multiselect') {
       checkDataSource(props.data, `${at}.props.data`, err, node.type === 'multiselect')
     }
+    if (props.addNew !== undefined && (node.type === 'dropdown' || node.type === 'autocomplete')) {
+      checkAddNew(props.addNew, `${at}.props.addNew`, err)
+      if (node.type === 'dropdown' && !(props.data && props.data.source === 'table')) err(`${at}.props.addNew`, 'is for options from a table — a fixed list is changed in the designer')
+      if (node.type === 'autocomplete' && props.multiple) err(`${at}.props.addNew`, 'is for one value — not for several (chips)')
+    }
     if (node.type === 'radio' || node.type === 'multiselect') {
       if (props.layout !== undefined && !LAYOUTS.includes(props.layout)) err(`${at}.props.layout`, `must be one of: ${LAYOUTS.join(', ')}`)
     }
@@ -201,6 +207,7 @@ export function validateDocument(doc, controls = CONTROLS) {
     checkStep(node, doc, at, err)
     if (node.type === 'list') checkList(props, doc, at, err, buttonIds)
     if (node.type === 'buttons') checkButtons(props, at, err, buttonIds)
+    if (node.type === 'buttons' && props.place !== undefined && props.place !== 'footer') err(`${at}.props.place`, 'must be "footer" (beside Save and Cancel) — or left out')
     if (node.type === 'subform') checkSubform(props, doc, at, err)
     if (node.type === 'feed') {
       checkFeed(props, doc, at, err)

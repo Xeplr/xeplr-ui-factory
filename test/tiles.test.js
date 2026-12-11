@@ -2,7 +2,7 @@
 // screen may say, and which tiles the host's menu makes.
 //
 // Plain script: prints its checks, exits non-zero on failure. No framework.
-import { validateDocument, createScreen, addControl, setNodeProperty, tilesOf, MAX_TILES, CONTROLS, nodeFunctions } from '../src/model.js'
+import { validateDocument, createScreen, addControl, setNodeProperty, tilesOf, MAX_TILES, MAX_TILE_ACTIONS, CONTROLS, nodeFunctions } from '../src/model.js'
 
 const results = []
 const check = (name, cond, detail) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (!cond && detail ? ' — ' + detail : '')) }
@@ -43,6 +43,18 @@ console.log('the tiles the menu makes')
   check('icon, path and description kept', tiles[0].icon === '🛒' && tiles[1].path === '/forms/movement' && tiles[1].description === 'Out of the warehouse and back')
   check('no menu: no tiles', same(tilesOf(undefined, ['Home']), []))
   check('at most MAX_TILES', tilesOf(Array.from({ length: 80 }, (_, i) => ({ key: 'k' + i })), []).length === MAX_TILES)
+}
+
+console.log('\nquick ways in, and the next step')
+{
+  const [slack, designs] = tilesOf([
+    { key: 'Slack', label: 'Slack', path: '/settings/connections', next: true,
+      actions: [{ label: '＋ New webhook', path: '/settings/connections?connection=new:slack' }, { label: 'no path' }, { path: '/x' },
+        { label: 'b', path: '/b' }, { label: 'c', path: '/c' }, { label: 'd', path: '/d' }] },
+    { key: 'Designs', path: '/designs', next: 'yes' }
+  ], [])
+  check('actions with a label and a path are kept, keyed, at most MAX_TILE_ACTIONS', slack.actions.length === MAX_TILE_ACTIONS && slack.actions[0].key === 'Slack:0' && slack.actions[0].path === '/settings/connections?connection=new:slack' && slack.actions[1].label === 'b')
+  check('next only when true', slack.next === true && designs.next === undefined && designs.actions === undefined)
 }
 
 const failed = results.filter(([, ok]) => !ok)

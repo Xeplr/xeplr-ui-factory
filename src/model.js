@@ -78,7 +78,8 @@ export {
 // A function-fed list's date range: presets → days, and what a day is.
 export { DATE_PRESETS, DATE_PRESET_VALUES, resolveRange, customRange, isDay, dayOf } from './listRange.js'
 
-export { MAX_TILES, tilesOf } from './tiles.js'
+export { MAX_TILES, MAX_TILE_ACTIONS, tilesOf } from './tiles.js'
+export { addNewItems, checkAddNew, madeValue, suggestionFor, ADD_NEW_VALUE } from './addNew.js'
 export { createRequestSlots, isAbortError } from './requests.js'
 // A dropdown narrowed by another's choice (filterBy) — what it offers, and what a change empties.
 export { filterOf, narrowOptions, dependentsOf, clearStale } from './dependent.js'

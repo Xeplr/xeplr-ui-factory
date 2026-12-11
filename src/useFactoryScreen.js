@@ -17,6 +17,7 @@ import { useFeeds } from './useFeeds.js'
 import { useRecordDetails } from './useRecordDetails.js'
 import { filterOf, narrowOptions, clearStale } from './dependent.js'
 import { isGone, GONE_TEXT } from './gone.js'
+import { addNewItems, madeValue, suggestionFor } from './addNew.js'
 
 // A saved screen, running. No JSX — designs/ScreenSample.jsx draws it.
 //
@@ -103,7 +104,7 @@ export function useFactoryScreen({
   onOpenRecord, onDone, onDirtyChange, params, urlKey, previous,
   fetchRows, fetchRowDetails, pressButton, uploadButtonFile, buttonOptions, onButtonDone, reloadKey,
   suggest, link, onReady, fetchFeed, fetchDetails,
-  menu, onNavigate,
+  menu, onNavigate, creators,
   controls = CONTROLS
 } = {}) {
   const check = useMemo(() => validateDocument(doc, controls), [doc, controls])
@@ -210,6 +211,8 @@ export function useFactoryScreen({
 
   // ── options for table dropdowns, fetched once per table ───────────────
   const [options, setOptions] = useState({})   // node id → { loading, items, error }
+  // Bumped when "＋ New" has added a row: the options are read again with it.
+  const [optionsVersion, setOptionsVersion] = useState(0)
   const fetchOptionsRef = useRef(fetchOptions); fetchOptionsRef.current = fetchOptions
   // Requests that live in one place (an autocomplete, a hover box, a
   // checklist): a newer one aborts the one before; leaving aborts them all.
@@ -245,7 +248,7 @@ export function useFactoryScreen({
         })
     })
     return () => { cancelled = true; asking.abort() }
-  }, [optionNodes])
+  }, [optionNodes, optionsVersion])
 
   // ── steps ─────────────────────────────────────────────────────────────
   // A stepper shows one step at a time. Which step each is open at lives here;
@@ -913,12 +916,12 @@ export function useFactoryScreen({
    * read again as it is now) or a new one called with `params`. A list's Edit / New open it
    * so, and so does a feed turning a comment into a task.
    */
-  const openPopup = useCallback(async ({ node = null, screenId, rec = null, id, params: given = null, label = null }) => {
+  const openPopup = useCallback(async ({ node = null, screenId, rec = null, id, params: given = null, label = null, adding = null }) => {
     if (!rec && id !== undefined && id !== null && id !== '') rec = { [live.current.recordKey]: id }
     const placeId = rec ? rec[live.current.recordKey] : undefined
     const place = placeId !== undefined && placeId !== null && placeId !== ''
     if (place) setOpenPlace({ screen: screenId, id: placeId })
-    const base = { node, screenId, record: rec || null, document: null, loading: true, error: null, params: given, label, place }
+    const base = { node, screenId, record: rec || null, document: null, loading: true, error: null, params: given, label, place, adding }
     setPopup(base)
     try {
       let found = screensRef.current && screensRef.current[screenId]
@@ -1052,11 +1055,65 @@ export function useFactoryScreen({
   const onSaveRef = useRef(onSave); onSaveRef.current = onSave
   const popupSave = useCallback(async (vals, meta) => {
     const saved = onSaveRef.current ? await onSaveRef.current(vals, meta) : undefined
+    // Opened by a box's "＋ New": the new one is picked in that box.
+    const adding = popupRef.current && popupRef.current.adding
+    if (adding && saved) {
+      const id = saved[live.current.recordKey] !== undefined ? saved[live.current.recordKey] : saved.id
+      if (id !== undefined && id !== null) madeNewRef.current(adding, { id, ...saved })
+    }
     setListVersion((v) => v + 1)
     // The record behind it may have changed (a view's Edit saved): the host reads it again.
     if (buttonDoneRef.current) buttonDoneRef.current({ button: null, result: saved, record: null })
     return saved
   }, [])
+
+  // ── "＋ New" in a choice (addNew.js) ──────────────────────────────────
+  // A dropdown over a table, or an autocomplete, offers to add the thing it
+  // needs without leaving this form: a screen opened in the popup for a new
+  // record, or something the app draws there (`creators`, by name). Once
+  // saved, the new one is picked — as if the person had chosen it.
+  const [adding, setAdding] = useState(null)   // a creator open: { nodeId, item }
+  // A way the app draws itself is offered only where the app gives it (a
+  // phone app may not have the designer a web page has).
+  const addNewFor = useCallback((node) => addNewItems(node && node.props, (id) => {
+    const d = screensRef.current && screensRef.current[id]
+    return d && d.name ? d.name : null
+  }).filter((item) => !item.creator || Boolean(creators && creators[item.creator])), [knownScreens, creators]) // eslint-disable-line react-hooks/exhaustive-deps
+  const startAdd = useCallback((node, item) => {
+    if (!item) return
+    if (item.screen) return openPopup({ node, screenId: item.screen, params: item.params, adding: node.id })
+    setAdding({ nodeId: node.id, item })
+  }, [openPopup])
+  /** What was made, put in its box: a dropdown's id (its options read again), an autocomplete's suggestion. */
+  const madeNew = useCallback(async (nodeId, made) => {
+    const node = inputs.find((n) => n.id === nodeId)
+    if (!node) return
+    const v = madeValue(node, made)
+    if (!v) return
+    if (node.type === 'dropdown') {
+      setOptionsVersion((x) => x + 1)
+      setValue(node, v.id)
+      return
+    }
+    // An autocomplete: what it would have suggested for it, so the fields
+    // that suggestion fills (an id beside the name) are filled too.
+    let hit = null
+    if (suggestRef.current) {
+      const place = 'suggest:' + node.id
+      const signal = requests.start(place)
+      try { hit = suggestionFor(v, suggestionsOf(await suggestRef.current({ screen: doc.id, node: node.id, q: String(v.label || v.value).slice(0, MAX_SUGGEST_QUERY), signal }))) } catch (e) { hit = null } finally { requests.finish(place, signal) }
+    }
+    if (hit) pickSuggestion(node, hit)
+    else setValue(node, v.value)
+  }, [inputs, setValue, pickSuggestion, doc, requests])
+  const madeNewRef = useRef(madeNew); madeNewRef.current = madeNew
+  const addingNow = adding ? { ...adding, node: inputs.find((n) => n.id === adding.nodeId) || null } : null
+  const finishAdd = useCallback((made) => {
+    const open = adding
+    setAdding(null)
+    if (open) madeNew(open.nodeId, made)
+  }, [adding, madeNew])
+  const cancelAdd = useCallback(() => setAdding(null), [])
 
   // ── buttons ───────────────────────────────────────────────────────────
   // A button acts on the record this screen is about: the one the host
@@ -1171,6 +1228,11 @@ export function useFactoryScreen({
     bulkFor,
     popupSave,
     popupPressed,
+    addNewFor,
+    startAdd,
+    adding: addingNow,
+    finishAdd,
+    cancelAdd,
     values,
     recordId,
     errors: { ...state.shown, ...serverErrors },

@@ -12,7 +12,14 @@ export default function ScreenModal({ title, width, onClose, children }) {
   useEffect(() => {
     const opener = typeof document !== 'undefined' ? document.activeElement : null
     dialogRef.current?.focus()
-    function onKey(e) { if (e.key === 'Escape') onClose() }
+    function onKey(e) {
+      if (e.key !== 'Escape') return
+      // One popup opened from another ("＋ New" in a popup's form): Escape
+      // closes only the one on top.
+      const open = document.querySelectorAll('.xeplr-factory-modal')
+      if (open.length && open[open.length - 1] !== dialogRef.current) return
+      onClose()
+    }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
