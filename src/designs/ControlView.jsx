@@ -11,6 +11,7 @@ import DetailsView from './DetailsView.jsx'
 import TilesView from './TilesView.jsx'
 import FileField from './FileField.jsx'
 import { fieldStyle, labelStyle, boxStyle } from './styles.js'
+import { ADD_NEW_VALUE } from '../addNew.js'
 
 // How each control LOOKS — the one renderer, used both on the builder's
 // canvas (mode 'design': inert, so a press drags it) and on a live screen
@@ -21,7 +22,7 @@ import { fieldStyle, labelStyle, boxStyle } from './styles.js'
 
 const ids = (node) => `xeplr-factory-${node.id}`
 
-export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, suggest, onPick }) {
+export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, suggest, onPick, addNew }) {
   const View = VIEWS[node.type]
   if (!View) {
     return <div className="xeplr-factory-unknown">Unknown control “{node.type}”</div>
@@ -50,6 +51,7 @@ export default function ControlView({ node, mode = 'live', value, error, options
       tiles={tiles}
       suggest={suggest}
       onPick={onPick}
+      addNew={design ? null : addNew}
     />
   )
 }
@@ -211,10 +213,11 @@ function useWebScan({ p, suggest, design, disabled }) {
 }
 
 /** The drop-down under the box: a picture, the name, a line under it. */
-function SuggestionList({ listId, s: sg, onPick, none }) {
+function SuggestionList({ listId, s: sg, onPick, none, adds, onAdd }) {
+  const more = adds || []
   return (
     <ul className="xeplr-factory-autocomplete-list" id={listId} role="listbox">
-      {sg.items.length
+      {sg.items.length || (more.length && sg.asked === null)
         ? sg.items.map((s, i) => (
           <li
             key={`${s.value}-${i}`}
@@ -232,6 +235,22 @@ function SuggestionList({ listId, s: sg, onPick, none }) {
           </li>
         ))
         : <li className="xeplr-factory-autocomplete-none">{none}</li>}
+      {/* "＋ New…" (addNew.js): add one in a popup; once saved it is picked. */}
+      {more.map((a, j) => {
+        const i = sg.items.length + j
+        return (
+          <li
+            key={a.key}
+            id={`${listId}-${i}`}
+            role="option"
+            aria-selected={i === sg.active}
+            className={'xeplr-factory-autocomplete-item xeplr-factory-add-new' + (i === sg.active ? ' is-active' : '')}
+            onMouseDown={(e) => { e.preventDefault(); onAdd(a) }}
+          >
+            <span className="xeplr-factory-autocomplete-label">{a.label}</span>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -338,24 +357,31 @@ function TagsView({ node, p, design, value, error, onChange, onBlur, disabled, s
   )
 }
 
-function SingleAutocompleteView({ node, p, design, value, error, onChange, onBlur, disabled, suggest, onPick }) {
+function SingleAutocompleteView({ node, p, design, value, error, onChange, onBlur, disabled, suggest, onPick, addNew }) {
   const sg = useSuggestions({ suggest, design })
+  const adds = (addNew && addNew.items) || []
   const pick = (s) => {
     sg.close()
     if (onPick) onPick(s)
     else onChange(s.value)
   }
+  const add = (a) => { sg.close(); addNew.onAdd(a) }
   const camera = useWebScan({ p, suggest, design, disabled })
   const scan = () => camera.run((hit) => { pick(hit); return `Picked ${hit.label || hit.value}` })
+  const total = sg.items.length + adds.length
   const onKey = (e) => {
-    if (!sg.open || !sg.items.length) return
-    if (e.key === 'ArrowDown') { e.preventDefault(); sg.setActive((i) => (i + 1) % sg.items.length) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); sg.setActive((i) => (i <= 0 ? sg.items.length - 1 : i - 1)) }
-    else if (e.key === 'Enter' && sg.active >= 0) { e.preventDefault(); pick(sg.items[sg.active]) }
+    if (!sg.open || !total) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); sg.setActive((i) => (i + 1) % total) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sg.setActive((i) => (i <= 0 ? total - 1 : i - 1)) }
+    else if (e.key === 'Enter' && sg.active >= 0) {
+      e.preventDefault()
+      if (sg.active < sg.items.length) pick(sg.items[sg.active])
+      else add(adds[sg.active - sg.items.length])
+    }
     else if (e.key === 'Escape') sg.setOpen(false)
   }
   const listId = `${ids(node)}-suggestions`
-  const shown = sg.open && (sg.items.length > 0 || (!sg.loading && sg.asked))
+  const shown = sg.open && (sg.items.length > 0 || adds.length > 0 || (!sg.loading && sg.asked))
   return (
     <Field node={node} p={p} error={error}>
       <div className="xeplr-factory-autocomplete">
@@ -372,10 +398,11 @@ function SingleAutocompleteView({ node, p, design, value, error, onChange, onBlu
           value={value ?? ''}
           onChange={(e) => { onChange(e.target.value); sg.setAsked(e.target.value) }}
           onKeyDown={onKey}
+          onFocus={() => { if (adds.length) sg.setOpen(true) }}
           {...inputProps(node, p, error, disabled, () => { setTimeout(() => sg.setOpen(false), 150); onBlur() })}
         />
         {sg.loading && <span className="xeplr-factory-autocomplete-busy" aria-hidden="true" />}
-        {shown && <SuggestionList listId={listId} s={sg} onPick={pick} none="No suggestions — what you typed is kept." />}
+        {shown && <SuggestionList listId={listId} s={sg} onPick={pick} adds={adds} onAdd={add} none="No suggestions — what you typed is kept." />}
         {camera.button(scan)}
       </div>
       {camera.note}
@@ -450,19 +477,31 @@ function CheckboxView({ node, p, value, error, onChange, onBlur, disabled }) {
   )
 }
 
-function DropdownView({ node, p, design, value, error, options, onChange, onBlur, disabled }) {
+function DropdownView({ node, p, design, value, error, options, onChange, onBlur, disabled, addNew }) {
   const data = p.data || {}
   const items = data.source === 'static' ? (data.options || []) : options.items
+  const adds = (addNew && addNew.items) || []
+  // "＋ New…" rows (addNew.js) are never a value: choosing one opens its popup.
+  const choose = (v) => {
+    if (v.startsWith(ADD_NEW_VALUE)) {
+      const a = adds.find((x) => ADD_NEW_VALUE + x.key === v)
+      if (a) addNew.onAdd(a)
+      return
+    }
+    onChange(v)
+  }
   return (
     <Field node={node} p={p} error={error || (!design && options.error) || null}>
       <select
         className="xeplr-factory-input xeplr-factory-select"
         value={value === undefined || value === null ? '' : String(value)}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => choose(e.target.value)}
         {...inputProps(node, p, error, disabled || (!design && (options.loading || Boolean(options.waiting))), onBlur)}
       >
         <option value="">{!design && options.loading ? 'Loading…' : (!design && options.waiting) || p.placeholder || 'Select…'}</option>
         {!design && items.map((o) => <option key={String(o.id)} value={String(o.id)}>{o.name}</option>)}
+        {!design && adds.length > 0 && <option disabled value={ADD_NEW_VALUE + 'line'}>──────────</option>}
+        {!design && adds.map((a) => <option key={a.key} value={ADD_NEW_VALUE + a.key}>{a.label}</option>)}
       </select>
       {design && <OptionsHint data={data} />}
     </Field>

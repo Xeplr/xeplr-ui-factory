@@ -591,6 +591,28 @@ function ScreenEditor({ id, value, onChange, screens, doc }) {
 }
 
 /**
+ * "＋ New opens" (addNew.js): the form opened for a new one. Ways the app
+ * draws itself (a designer, a connection form) are set in the screen's file
+ * and only named here.
+ */
+function AddNewEditor({ id, value, onChange, screens, doc }) {
+  if (Array.isArray(value)) {
+    return <div id={id} className="xeplr-factory-hint">{value.map((e) => e.label || e.screen || e.creator).join(' · ')} — set in the screen's file</div>
+  }
+  const others = (screens || []).filter((s) => !doc || s.id !== doc.id)
+  if (others.length) {
+    return (
+      <select id={id} className="xeplr-factory-prop-input" value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
+        <option value="">— no ＋ New</option>
+        {value && !others.some((s) => s.id === value) && <option value={value}>{value}</option>}
+        {others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+    )
+  }
+  return <input id={id} className="xeplr-factory-prop-input xeplr-factory-mono" type="text" placeholder="department_edit" value={value ?? ''} onChange={(e) => onChange(e.target.value.trim() || undefined)} />
+}
+
+/**
  * A form to draw inside this one: the screens with fields of their own (a list
  * screen has nothing to fill in), never this one — a form cannot hold itself.
  */
@@ -720,7 +742,7 @@ function SelectEditor({ id, field, value, onChange }) {
   return (
     <select id={id} className="xeplr-factory-prop-input" value={value ?? ''} onChange={(e) => {
       const hit = field.options.find((o) => String(o.value) === e.target.value)
-      onChange(hit ? hit.value : undefined)
+      onChange(hit && hit.value !== '' ? hit.value : undefined)
     }}>
       {optional && <option value="">Default</option>}
       {field.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -1408,6 +1430,7 @@ export const EDITORS = {
   color: ColorEditor,
   table: TableEditor,
   screen: ScreenEditor,
+  addNew: AddNewEditor,
   form: FormEditor,
   fillFrom: FillFromEditor,
   columns: ColumnsEditor,

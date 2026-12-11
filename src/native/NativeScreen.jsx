@@ -64,9 +64,13 @@ export function NativeScreenView({ ctrl, props }) {
     )
   }
 
-  const shown = readingOrder(ctrl.visibleNodes && ctrl.visibleNodes.length ? ctrl.visibleNodes : doc.nodes)
+  const visible = readingOrder(ctrl.visibleNodes && ctrl.visibleNodes.length ? ctrl.visibleNodes : doc.nodes)
   const hasFields = inputNodes(doc).length > 0
   const footer = !ctrl.embedded && (hasFields || ctrl.doneLabel)
+  // Buttons placed beside Save (`place: 'footer'`) are drawn with it.
+  const inFooter = (n) => footer && n.type === 'buttons' && n.props && n.props.place === 'footer'
+  const shown = visible.filter((n) => !inFooter(n))
+  const footerPanels = visible.filter(inFooter)
   const saving = ctrl.status === 'saving'
 
   const body = (
@@ -77,6 +81,7 @@ export function NativeScreenView({ ctrl, props }) {
         <View style={{ marginTop: GAP }}>
           {ctrl.status === 'error' ? <Text style={{ color: t.danger, marginBottom: 8 }} accessibilityRole="alert">Not saved — {ctrl.saveError}</Text>
             : STATUS[ctrl.status] && doc.source ? <Text style={{ color: t.muted, marginBottom: 8 }} accessibilityLiveRegion="polite">{STATUS[ctrl.status]}</Text> : null}
+          {footerPanels.map((n) => <NativeButtons key={n.id} node={n} panel={ctrl.buttonsFor ? ctrl.buttonsFor(n) : null} host={host} />)}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
             {ctrl.done && !ctrl.doneLabel ? <Btn label="Cancel" disabled={saving} onPress={() => askDiscard(ctrl, () => ctrl.done())} /> : null}
             {ctrl.doneButtons
@@ -132,6 +137,14 @@ export function NativeScreenView({ ctrl, props }) {
           ) : null}
         </Sheet>
       ) : null}
+      {ctrl.adding ? (
+        // "＋ New" that the app draws (`creators`): its own sheet; once saved, picked.
+        <Sheet visible title={(props.creators && props.creators[ctrl.adding.item.creator] && props.creators[ctrl.adding.item.creator].title) || ctrl.adding.item.label.replace(/^＋\s*/, '')} onClose={ctrl.cancelAdd}>
+          {props.creators && props.creators[ctrl.adding.item.creator]
+            ? props.creators[ctrl.adding.item.creator].render({ params: ctrl.adding.item.params || {}, done: ctrl.finishAdd, cancel: ctrl.cancelAdd })
+            : <Text style={{ color: t.danger }}>This app does not offer “{ctrl.adding.item.creator}” here.</Text>}
+        </Sheet>
+      ) : null}
     </View>
   )
 }
@@ -139,7 +152,7 @@ export function NativeScreenView({ ctrl, props }) {
 /** What the popup's screen is given: the host's API, never its own record, page or URL. */
 function popupProps(props) {
   const keep = ['recordKey', 'fetchOptions', 'fetchRecord', 'fetchRecords', 'onDelete', 'uploadFile', 'fileUrl', 'readFile', 'pressButton', 'uploadButtonFile',
-    'buttonOptions', 'fetchRows', 'suggest', 'fetchRowDetails', 'fetchFeed', 'fetchDetails', 'screens', 'loadScreen', 'controls', 'hooks']
+    'buttonOptions', 'fetchRows', 'suggest', 'fetchRowDetails', 'fetchFeed', 'fetchDetails', 'screens', 'loadScreen', 'controls', 'hooks', 'creators']
   return Object.fromEntries(keep.filter((k) => props[k] !== undefined).map((k) => [k, props[k]]))
 }
 
@@ -229,6 +242,7 @@ function Control({ node, ctrl, host, props }) {
           readFile={node.type === 'file' ? ctrl.readFile : undefined}
           suggest={node.type === 'autocomplete' && ctrl.suggestFor ? ctrl.suggestFor(node) : undefined}
           onPick={node.type === 'autocomplete' && ctrl.pickSuggestion ? (s) => ctrl.pickSuggestion(node, s) : undefined}
+          addNew={(node.type === 'dropdown' || node.type === 'autocomplete') && ctrl.addNewFor ? { items: ctrl.addNewFor(node), onAdd: (item) => ctrl.startAdd(node, item) } : undefined}
           onChange={(raw) => ctrl.setValue(node, raw)}
           onBlur={() => ctrl.touch(node)}
           host={host}

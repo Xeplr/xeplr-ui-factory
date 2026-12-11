@@ -2,6 +2,7 @@ import ControlView from './ControlView.jsx'
 import { contentBottom, inputNodes, readingOrder, MARGIN } from '../document.js'
 import { screenStyle } from './styles.js'
 import { CHOICE_TYPES, isTabs } from '../controls.js'
+import ButtonsView from './ButtonsView.jsx'
 
 // A saved screen, drawn. Presentation only — everything comes from
 // useFactoryScreen.
@@ -23,7 +24,9 @@ import { CHOICE_TYPES, isTabs } from '../controls.js'
 //
 // ONE FOOTER. Back, "Step 2 of 3" with the save status under it, then Next,
 // Cancel and Save — a single bar under the fields, inset by the screen's
-// margin so its edges line up with theirs.
+// margin so its edges line up with theirs. A panel of buttons placed there
+// (`place: 'footer'`) sits in it too, at its start — the record's own
+// buttons beside Save, not somewhere up among the fields.
 
 const STATUS = {
   idle: '',
@@ -151,7 +154,7 @@ function SaveButtons({ ctrl }) {
   )
 }
 
-export default function ScreenSample({ ctrl, className, style, renderPopup, renderSubform }) {
+export default function ScreenSample({ ctrl, className, style, renderPopup, renderSubform, renderCreator }) {
   const { document: doc } = ctrl
 
   if (ctrl.documentErrors.length) {
@@ -168,7 +171,14 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
   const aspect = doc.aspect
   // Only what the open steps show — the page is as tall as the step being
   // filled in, not as tall as every step stacked up.
-  const shown = ctrl.visibleNodes && ctrl.visibleNodes.length ? ctrl.visibleNodes : doc.nodes
+  const visible = ctrl.visibleNodes && ctrl.visibleNodes.length ? ctrl.visibleNodes : doc.nodes
+  // Buttons that sit in the footer are drawn there, not on the page.
+  // Only where this screen draws its own plain footer: with Back / Next, or
+  // inside another form, they stay where they were placed.
+  const plainFooter = !ctrl.embedded && !ctrl.steps.nodes.some((n) => !isTabs(n))
+  const inFooter = (n) => plainFooter && n.type === 'buttons' && n.props && n.props.place === 'footer'
+  const footerPanels = visible.filter(inFooter)
+  const shown = visible.filter((n) => !inFooter(n))
   const pageHeight = (contentBottom(doc, shown) + MARGIN) * aspect * 100
   // Where each control comes when the screen stacks (phones): read top to
   // bottom, left to right across a row — the order the design is read in.
@@ -224,6 +234,7 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
               upload={node.type === 'file' ? ctrl.upload : undefined}
               suggest={node.type === 'autocomplete' && ctrl.suggestFor ? ctrl.suggestFor(node) : undefined}
               onPick={node.type === 'autocomplete' && ctrl.pickSuggestion ? (s) => ctrl.pickSuggestion(node, s) : undefined}
+              addNew={(node.type === 'dropdown' || node.type === 'autocomplete') && ctrl.addNewFor ? { items: ctrl.addNewFor(node), onAdd: (item) => ctrl.startAdd(node, item) } : undefined}
               readFile={node.type === 'file' ? ctrl.readFile : undefined}
               rows={node.type === 'table' && ctrl.rowsFor ? ctrl.rowsFor(node) : undefined}
               stepper={node.type === 'stepper' ? {
@@ -279,13 +290,19 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
           </StepNav>
         )
       })}
-      {footer && !steppers.length && (hasFields || ctrl.doneLabel) && (
+      {footer && !steppers.length && (hasFields || ctrl.doneLabel || footerPanels.length > 0) && (
         <div className="xeplr-factory-footer">
+          {footerPanels.map((n) => (
+            <div key={n.id} className="xeplr-factory-footer-buttons">
+              <ButtonsView node={n} panel={ctrl.buttonsFor ? ctrl.buttonsFor(n) : undefined} />
+            </div>
+          ))}
           <div className="xeplr-factory-footer-mid">{status}</div>
-          <SaveButtons ctrl={ctrl} />
+          {(hasFields || ctrl.doneLabel) && <SaveButtons ctrl={ctrl} />}
         </div>
       )}
       {ctrl.popup && renderPopup && renderPopup(ctrl.popup, ctrl)}
+      {ctrl.adding && renderCreator && renderCreator(ctrl.adding, ctrl)}
     </div>
   )
 }

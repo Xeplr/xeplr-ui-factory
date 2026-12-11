@@ -109,6 +109,10 @@ const FIELD_BASICS = (extra) => ({
 
 
 const PLACEHOLDER = { path: 'props.placeholder', label: 'Placeholder', type: 'text' }
+// "＋ New…" at the bottom of a choice (addNew.js): the form that adds one,
+// opened in a popup; once saved, it is picked.
+const ADD_NEW_FIELD = { path: 'props.addNew', label: '＋ New opens', type: 'addNew',
+  help: 'A form that adds a new one without leaving this form. Once saved, it is picked. Blank → no ＋ New' }
 
 /**
  * A multi-select keeps its chosen ids in ONE text column, joined by this. An
@@ -276,7 +280,7 @@ export const CONTROLS = {
     valueType: 'string',
     defaultSize: { w: 0.44, h: 0.08 },
     defaults: { label: 'Search', placeholder: 'Type to search…' },
-    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'validation', 'suggestFrom', 'minChars', 'multiple', 'quantity', 'maxTags', 'scan', 'scanMiss', 'style'],
+    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'validation', 'suggestFrom', 'minChars', 'multiple', 'quantity', 'maxTags', 'scan', 'scanMiss', 'addNew', 'style'],
     validation: ['minLength', 'maxLength'],
     styles: INPUT_STYLES,
     properties: [
@@ -293,7 +297,8 @@ export const CONTROLS = {
           { path: 'props.quantity', label: 'A quantity on each chip', type: 'checkbox', help: 'With several: how many of each' },
           { path: 'props.maxTags', label: 'Most chips', type: 'number', help: 'With several. Blank → 100' },
           { path: 'props.scan', label: 'Scan a code', type: 'checkbox', help: 'A Scan button on the phone: the suggestion with that code is picked' },
-          { path: 'props.scanMiss', label: 'A code nothing has says', type: 'text', help: 'With Scan. {code} is the code — "Not a rack: scan the rack\'s label"' }
+          { path: 'props.scanMiss', label: 'A code nothing has says', type: 'text', help: 'With Scan. {code} is the code — "Not a rack: scan the rack\'s label"' },
+          ADD_NEW_FIELD
         ]
       },
       {
@@ -440,7 +445,7 @@ export const CONTROLS = {
     valueType: null,
     defaultSize: { w: 0.44, h: 0.08 },
     defaults: { label: 'Dropdown', placeholder: 'Select…', data: { source: 'static', options: [] } },
-    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'data', 'style'],
+    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'data', 'addNew', 'style'],
     validation: [],
     styles: INPUT_STYLES.filter((k) => k !== 'textAlign'),
     properties: [
@@ -449,7 +454,8 @@ export const CONTROLS = {
         key: 'data',
         title: 'Options',
         fields: [
-          { path: 'props.data', label: 'Options come from', type: 'dataSource' }
+          { path: 'props.data', label: 'Options come from', type: 'dataSource' },
+          ADD_NEW_FIELD
         ]
       },
       ...styleGroups(INPUT_STYLES.filter((k) => k !== 'textAlign'))
@@ -810,7 +816,7 @@ CONTROLS.buttons = {
   input: false,
   defaultSize: { w: 0.92, h: 0.07 },
   defaults: { buttons: [] },
-  props: ['title', 'buttons', 'style'],
+  props: ['title', 'buttons', 'place', 'style'],
   validation: [],
   styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
   properties: [
@@ -819,6 +825,8 @@ CONTROLS.buttons = {
       title: 'Buttons',
       fields: [
         { path: 'props.title', label: 'Title', type: 'text', help: 'Shown before the buttons. Blank → none' },
+        { path: 'props.place', label: 'Where', type: 'select', options: [{ value: '', label: 'Where it is placed' }, { value: 'footer', label: 'Beside Save and Cancel' }],
+          help: 'Beside Save and Cancel: in the form\'s bottom row, not where it is placed' },
         { path: 'props.buttons', label: 'Buttons', type: 'buttons' }
       ]
     },

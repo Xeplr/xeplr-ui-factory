@@ -128,6 +128,10 @@ export function TextBuilder({ design: Design = TextBuilderSample, className, sty
  * @prop controls     control registry (default: built-ins)
  * @prop hooks        your FactoryHooks subclass (get / save / delete / actions) — also used by the popup
  * @prop urlKey       keep the open step of each stepper in the URL (<urlKey>Steps); never passed to the popup
+ * @prop creators     { name → { title?, width?, render({ params, done(made), cancel }) } } — what a box's
+ *                    "＋ New" (`addNew: [{ creator: name }]`) draws in its popup: a designer, a connection
+ *                    form. `done({ id, name })` for a dropdown, `done({ value, label })` for an autocomplete
+ *                    picks the new one. Passed on to the popup's screen too.
  */
 export function FactoryScreen(props) {
   const ctrl = useFactoryScreen(props)
@@ -171,8 +175,20 @@ export function FactoryScreen(props) {
           loadScreen={props.loadScreen}
           controls={props.controls}
           hooks={props.hooks}
+          creators={props.creators}
         />
       )}
+      renderCreator={(adding) => {
+        const made = adding.item.creator && props.creators ? props.creators[adding.item.creator] : null
+        const title = (made && made.title) || adding.item.label.replace(/^＋\s*/, '')
+        return (
+          <ScreenModal title={title} width={(made && made.width) || 560} onClose={ctrl.cancelAdd}>
+            {made
+              ? made.render({ params: adding.item.params || {}, done: ctrl.finishAdd, cancel: ctrl.cancelAdd })
+              : <div className="xeplr-factory-invalid" role="alert">This app does not offer “{adding.item.creator}” — give FactoryScreen <code>creators</code> with it.</div>}
+          </ScreenModal>
+        )
+      }}
       renderPopup={(popup) => (
         <ScreenModal
           title={popup.document ? [popup.document.name, popup.label].filter(Boolean).join(' · ') : (popup.error ? 'Could not open' : 'Loading…')}
@@ -218,6 +234,7 @@ export function FactoryScreen(props) {
               loadScreen={props.loadScreen}
               controls={props.controls}
               hooks={props.hooks}
+              creators={props.creators}
               onDone={() => { popupDirty.current = false; ctrl.closeEditor() }}
               onDirtyChange={(d) => { popupDirty.current = d }}
             />

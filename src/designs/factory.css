@@ -264,6 +264,14 @@
 .xeplr-factory-footer-status--saved { color: var(--xf-good); }
 .xeplr-factory-footer-status--invalid, .xeplr-factory-footer-status--error { color: var(--xf-danger); }
 .xeplr-factory-footer button[disabled] { opacity: 0.4; cursor: default; }
+/* A panel of buttons placed beside Save (`place: 'footer'`): its buttons at
+   the footer's start, Save and Cancel's size; what a press said wraps under. */
+.xeplr-factory-footer { flex-wrap: wrap; }
+.xeplr-factory-footer-buttons { flex: 0 1 auto; min-width: 0; }
+.xeplr-factory-footer-buttons .xeplr-factory-buttons { width: auto; font-size: inherit; }
+.xeplr-factory-footer-buttons .xeplr-factory-buttons-note { overflow-wrap: anywhere; }
+/* "＋ New…" at the bottom of an autocomplete's list. */
+.xeplr-factory-add-new { color: var(--xf-accent); border-top: 1px solid var(--xf-border); font-weight: 600; }
 
 /* Which step the builder is on. */
 .xeplr-factory-building { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 auto 8px; padding: 6px 0; }
@@ -1356,6 +1364,8 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-tiles { display: flex; flex-direction: column; gap: 10px; }
 .xeplr-factory-tiles-title { font-weight: 700; font-size: 1.05em; color: var(--xf-ink, #111827); }
 .xeplr-factory-tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+/* Tiles with "＋ New" actions are steps with buttons, not icons: wider columns, filled across. */
+.xeplr-factory-tiles-grid:has(.xeplr-factory-tile--card) { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .xeplr-factory-tile {
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; min-height: 92px;
   padding: 14px 16px; border-radius: 12px; border: 1px solid var(--xf-border, #e5e7eb);
@@ -1368,6 +1378,21 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-tile-icon svg { width: 26px; height: 26px; }
 .xeplr-factory-tile-label { font-weight: 600; font-size: 1em; }
 .xeplr-factory-tile-sub { font-size: .82em; color: var(--xf-muted, #6b7280); }
+/* The next step on a setup page. */
+.xeplr-factory-tile.is-next { border-color: var(--xf-accent, #4f46e5); box-shadow: inset 0 0 0 1px var(--xf-accent, #4f46e5); }
+/* A tile with quick ways in: the card is not one link — its name and its
+   actions are, each its own. */
+.xeplr-factory-tile--card { cursor: default; justify-content: space-between; }
+.xeplr-factory-tile--card:hover { transform: none; }
+.xeplr-factory-tile-main { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; width: 100%; }
+.xeplr-factory-tile-main:hover .xeplr-factory-tile-label { text-decoration: underline; }
+.xeplr-factory-tile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.xeplr-factory-tile-action {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border-radius: 8px; font-weight: 600; font-size: .9em;
+  color: var(--xf-accent-ink, #fff); background: var(--xf-accent, #4f46e5); text-decoration: none;
+}
+.xeplr-factory-tile-action:hover, .xeplr-factory-tile-action:focus-visible { filter: brightness(1.08); outline: none; }
+@media (max-width: 640px) { .xeplr-factory-tile-action { min-height: 44px; } }
 @media (max-width: 640px) { .xeplr-factory-tiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* SCAN WITH THE CAMERA (webScan.js, WebScanner.jsx) — the button under a

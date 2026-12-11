@@ -19,10 +19,14 @@ import { addTag, removeTag, setTagQty, tagLimit, suggestionForCode, missMessage 
 
 const KEYBOARD = { email: 'email-address', tel: 'phone-pad', url: 'url' }
 
-export function NativeInput({ node, value, error, onChange, onBlur, options, upload, readFile, host, suggest, onPick }) {
+export function NativeInput({ node, value, error, onChange, onBlur, options, upload, readFile, host, suggest, onPick, addNew }) {
   const t = useNativeTheme()
   const p = node.props || {}
-  const field = (child, hint) => <Field label={p.label} required={p.required} error={error} hint={hint}>{child}</Field>
+  // "＋ New…" (addNew.js) under a choice: add one in a sheet; once saved it is picked.
+  const adds = addNew && addNew.items && addNew.items.length
+    ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{addNew.items.map((a) => <Btn key={a.key} label={a.label} small variant="plain" onPress={() => addNew.onAdd(a)} />)}</View>
+    : null
+  const field = (child, hint) => <Field label={p.label} required={p.required} error={error} hint={hint}>{child}{adds}</Field>
   const box = [styles.input, { color: t.ink, borderColor: error ? t.danger : t.border, backgroundColor: t.field }]
 
   switch (node.type) {

@@ -517,6 +517,14 @@ Rules are [`@xeplr/rules`](https://www.npmjs.com/package/@xeplr/rules) rules —
 - **What happens next is the host's.** The panel shows the function's `message`; `onButtonDone({ button, result, record })` lets the page reload what it shows. Lists on the same screen reload by themselves. A record gone since the list was drawn (the server's 404 — deleted, perhaps by this very button) is never left on screen: opening it or pressing one of its buttons says it no longer exists and reads the list again, and a popup whose record a press removed closes (`src/gone.js`).
 - **In the builder**, picking a function lists the parameters it takes — a dropdown where it names the values allowed — so nobody types a status by hand. Functions come from `listFunctions` (`createFactoryApi`'s `builderProps` has it).
 
+### Buttons beside Save — `place: "footer"`
+
+A panel with `"place": "footer"` is drawn in the form's bottom row, at its
+start, with Cancel and Save — the record's own buttons (New secret, Approve)
+together with the ways out, not somewhere up among the fields. On a form with
+Back / Next, or inside another form, it stays where it is placed. In the
+designer: **Buttons → Where → Beside Save and Cancel**.
+
 ### A button that opens a screen — `opens`
 
 A record's view (its details, its lists, its buttons) and its form are two
@@ -1038,6 +1046,17 @@ everything. Palette: **Data → Menu tiles**.
   `onNavigate(item)`. No menu handed in: nothing is drawn.
 - On a phone (`NativeScreen`, the same `menu` / `onNavigate`): two to a row; an
   icon may be text (an emoji).
+- **A setup page:** a tile may carry quick ways in — `actions: [{ label, path }]`
+  (at most 3), drawn as buttons on the tile, each pressed as
+  `onNavigate({ ...tile, path, action })` — and `next: true`, outlined as the
+  step to do next. A tile with actions is a card holding links, never a link
+  inside a link.
+
+  ```jsx
+  menu={[{ key: 'Slack', label: '1 · Where messages go', path: '/settings/connections',
+           description: '2 saved: Ops bot, #alerts webhook', next: false,
+           actions: [{ label: '＋ New Slack connection', path: '/settings/connections?connection=new:slack' }] }, …]}
+  ```
 
 ## What is known about a record — `details`
 
@@ -1680,6 +1699,48 @@ A defect sub type belongs to a failure type, so the sub type dropdown should off
 - A record saved with a pair that does not match shows the error on the sub type rather than hiding it.
 - `useFactoryScreen` gives `choicesFor(node)` (what may be chosen now, with `waiting` when nothing is chosen above) beside `optionsFor(node)` (every row — what a list shows a saved id as).
 - **The rule is the server's:** `@xeplr/factory` refuses a save whose sub type is not one of the type's (400, on the field) and a publish naming a column the table does not have. A dropdown or radio only; a multi-select cannot depend on another field. `validateDocument` refuses a field not on the screen, itself, a text field, and a circle.
+
+#### Add a new one without leaving the form — `addNew`
+
+A required dropdown whose options do not have the one needed yet should not
+send the person away to make it. `addNew` puts **＋ New…** at the bottom of
+the choice; it opens a popup, and once that saves, **the new one is picked**.
+On a dropdown over a table, and on a one-value `autocomplete`.
+
+```json
+{ "type": "dropdown", "props": { "name": "departmentId", "data": { "source": "table", "table": "departments" },
+  "addNew": "department_edit" } }
+
+{ "type": "autocomplete", "props": { "name": "channel", "suggestFrom": "slackChannels",
+  "addNew": [{ "label": "＋ New webhook", "creator": "slackConnection", "params": { "postsWith": "webhook" } }] } }
+```
+
+- **A screen** (`"addNew": "department_edit"`, or `{ "screen" }` in a list):
+  that screen opens in the popup for a new record. Its Save goes through the
+  host's `onSave`; the saved record's id is picked and the dropdown's options
+  are read again. In the designer: **Options → ＋ New opens**.
+- **Something the app draws** (`{ "creator": "<name>", "params"? }`): a
+  designer, a connection form — anything that is not a screen. The document
+  only names it; the app hands it in:
+
+  ```jsx
+  <FactoryScreen … creators={{
+    slackConnection: { title: 'New Slack connection', width: 600,
+      render: ({ params, done, cancel }) => <NewConnectionPage … onSaved={(c) => done({ value: c.label })} onCancel={cancel} /> }
+  }} />
+  ```
+
+  `done({ id, name })` picks a dropdown's new row; `done({ value, label? })`
+  an autocomplete's — the box asks its `suggestFrom` for it, so the fields
+  that suggestion fills are filled too (else the text is kept as typed).
+  `done(null)` closes with nothing picked. `creators` pass on to popups. A
+  creator the app does not give is not offered (a phone app may have no
+  designer).
+- A dropdown draws its ways in as the last options of its `<select>`; an
+  autocomplete as the last rows of its list (shown on focus); a phone as
+  buttons under the box. `validateDocument` refuses `addNew` on a fixed list,
+  on chips (`multiple`), and an entry with both or neither of `screen` /
+  `creator`.
 
 ## Emails — designed in blocks, sent as HTML every mail client draws
 

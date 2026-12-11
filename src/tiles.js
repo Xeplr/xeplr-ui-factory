@@ -5,7 +5,10 @@
 //
 // WHAT the tiles are is the APP's, never the document's: who may open what is
 // decided by the app's menu (per person), so the host hands it in —
-//   <FactoryScreen menu={[{ key, label, icon?, path?, description? }]} onNavigate={(item) => …} />
+//   <FactoryScreen menu={[{ key, label, icon?, path?, description?, actions?, next? }]} onNavigate={(item) => …} />
+// A tile may also carry the app's quick ways in — `actions: [{ label, path }]`
+// ("＋ New webhook" → the form for one) — and `next: true`, outlined as the
+// step to do next on a setup page.
 // — in the menu's order. The document only says where the tiles go, their
 // title, and which keys to leave out (the page itself: Home on Home).
 //
@@ -13,6 +16,8 @@
 
 /** Most tiles one control shows. */
 export const MAX_TILES = 60
+/** Most quick ways in on one tile. */
+export const MAX_TILE_ACTIONS = 3
 
 const text = (v) => (v === undefined || v === null ? '' : String(v))
 
@@ -34,6 +39,12 @@ export function tilesOf(menu, exclude) {
     if (m.icon !== undefined && m.icon !== null) tile.icon = m.icon
     if (text(m.path).trim()) tile.path = text(m.path).trim()
     if (text(m.description).trim()) tile.description = text(m.description).trim()
+    const actions = (Array.isArray(m.actions) ? m.actions : [])
+      .filter((a) => a && text(a.label).trim() && text(a.path).trim())
+      .slice(0, MAX_TILE_ACTIONS)
+      .map((a, i) => ({ key: key + ':' + i, label: text(a.label).trim(), path: text(a.path).trim() }))
+    if (actions.length) tile.actions = actions
+    if (m.next === true) tile.next = true
     out.push(tile)
   })
   return out

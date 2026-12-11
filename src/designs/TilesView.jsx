@@ -1,7 +1,8 @@
 // MENU TILES on the web (tiles.js): a grid of large tiles, each a place in the
 // app — its icon, its name, a line under it when the app gives one. A tile is
 // a link when it has a path (opens in a new tab with the usual keys), and a
-// press is the app's (onNavigate). In the designer: three sample tiles.
+// press is the app's (onNavigate). Its quick ways in (`actions`) are links
+// under it; the next step (`next`) is outlined. In the designer: three sample tiles.
 import { boxStyle, fieldStyle } from './styles.js'
 
 export default function TilesView({ node, design, tiles }) {
@@ -35,10 +36,24 @@ export default function TilesView({ node, design, tiles }) {
           )
           // A real link when there is a path — ctrl/⌘-click and middle-click open a tab;
           // a plain click is the app's own navigation.
+          const go = (e, item) => { if (!open || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); open(item) }
+          // With quick ways in ("＋ New webhook"): the tile is a card holding
+          // two kinds of link — never a link inside a link.
+          if (t.actions && t.actions.length) {
+            return (
+              <div key={t.key} className={'xeplr-factory-tile xeplr-factory-tile--card' + (t.next ? ' is-next' : '')}>
+                {t.path ? <a className="xeplr-factory-tile-main" href={t.path} onClick={(e) => go(e, t)}>{body}</a> : <div className="xeplr-factory-tile-main">{body}</div>}
+                <div className="xeplr-factory-tile-actions">
+                  {t.actions.map((a) => (
+                    <a key={a.key} className="xeplr-factory-tile-action" href={a.path} onClick={(e) => go(e, { ...t, path: a.path, action: a })}>{a.label}</a>
+                  ))}
+                </div>
+              </div>
+            )
+          }
           return t.path
-            ? <a key={t.key} className="xeplr-factory-tile" href={t.path}
-                 onClick={(e) => { if (!open || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); open(t) }}>{body}</a>
-            : <button key={t.key} type="button" className="xeplr-factory-tile" onClick={() => open && open(t)} disabled={!open}>{body}</button>
+            ? <a key={t.key} className={'xeplr-factory-tile' + (t.next ? ' is-next' : '')} href={t.path} onClick={(e) => go(e, t)}>{body}</a>
+            : <button key={t.key} type="button" className={'xeplr-factory-tile' + (t.next ? ' is-next' : '')} onClick={() => open && open(t)} disabled={!open}>{body}</button>
         })}
       </div>
     </nav>
