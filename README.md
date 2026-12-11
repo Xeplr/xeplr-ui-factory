@@ -1869,7 +1869,7 @@ the host's Slack bots see as where a test goes, and saves.
 ```jsx
 import { SlackDesignerPage, createSlackApi } from '@xeplr/ui-factory'
 
-const slack = createSlackApi({ fetch: authFetch, base: '/api/slack' })
+const slack = createSlackApi({ fetch: authFetch, base: '/api/factory/slack' })
 
 <SlackDesignerPage
   api={slack}
@@ -1879,8 +1879,8 @@ const slack = createSlackApi({ fetch: authFetch, base: '/api/slack' })
 />
 ```
 
-`createSlackApi` calls the host's routes — the host serves them (the Slack
-notifier's `api/routes/slack.js` is one):
+`createSlackApi` calls the host's routes. `@xeplr/factory` (3.5 or later)
+serves them under `/factory/slack/`, and keeps the designs in `factory_designs`:
 
 | call | route | answers |
 |---|---|---|
@@ -1893,7 +1893,7 @@ notifier's `api/routes/slack.js` is one):
 Every call takes `{ signal }` last. `testTargetsOf(channels)` turns the
 channels into the designer's `testTargets`: a bot's channel reads
 "#name · Bot", a webhook (one channel, `channelId ''`) reads "Label (webhook)".
-`@xeplr/slack` serves these routes. Its request helper, `jsonCaller`
+Its request helper, `jsonCaller`
 (`src/jsonApi.js`), is the one `createEmailApi` uses too.
 
 ## Drafting screens with Claude

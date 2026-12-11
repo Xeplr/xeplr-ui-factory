@@ -11,7 +11,7 @@
 
 /**
  * @param doFetch  the host's fetch
- * @param base     where the routes are mounted, e.g. '/api/slack'
+ * @param base     where the routes are mounted, e.g. '/api/factory/slack'
  * @returns call(method, path, body?, signal?) → the JSON
  */
 export function jsonCaller(doFetch, base) {

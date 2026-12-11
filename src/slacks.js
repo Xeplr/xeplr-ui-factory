@@ -1,6 +1,6 @@
 // THE SLACK DESIGNS a host keeps, and what the designer asks it for — the
-// host's routes, mounted where it says (the Slack notifier serves them at
-// /api/slack). Pure: no React. `fetch` is the host's — usually authFetch from
+// host's routes — @xeplr/factory's /factory/slack/… (3.5), mounted where the
+// host says, e.g. /api/factory/slack. Pure: no React. `fetch` is the host's — usually authFetch from
 // @xeplr/ui-account.
 //
 //   GET  /designs/:id   { id, name, document }
@@ -18,7 +18,7 @@ import { jsonCaller, signalOf } from './jsonApi.js'
 
 /**
  * @param fetch  window.fetch (a Response) or authFetch (the parsed body)
- * @param base   where the routes are mounted, e.g. '/api/slack'
+ * @param base   where the routes are mounted, e.g. '/api/factory/slack'
  */
 export function createSlackApi({ fetch: doFetch, base = '' } = {}) {
   if (typeof doFetch !== 'function') throw new Error('createSlackApi: pass { fetch } — usually authFetch from @xeplr/ui-account')
