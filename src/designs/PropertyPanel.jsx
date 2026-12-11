@@ -732,7 +732,7 @@ function SelectEditor({ id, field, value, onChange }) {
  * A dropdown's options: typed in here, or read from a table. Either way each
  * option is { id, name } — the id is saved, the name is shown.
  */
-function DataSourceEditor({ id, value, onChange, tables, errors }) {
+function DataSourceEditor({ id, value, onChange, tables, errors, node, doc }) {
   const data = value || { source: 'static', options: [] }
   const setSource = (source) => {
     if (source === data.source) return
@@ -753,7 +753,7 @@ function DataSourceEditor({ id, value, onChange, tables, errors }) {
             <select
               className="xeplr-factory-prop-input"
               value={data.table || ''}
-              onChange={(e) => onChange({ source: 'table', table: e.target.value })}
+              onChange={(e) => onChange({ ...data, source: 'table', table: e.target.value })}
               aria-label="Table"
             >
               <option value="">{tables.loading ? 'Loading tables…' : 'Choose a table…'}</option>
@@ -765,18 +765,64 @@ function DataSourceEditor({ id, value, onChange, tables, errors }) {
               type="text"
               placeholder={tables?.loading ? 'Loading tables…' : 'Table name'}
               value={data.table || ''}
-              onChange={(e) => onChange({ source: 'table', table: e.target.value })}
+              onChange={(e) => onChange({ ...data, source: 'table', table: e.target.value })}
               aria-label="Table"
             />
           )}
           {tables?.error && <div className="xeplr-factory-prop-error">{tables.error}</div>}
           {errorAt('.table') && <div className="xeplr-factory-prop-error">{errorAt('.table')}</div>}
           <div className="xeplr-factory-prop-help">Rows are read as <code>id</code> (saved) and <code>name</code> (shown).</div>
+          {node && node.type !== 'multiselect' && <DependsOn data={data} onChange={onChange} node={node} doc={doc} errorAt={errorAt} />}
         </div>
       ) : (
         <StaticOptions data={data} onChange={onChange} errors={errors} />
       )}
     </div>
+  )
+}
+
+/**
+ * A DEPENDENT DROPDOWN: only the rows whose column holds what was chosen in
+ * another dropdown on this form — sub types of the failure type above.
+ * The column starts as the other field's name, which is what a form made
+ * here calls it.
+ */
+function DependsOn({ data, onChange, node, doc, errorAt }) {
+  const by = data.filterBy || null
+  const others = ((doc && doc.nodes) || []).filter((n) => n.id !== node.id && (n.type === 'dropdown' || n.type === 'radio') && n.props && n.props.name)
+  const set = (filterBy) => {
+    const next = { ...data }
+    if (filterBy) next.filterBy = filterBy
+    else delete next.filterBy
+    onChange(next)
+  }
+  return (
+    <>
+      <select
+        className="xeplr-factory-prop-input"
+        value={by ? by.field : ''}
+        onChange={(e) => set(e.target.value ? { field: e.target.value, column: by && by.column ? by.column : e.target.value } : null)}
+        aria-label="Depends on"
+      >
+        <option value="">Every row — depends on nothing</option>
+        {others.map((n) => <option key={n.id} value={n.props.name}>Only rows for the {n.props.label || n.props.name} chosen</option>)}
+      </select>
+      {errorAt('.filterBy.field') && <div className="xeplr-factory-prop-error">{errorAt('.filterBy.field')}</div>}
+      {by && (
+        <>
+          <input
+            className="xeplr-factory-prop-input xeplr-factory-mono"
+            type="text"
+            value={by.column || ''}
+            placeholder="failureTypeId"
+            onChange={(e) => set({ ...by, column: e.target.value })}
+            aria-label={`Column of ${data.table || 'the table'} that holds it`}
+          />
+          {errorAt('.filterBy.column') && <div className="xeplr-factory-prop-error">{errorAt('.filterBy.column')}</div>}
+          <div className="xeplr-factory-prop-help">The column of <code>{data.table || 'the table'}</code> that holds the {by.field} each row belongs to.</div>
+        </>
+      )}
+    </>
   )
 }
 

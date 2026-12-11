@@ -15,6 +15,7 @@ import { suggestionsOf, shouldSuggest, pickValues, MAX_SUGGEST_QUERY, isTagField
 import { useRequestSlots } from './useRequestSlots.js'
 import { useFeeds } from './useFeeds.js'
 import { useRecordDetails } from './useRecordDetails.js'
+import { filterOf, narrowOptions, clearStale } from './dependent.js'
 import { isGone, GONE_TEXT } from './gone.js'
 
 // A saved screen, running. No JSX — designs/ScreenSample.jsx draws it.
@@ -220,19 +221,23 @@ export function useFactoryScreen({
     const tableNodes = optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && n.props.data?.source === 'table')
     if (!tableNodes.length) { setOptions({}); return undefined }
     setOptions(Object.fromEntries(tableNodes.map((n) => [n.id, { loading: true, items: [], error: null }])))
+    // Once per table — and per column a dependent dropdown narrows it by
+    // (filterBy), which comes with the rows: `{ table, with: 'failure_type_id' }`.
     const byTable = new Map()
     tableNodes.forEach((n) => {
       const t = n.props.data.table
-      if (!byTable.has(t)) byTable.set(t, [])
-      byTable.get(t).push(n)
+      const by = filterOf(n)
+      const key = by ? `${t}\u0000${by.column}` : t
+      if (!byTable.has(key)) byTable.set(key, { table: t, with: by ? by.column : undefined, nodes: [] })
+      byTable.get(key).nodes.push(n)
     })
-    byTable.forEach((nodes, table) => {
+    byTable.forEach(({ table, with: column, nodes }) => {
       const run = fetchOptionsRef.current
-        ? Promise.resolve().then(() => fetchOptionsRef.current({ table, node: nodes[0], signal: asking.signal }))
+        ? Promise.resolve().then(() => fetchOptionsRef.current(column ? { table, with: column, node: nodes[0], signal: asking.signal } : { table, node: nodes[0], signal: asking.signal }))
         : Promise.reject(new Error(`No fetchOptions was provided to read "${table}"`))
       run
         .then((rows) => {
-          const items = normaliseOptions(rows)
+          const items = normaliseOptions(rows, column)
           if (!cancelled) setOptions((o) => ({ ...o, ...Object.fromEntries(nodes.map((n) => [n.id, { loading: false, items, error: null }])) }))
         })
         .catch((err) => {
@@ -396,17 +401,40 @@ export function useFactoryScreen({
     return Array.isArray(rows) ? rows : []
   }, [params, previous])
 
+  // Every row a choice can name — what a list shows a saved id as.
   const optionsFor = useCallback((node) => {
     if (node.props.data?.source === 'static') return { loading: false, items: node.props.data.options, error: null }
     return options[node.id] || { loading: false, items: [], error: null }
   }, [options])
 
+  // What the person may choose NOW: a dependent dropdown's rows narrowed to
+  // the value of the field it depends on, and, with nothing chosen there,
+  // `waiting` — what to choose first.
+  const choicesFor = useCallback((node) => {
+    const all = optionsFor(node)
+    const by = filterOf(node)
+    if (!by) return all
+    const items = narrowOptions(node, all.items, values)
+    const above = values[by.field]
+    if (above !== undefined && above !== null && above !== '') return { ...all, items }
+    const parent = inputs.find((n) => n.props.name === by.field)
+    return { ...all, items, waiting: `Choose ${(parent && parent.props.label) || by.field} first` }
+  }, [optionsFor, values, inputs])
+
+  // What the rules check a choice against — the narrowed rows, so a saved
+  // sub type that does not belong to the type above is shown as wrong.
   const loadedItems = useMemo(() => {
     const map = {}
-    Object.entries(options).forEach(([id, o]) => { if (!o.loading && !o.error) map[id] = o.items })
+    const byId = new Map(optionNodes.map((n) => [n.id, n]))
+    Object.entries(options).forEach(([id, o]) => {
+      if (o.loading || o.error) return
+      const n = byId.get(id)
+      map[id] = n && filterOf(n) ? narrowOptions(n, o.items, values) : o.items
+    })
     return map
-  }, [options])
+  }, [options, optionNodes, values])
   live.current.loadedItems = loadedItems
+  live.current.options = options
 
   const state = useMemo(() => (check.ok ? saveState(checkDoc, values, touched, loadedItems, controls) : { canSave: false, status: 'invalid', errors: {}, shown: {} }),
     [check.ok, checkDoc, values, touched, loadedItems, controls])
@@ -593,9 +621,11 @@ export function useFactoryScreen({
     if ((node.type === 'dropdown' || node.type === 'radio') && value !== undefined) value = optionValue(optionsFor(node).items, value)
     if (node.type === 'multiselect' && Array.isArray(value)) value = value.map((v) => optionValue(optionsFor(node).items, v))
     const name = node.props.name
-    const next = { ...live.current.values }
+    let next = { ...live.current.values }
     if (value === undefined) delete next[name]
     else next[name] = value
+    // A dropdown that depends on this one loses a choice it no longer offers.
+    next = clearStale(inputs, next, name, (n) => { const o = live.current.options[n.id]; return o && !o.loading && !o.error ? o.items : null })
     live.current.values = next
     setValues(next)
     setServerErrors((e) => {
@@ -613,7 +643,7 @@ export function useFactoryScreen({
     changes.current += 1
     setDirty(true)
     setStatus('pending')
-  }, [optionsFor, setDirty])
+  }, [optionsFor, inputs, setDirty])
 
   // AN AUTOCOMPLETE: what it suggests for what was typed, and what picking
   // one writes — the field, and the fields on this screen its `fill` names
@@ -1153,6 +1183,7 @@ export function useFactoryScreen({
     suggestFor,
     pickSuggestion,
     optionsFor,
+    choicesFor,
     rowsFor,
     done: onDone || null,
     steps: stepControl,
@@ -1184,8 +1215,13 @@ export function useFactoryScreen({
 }
 
 /** Rows from the host → [{ id, name }]. Anything else on a row is ignored. */
-export function normaliseOptions(rows) {
+export function normaliseOptions(rows, column) {
   return (Array.isArray(rows) ? rows : [])
     .filter((r) => r && r.id !== undefined && r.id !== null)
-    .map((r) => ({ id: r.id, name: r.name == null ? String(r.id) : String(r.name) }))
+    .map((r) => {
+      const o = { id: r.id, name: r.name == null ? String(r.id) : String(r.name) }
+      // The column a dependent dropdown narrows by — only when the server sent it.
+      if (column && Object.prototype.hasOwnProperty.call(r, column)) o[column] = r[column]
+      return o
+    })
 }

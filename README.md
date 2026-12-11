@@ -1664,6 +1664,23 @@ All three **save an `id` and show a `name`**, from either source:
 
 For a table, your `fetchOptions({ table })` returns `[{ id, name }]` — in SQL terms, `select id, name from departments`. The factory never builds or runs a query.
 
+#### One that depends on another — `filterBy`
+
+A defect sub type belongs to a failure type, so the sub type dropdown should offer only the ones of the type chosen above it:
+
+```json
+{ "source": "table", "table": "defect_sub_types", "filterBy": { "field": "failureTypeId", "column": "failureTypeId" } }
+```
+
+`field` is the dropdown (or radio) on this screen whose choice decides; `column` is the column of `defect_sub_types` that holds it. In the designer: **Options come from → From a table**, then **Only rows for the Failure type chosen**. In an entity spec: `"filterBy": "failureTypeId"` (the column has the field's name, as a form made here calls it) or `{ "field", "column" }`.
+
+- The rows are read **once**, with that column — `fetchOptions({ table, with: 'failureTypeId' })`, `GET /factory/options/defect_sub_types?with=failureTypeId` — and narrowed in the browser as the choice above changes.
+- Nothing chosen above: the dropdown is greyed, reading **Choose Failure type first**.
+- The choice above changes: a sub type that is not one of the new type's is **emptied** (sent as `null`, so the record loses it too) — and so is anything depending on it, in turn.
+- A record saved with a pair that does not match shows the error on the sub type rather than hiding it.
+- `useFactoryScreen` gives `choicesFor(node)` (what may be chosen now, with `waiting` when nothing is chosen above) beside `optionsFor(node)` (every row — what a list shows a saved id as).
+- **The rule is the server's:** `@xeplr/factory` refuses a save whose sub type is not one of the type's (400, on the field) and a publish naming a column the table does not have. A dropdown or radio only; a multi-select cannot depend on another field. `validateDocument` refuses a field not on the screen, itself, a text field, and a circle.
+
 ## Emails — designed in blocks, sent as HTML every mail client draws
 
 An email is a document too: `kind: 'xeplr-email'`, designed in blocks

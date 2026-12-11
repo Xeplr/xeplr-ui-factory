@@ -184,6 +184,7 @@ Each field:
 | `width` | `"full"` to take the whole row in a two-column form (textareas and labels always do) |
 | `options` | dropdown, radio, multiselect: `["Full time", "Part time"]` (ids are made from the names: `full_time`) or `[{ "id": "ft", "name": "Full time" }]` |
 | `table` | dropdown, radio, multiselect: read options from this table in the app's database |
+| `filterBy` | a `table` dropdown or radio: only the rows for the choice in another dropdown above — `"failureTypeId"` (a column of that name holds it) or `{ "field": "failureTypeId", "column": "failure_type" }` |
 | `layout` | radio, multiselect: `"vertical"` (default) or `"horizontal"` |
 | `accept` | file: the extensions it takes, e.g. `".pdf,.docx"` |
 | `steps` | stepper: `["Connect", "Transform", "Review"]` — at least two |
@@ -275,6 +276,7 @@ A dropdown **always saves an `id` and shows a `name`.**
 
 - **Fixed values** — `options`. Use when the choices belong to the form: employment type, yes/no/maybe, priority.
 - **A table** — `table`. Use when the choices are records the app already keeps: departments, locations, managers. The factory never queries the database: the app returns `[{ id, name }]` rows for the table. Use the app's real table name; if you do not know it, ask, or leave a fixed list and say so.
+- **A table, narrowed by another choice** — `table` + `filterBy`. Use when one list belongs to another: sub types of the failure type chosen, cities of the state. The rows' table needs a column holding the other choice's id; the server refuses a pair that does not belong.
 
 ## Choosing controls
 

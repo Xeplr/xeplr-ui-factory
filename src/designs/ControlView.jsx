@@ -459,18 +459,12 @@ function DropdownView({ node, p, design, value, error, options, onChange, onBlur
         className="xeplr-factory-input xeplr-factory-select"
         value={value === undefined || value === null ? '' : String(value)}
         onChange={(e) => onChange(e.target.value)}
-        {...inputProps(node, p, error, disabled || (!design && options.loading), onBlur)}
+        {...inputProps(node, p, error, disabled || (!design && (options.loading || Boolean(options.waiting))), onBlur)}
       >
-        <option value="">{!design && options.loading ? 'Loading…' : (p.placeholder || 'Select…')}</option>
+        <option value="">{!design && options.loading ? 'Loading…' : (!design && options.waiting) || p.placeholder || 'Select…'}</option>
         {!design && items.map((o) => <option key={String(o.id)} value={String(o.id)}>{o.name}</option>)}
       </select>
-      {design && (
-        <div className="xeplr-factory-hint">
-          {data.source === 'table'
-            ? (data.table ? `from table ${data.table}` : 'no table chosen')
-            : `${(data.options || []).length} option${(data.options || []).length === 1 ? '' : 's'}`}
-        </div>
-      )}
+      {design && <OptionsHint data={data} />}
     </Field>
   )
 }
@@ -487,7 +481,7 @@ function OptionsHint({ data }) {
   return (
     <div className="xeplr-factory-hint">
       {data.source === 'table'
-        ? (data.table ? `from table ${data.table}` : 'no table chosen')
+        ? (data.table ? `from table ${data.table}${data.filterBy && data.filterBy.field ? `, by ${data.filterBy.field}` : ''}` : 'no table chosen')
         : `${n} option${n === 1 ? '' : 's'}`}
     </div>
   )
@@ -517,6 +511,7 @@ function RadioView({ node, p, design, value, error, options, onChange, onBlur, d
       </div>
       {design && <OptionsHint data={p.data || {}} />}
       {!design && options.loading && <div className="xeplr-factory-hint">Loading…</div>}
+      {!design && !options.loading && options.waiting && <div className="xeplr-factory-hint">{options.waiting}</div>}
     </Field>
   )
 }
