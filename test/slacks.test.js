@@ -65,6 +65,8 @@ console.log('\ntestTargetsOf')
   check('one per bot and channel, named for both', t[0].id === 'k1:C2' && t[0].label === '#ops · Acme' && t[0].connectionId === 'k1' && t[0].channelId === 'C2')
   check('a bot with no name: just the channel', t[1].label === '#x')
   check('nothing: none', testTargetsOf(undefined).length === 0)
+  const w = testTargetsOf([{ name: 'Ops alerts', channelId: '', connectionId: 'k3', connectionLabel: 'Ops alerts', viaWebhook: true }])
+  check('a webhook: one choice, named by its connection, no #', w[0].label === 'Ops alerts (webhook)' && w[0].id === 'k3:' && w[0].channelId === '')
 }
 
 const failed = results.filter(([, ok]) => !ok)

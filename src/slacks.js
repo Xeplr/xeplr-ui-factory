@@ -62,10 +62,14 @@ export function createSlackApi({ fetch: doFetch, base = '' } = {}) {
 }
 
 /** A channel as the designer's "where the test goes" offers it. */
+// A webhook posts to its own channel, so it is one choice named by its
+// connection ("Ops alerts (webhook)"); a bot's channel reads "#name · Bot".
 export function testTargetsOf(channels) {
   return (channels || []).map((c) => ({
     id: `${c.connectionId}:${c.channelId}`,
-    label: `#${c.name}${c.connectionLabel ? ` · ${c.connectionLabel}` : ''}`,
+    label: c.viaWebhook
+      ? `${c.connectionLabel || c.name} (webhook)`
+      : `#${c.name}${c.connectionLabel ? ` · ${c.connectionLabel}` : ''}`,
     connectionId: c.connectionId,
     channelId: c.channelId
   }))

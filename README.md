@@ -1887,11 +1887,13 @@ notifier's `api/routes/slack.js` is one):
 | `loadDesign(id)` | `GET /designs/:id` | `{ id, name, document }`, or `null` on a 404 |
 | `saveDesign({ id?, document })` | `PUT /designs/:id`, or `POST /designs` with no id | the saved design; a refusal is an Error with `errors` and `field` |
 | `samples()` | `GET /calls` | `{ samples: [{ id, label, payload }] }` |
-| `channels()` | `GET /channels` | `{ channels: [{ name, channelId, connectionId, connectionLabel, isPrivate }], problems }` |
+| `channels()` | `GET /channels` | `{ channels: [{ name, channelId, connectionId, connectionLabel, isPrivate, viaWebhook }], problems }` |
 | `sendTest({ document, payload, connectionId, channelId })` | `POST /test` | `{ ok, channel, ts }` |
 
 Every call takes `{ signal }` last. `testTargetsOf(channels)` turns the
-channels into the designer's `testTargets`. Its request helper, `jsonCaller`
+channels into the designer's `testTargets`: a bot's channel reads
+"#name · Bot", a webhook (one channel, `channelId ''`) reads "Label (webhook)".
+`@xeplr/slack` serves these routes. Its request helper, `jsonCaller`
 (`src/jsonApi.js`), is the one `createEmailApi` uses too.
 
 ## Drafting screens with Claude
