@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Palette from './Palette.jsx'
-import { EDITORS } from './PropertyPanel.jsx'
+import { Fields, ValueText, getPath } from './BlockFields.jsx'
 
 // The email designer, drawn: name, subject and save on top, blocks on the
 // left, the email itself in the middle (as a mail client will draw it, at a
@@ -181,7 +181,7 @@ function EmailPanel({ ctrl }) {
       <aside className="xeplr-factory-panel" aria-label="Email settings">
         <header className="xeplr-factory-panel-head"><span className="xeplr-factory-panel-type">Email</span></header>
         <p className="xeplr-factory-prop-help">Click a block in the email to change it. These apply to the whole email.</p>
-        <Fields fields={ctrl.settings} idBase="email" valueOf={(path) => getPath(ctrl.document, path)} errors={errs} values={ctrl.values} onChange={(path, v) => ctrl.setEmail(path, v)} />
+        <Fields fields={ctrl.settings} idBase="email" valueOf={(path) => getPath(ctrl.document, path)} errors={errs} values={ctrl.values} skip={['subject', 'preheader']} onChange={(path, v) => ctrl.setEmail(path, v)} />
       </aside>
     )
   }
@@ -221,109 +221,5 @@ function EmailPanel({ ctrl }) {
         </div>
       )}
     </aside>
-  )
-}
-
-function getPath(obj, path) {
-  return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj)
-}
-
-/** Each field: its label, its editor, its help, and its problem right under it. */
-function Fields({ fields, idBase, valueOf, errors, values, onChange }) {
-  const shown = new Set()
-  return (
-    <div className="xeplr-factory-group">
-      {fields.map((field) => {
-        const errs = errors.filter((e) => e.field === field.path)
-        errs.forEach((e) => shown.add(e))
-        const id = `xf-email-${idBase}-${field.path.replace(/\W+/g, '-')}`
-        const value = valueOf(field.path)
-        let editor
-        if (field.type === 'line' || field.type === 'words') {
-          editor = <ValueText id={id} multiline={field.type === 'words'} value={value ?? ''} values={values} onChange={(v) => onChange(field.path, v)} label={field.label} />
-        } else {
-          const Editor = EDITORS[field.type === 'columnCount' ? 'select' : field.type] || EDITORS.text
-          editor = <Editor id={id} field={field} value={value} onChange={(v) => onChange(field.path, v)} />
-        }
-        return (
-          <div key={field.path} className={`xeplr-factory-prop${errs.length ? ' has-error' : ''}`}>
-            {field.type !== 'toggle' && <label className="xeplr-factory-prop-label" htmlFor={id}>{field.label}</label>}
-            {editor}
-            {field.help && <div className="xeplr-factory-prop-help">{field.help}</div>}
-            {errs.map((e, i) => <div key={i} className="xeplr-factory-prop-error">{e.message}</div>)}
-          </div>
-        )
-      })}
-      {errors.filter((e) => !shown.has(e) && e.field !== 'subject' && e.field !== 'preheader').map((e, i) => (
-        <div key={i} className="xeplr-factory-prop-error">{e.message}</div>
-      ))}
-    </div>
-  )
-}
-
-/**
- * A box for words that may hold {{values}}: typing {{ offers the values the
- * host fills at send time, right under the box. Enter or a click puts one in.
- */
-function ValueText({ id, value, values, onChange, multiline, placeholder, label }) {
-  const ref = useRef(null)
-  const [query, setQuery] = useState(null)       // the text typed after an open {{
-  const [active, setActive] = useState(0)
-
-  const offered = query === null ? [] : (values || []).filter((v) => {
-    const q = query.toLowerCase()
-    return v.name.toLowerCase().includes(q) || String(v.label || '').toLowerCase().includes(q)
-  }).slice(0, 8)
-
-  function look(el) {
-    const before = el.value.slice(0, el.selectionStart)
-    const m = /\{\{\s*([\w.]*)$/.exec(before)
-    setQuery(m ? m[1] : null)
-    setActive(0)
-  }
-  function put(v) {
-    const el = ref.current
-    const at = el.selectionStart
-    const before = el.value.slice(0, at).replace(/\{\{\s*[\w.]*$/, `{{${v.name}}}`)
-    const after = el.value.slice(at).replace(/^[\w.]*\s*\}\}/, '')
-    onChange(before + after)
-    setQuery(null)
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(before.length, before.length) })
-  }
-
-  const Tag = multiline ? 'textarea' : 'input'
-  return (
-    <div className="xeplr-factory-email-value">
-      <Tag
-        ref={ref}
-        id={id}
-        className="xeplr-factory-prop-input"
-        aria-label={id ? undefined : label}
-        rows={multiline ? 5 : undefined}
-        type={multiline ? undefined : 'text'}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => { onChange(e.target.value); look(e.target) }}
-        onKeyUp={(e) => { if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) look(e.target) }}
-        onClick={(e) => look(e.target)}
-        onBlur={() => setTimeout(() => setQuery(null), 150)}
-        onKeyDown={(e) => {
-          if (!offered.length) return
-          if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => (a + 1) % offered.length) }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => (a - 1 + offered.length) % offered.length) }
-          else if (e.key === 'Enter') { e.preventDefault(); put(offered[active]) }
-          else if (e.key === 'Escape') setQuery(null)
-        }}
-      />
-      {offered.length > 0 && (
-        <ul className="xeplr-factory-email-values" role="listbox" aria-label="Values">
-          {offered.map((v, i) => (
-            <li key={v.name} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); put(v) }}>
-              <code>{`{{${v.name}}}`}</code>{v.label && <span>{v.label}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   )
 }

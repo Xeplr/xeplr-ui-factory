@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFactoryBuilder } from './useFactoryBuilder.js'
 import { useEmailBuilder } from './useEmailBuilder.js'
+import { useSlackBuilder } from './useSlackBuilder.js'
 import { useFactoryScreen } from './useFactoryScreen.js'
 import { useFlowRun } from './useFlowRun.js'
 import { useFlowBuilder } from './useFlowBuilder.js'
@@ -10,7 +11,7 @@ import { useFunctionCatalog } from './useFunctionCatalog.js'
 import { useUrlTab } from './useUrlPlaces.js'
 import { loadScreens } from './screenSource.js'
 import { EMAIL_KIND, createEmail } from './email.js'
-import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample } from './designs/index.js'
+import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample, SlackBuilderSample } from './designs/index.js'
 
 /**
  * The builder, ready-made. Saves itself — there is no Save button.
@@ -68,6 +69,22 @@ export function FactoryBuilder(props) {
  */
 export function EmailBuilder({ design: Design = EmailBuilderSample, className, style, ...props }) {
   const ctrl = useEmailBuilder(props)
+  return <Design ctrl={ctrl} className={className} style={style} />
+}
+
+/**
+ * The Slack message designer, ready-made: useSlackBuilder + SlackBuilderSample.
+ * Storage is the host's, as the email designer's.
+ *
+ * @prop document    the message (kind 'xeplr-slack'); omitted → a new one
+ * @prop onSave      async (document) → void — from Save, only a valid message
+ * @prop onSendTest  async (document, message) → void — "Send a test", filled with the sample; omitted → not offered
+ * @prop samples     [{ id, label, payload }] — calls senders really made, offered as the sample
+ * @prop urlKey      where the selected block lives in the URL
+ * @prop design      your own design: ({ ctrl }) → JSX (default SlackBuilderSample)
+ */
+export function SlackBuilder({ design: Design = SlackBuilderSample, className, style, ...props }) {
+  const ctrl = useSlackBuilder(props)
   return <Design ctrl={ctrl} className={className} style={style} />
 }
 

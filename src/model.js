@@ -21,6 +21,13 @@ export {
   createEmail, emailStyle, emailBlocks, findBlock, addBlock, setBlockProps, moveBlock, removeBlock, copyBlock, setEmailProperty,
   validateEmail, emailHtml, emailWarnings
 } from './email.js'
+// A Slack message, designed in Slack's own blocks against a sample of what a sender posts.
+export {
+  SLACK_KIND, SLACK_VERSION, SLACK_BLOCKS, SLACK_SETTINGS, SLACK_FORMATS, SLACK_LOCALE, SLACK_TIME_ZONE,
+  MAX_SLACK_BLOCKS, MAX_SLACK_TEXT, MAX_SLACK_HEADER, MAX_SLACK_FIELDS, MAX_SLACK_BUTTONS, MAX_SLACK_LINE, MAX_LIST_ITEMS, MAX_SAMPLE_BYTES,
+  slackBlockGroups, createSlack, addSlackBlock, setSlackBlockProps, moveSlackBlock, removeSlackBlock, copySlackBlock, findSlackBlock, setSlackProperty,
+  validateSlack, slackErrorsByBlock, slackValues, samplePaths, valueAt, slackWhen, fillSlack
+} from './slack.js'
 export { ROW_MENU_ACTIONS, ROW_RUN_KEYS, rowMenuButton, rowMenuButtons, journeyOf, menuItemsFor } from './listRows.js'
 // A screen's events: functions picked by name, run on the server.
 export { SCREEN_EVENTS, SCREEN_EVENT_KEYS, DECIDE_EVENT, FUNCTION_NAME, screenFunctions, missingFunctions, functionProblems, setEvent, functionsFor } from './events.js'

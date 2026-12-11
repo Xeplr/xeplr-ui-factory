@@ -1,6 +1,6 @@
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { FactoryBuilder, FactoryScreen, EmailDesignerPage, createEmailApi, emailValues, inputNodes } from '../src/index.js'
+import { FactoryBuilder, FactoryScreen, EmailDesignerPage, SlackBuilder, createEmailApi, emailValues, inputNodes } from '../src/index.js'
 import listExample from '../examples/employee-list.screen.json'
 import editExample from '../examples/employee-edit.screen.json'
 import boardExample from '../examples/orders-board.screen.json'
@@ -192,7 +192,8 @@ const MENU = [
   { key: 'design-buttons', group: 'Designer', label: 'Buttons' },
   { key: 'screen-photos', group: 'Screen', label: 'Photos' },
   { key: 'screen-packing', group: 'Screen', label: 'Packing' },
-  { key: 'design-email', group: 'Designer', label: 'Email' }
+  { key: 'design-email', group: 'Designer', label: 'Email' },
+  { key: 'design-slack', group: 'Designer', label: 'Slack' }
 ]
 
 // AN EMAIL TEMPLATE, designed over a stand-in template store: a fetch that
@@ -233,6 +234,27 @@ function EmailPage() {
       values={EMAIL_VALUES}
       urlKey="email"
       onSendTest={(d, { html }) => { window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank') }}
+    />
+  )
+}
+
+// A SLACK MESSAGE, designed against what a sender posts — the message kept in
+// localStorage; two calls a sender "made", offered as the sample.
+const SLACK_STORE = 'dev-slack-message'
+const SLACK_CALLS = [
+  { id: 'c1', label: 'Delivered · SR-1042', payload: { order_id: 'SR-1042', current_status: 'DELIVERED', amount: 2499, customer: { name: 'Asha Rao', city: 'Pune' }, tracking_url: 'https://track.example.com/1042', updated_at: '2026-12-11 16:05:00', items: [{ name: 'Wall art', quantity: 2 }, { name: 'Lamp', quantity: 1 }] } },
+  { id: 'c2', label: 'RTO · SR-1043', payload: { order_id: 'SR-1043', current_status: 'RTO INITIATED', amount: 999, customer: { name: 'Vikram', city: 'Jaipur' }, tracking_url: 'https://track.example.com/1043', updated_at: '2026-12-11 18:20:00', items: [{ name: 'Rug', quantity: 1 }] } }
+]
+function SlackPage() {
+  const [doc] = useState(() => read(SLACK_STORE, null) || undefined)
+  return (
+    <SlackBuilder
+      document={doc}
+      name="Shipment update"
+      samples={SLACK_CALLS}
+      urlKey="slack"
+      onSave={async (d) => { await wait(150); localStorage.setItem(SLACK_STORE, JSON.stringify(d)) }}
+      onSendTest={async (d, message) => { await wait(150); console.log('slack test', JSON.stringify(message)) }}
     />
   )
 }
@@ -343,6 +365,7 @@ function App() {
       )}
       {page === 'screen-packing' && <PackingPage />}
       {page === 'design-email' && <EmailPage />}
+      {page === 'design-slack' && <SlackPage />}
       {page === 'screen-photos' && (
         <div className="dev-run">
           <FactoryScreen document={photosExample} {...api} />

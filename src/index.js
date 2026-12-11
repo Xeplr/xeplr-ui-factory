@@ -11,6 +11,8 @@ export * from './model.js'
 // Controllers
 export { useFactoryBuilder } from './useFactoryBuilder.js'
 export { useEmailBuilder } from './useEmailBuilder.js'
+export { useSlackBuilder } from './useSlackBuilder.js'
+export { useDocumentDraft } from './useDocumentDraft.js'
 export { useFactoryScreen, normaliseOptions } from './useFactoryScreen.js'
 export { useScreenDocument } from './useScreenDocument.js'
 // This app's screens, shaped for another package's designer — see
@@ -30,10 +32,10 @@ export { useFormFields } from './useFormFields.js'
 
 // Designs
 export { useSuggestText } from './useSuggestText.js'
-export { SuggestTextBox, BuilderSample, ScreenSample, ListView, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, FLOW_DESIGNER_TABS, ScreenEditorSample, ControlView, VIEWS, Palette, DRAG_TYPE, PropertyPanel, EDITORS, EmailBuilderSample } from './designs/index.js'
+export { SuggestTextBox, BuilderSample, ScreenSample, ListView, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, FLOW_DESIGNER_TABS, ScreenEditorSample, ControlView, VIEWS, Palette, DRAG_TYPE, PropertyPanel, EDITORS, EmailBuilderSample, SlackBuilderSample, SlackPreview, Mrkdwn } from './designs/index.js'
 
 // Front-end hooks — extend FactoryHooks, override what you need, call super
 export { FactoryHooks } from './hooks.js'
 
 // Ready-made
-export { FactoryBuilder, FactoryScreen, FlowRunner, FlowBuilder, FlowDesigner, FlowDesignerPage, EmailBuilder, EmailDesignerPage } from './pages.jsx'
+export { FactoryBuilder, FactoryScreen, FlowRunner, FlowBuilder, FlowDesigner, FlowDesignerPage, EmailBuilder, EmailDesignerPage, SlackBuilder } from './pages.jsx'

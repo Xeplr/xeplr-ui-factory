@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   EMAIL_BLOCKS, EMAIL_SETTINGS, createEmail, findBlock, addBlock as addTo, setBlockProps, setColumnCount, moveBlock as moveIn,
   removeBlock, copyBlock, setEmailProperty, validateEmail, emailErrorsByBlock, emailHtml, emailBlockGroups
 } from './email.js'
 import { getAtPath } from './propertyPath.js'
 import { useUrlSelection, useUrlTab } from './useUrlPlaces.js'
+import { useDocumentDraft } from './useDocumentDraft.js'
 
 // The email designer's controller: the email being made, which block is
 // selected, and every change the designer can make. No JSX —
 // designs/EmailBuilderSample.jsx draws it; a host with its own design uses
 // this hook directly.
 //
-// STORAGE IS THE HOST'S, as in useFactoryBuilder: it starts from the
-// `document` handed in and gives the result to `onSave`. NOTHING SAVES
-// ITSELF — Save is an act, offered when there is something to save, and only
-// a valid email is saved.
+// STORAGE IS THE HOST'S, as in useFactoryBuilder: the draft, Save and its
+// status are useDocumentDraft's (shared with the Slack designer) — only a
+// valid email is saved, and nothing saves itself.
 
 /**
  * @param document    the email to edit; omitted → a new empty one
@@ -28,39 +28,17 @@ import { useUrlSelection, useUrlTab } from './useUrlPlaces.js'
  *                    (`<urlKey>Selected`, `<urlKey>Tab`). Omitted → kept in memory.
  */
 export function useEmailBuilder({ document: given, name, onSave, onChange, onSendTest, values = [], blocks = EMAIL_BLOCKS, urlKey } = {}) {
-  const [doc, setDoc] = useState(() => given || createEmail({ id: 'email', name: name || 'New email' }))
-  const docRef = useRef(doc); docRef.current = doc
-  const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState(null)
-  const [savedAt, setSavedAt] = useState(null)
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState(null)
-
-  // A different email handed in replaces the draft; the same one as a fresh
-  // object (a host re-reading what it saved) does not.
-  const lastGiven = useRef(given)
-  useEffect(() => {
-    if (!given || given === lastGiven.current) return
-    lastGiven.current = given
-    if (JSON.stringify(given) === JSON.stringify(docRef.current)) return
-    docRef.current = given
-    setDoc(given)
-    setDirty(false)
-  }, [given])
-
-  const onChangeRef = useRef(onChange); onChangeRef.current = onChange
-  const update = useCallback((fn) => {
-    const current = docRef.current
-    const next = fn(current)
-    if (next === current) return current
-    docRef.current = next
-    setDoc(next)
-    setDirty(true)
-    setTestResult(null)
-    onChangeRef.current?.(next)
-    return next
-  }, [])
+  const validate = useCallback((d) => validateEmail(d, blocks), [blocks])
+  const { doc, docRef, update, dirty, saving, saveError, savedAt, save, statusOf } = useDocumentDraft({
+    given,
+    create: () => createEmail({ id: 'email', name: name || 'New email' }),
+    validate,
+    onSave,
+    onChange,
+    onEdit: () => setTestResult(null)
+  })
 
   // ── selection: one block, named in the URL ─────────────────────────────
   const [selectedId, select] = useUrlSelection(urlKey)
@@ -121,32 +99,6 @@ export function useEmailBuilder({ document: given, name, onSave, onChange, onSen
   const preview = useMemo(() => emailHtml(doc, { blocks, draft: true }), [doc, blocks])
   const groups = useMemo(() => emailBlockGroups(blocks), [blocks])
 
-  // ── save ───────────────────────────────────────────────────────────────
-  const onSaveRef = useRef(onSave); onSaveRef.current = onSave
-  const savingRef = useRef(false)
-  const save = useCallback(async () => {
-    const current = docRef.current
-    const check = validateEmail(current, blocks)
-    if (!check.ok) return { ok: false, errors: check.errors }
-    if (!onSaveRef.current) return { ok: false, errors: [{ path: '', message: 'No onSave was provided' }] }
-    if (savingRef.current) return { ok: false, busy: true }
-    savingRef.current = true
-    setSaving(true)
-    setSaveError(null)
-    try {
-      await onSaveRef.current(current)
-      if (docRef.current === current) setDirty(false)
-      setSavedAt(new Date())
-      return { ok: true }
-    } catch (err) {
-      setSaveError(err.message || 'Could not save')
-      return { ok: false, errors: [{ path: '', message: err.message }] }
-    } finally {
-      savingRef.current = false
-      setSaving(false)
-    }
-  }, [blocks])
-
   // ── a test to the person designing it ──────────────────────────────────
   const onSendTestRef = useRef(onSendTest); onSendTestRef.current = onSendTest
   const sendTest = useCallback(async () => {
@@ -164,13 +116,7 @@ export function useEmailBuilder({ document: given, name, onSave, onChange, onSen
     }
   }, [blocks])
 
-  // The same words useFactoryBuilder uses, so both designers say the same.
-  const status = saving ? 'saving'
-    : saveError ? 'error'
-    : dirty && !validation.ok ? 'invalid'
-    : dirty ? 'unsaved'
-    : savedAt ? 'saved'
-    : 'idle'
+  const status = statusOf(validation.ok)
 
   return {
     document: doc, blocks, groups, settings: EMAIL_SETTINGS, values,
