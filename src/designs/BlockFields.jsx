@@ -54,7 +54,7 @@ export function Fields({ fields, idBase, valueOf, errors, values, onChange, edit
  * A box for words that may hold {{values}}: typing {{ offers the values the
  * host fills at send time, right under the box. Enter or a click puts one in.
  */
-export function ValueText({ id, value, values, onChange, multiline, placeholder, label }) {
+export function ValueText({ id, value, values, onChange, multiline, rows = 5, placeholder, label }) {
   const ref = useRef(null)
   const [query, setQuery] = useState(null)       // the text typed after an open {{
   const [active, setActive] = useState(0)
@@ -88,7 +88,7 @@ export function ValueText({ id, value, values, onChange, multiline, placeholder,
         id={id}
         className="xeplr-factory-prop-input"
         aria-label={id ? undefined : label}
-        rows={multiline ? 5 : undefined}
+        rows={multiline ? rows : undefined}
         type={multiline ? undefined : 'text'}
         value={value}
         placeholder={placeholder}

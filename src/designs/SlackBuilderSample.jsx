@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
 import Palette from './Palette.jsx'
+import DesignBar, { SampleBox } from './DesignBar.jsx'
 import { Fields, ValueText, getPath } from './BlockFields.jsx'
 
 // The Slack message designer, drawn — the email designer's layout and parts
@@ -13,73 +13,14 @@ import { Fields, ValueText, getPath } from './BlockFields.jsx'
 // very message that would be sent — not the design: what you see is what the
 // channel gets for that sample.
 
-const STATUS = {
-  idle: '',
-  unsaved: 'Unsaved changes',
-  saving: 'Saving…',
-  saved: 'Saved',
-  invalid: 'Fix the problems to save',
-  error: 'Not saved'
-}
-
 export default function SlackBuilderSample({ ctrl, className, style }) {
   const { document: doc } = ctrl
-  const problems = ctrl.validation.errors
-
-  useEffect(() => {
-    if (!ctrl.dirty) return undefined
-    function ask(e) { e.preventDefault(); e.returnValue = '' }
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [ctrl.dirty])
-
   const firstProblemBlock = Object.keys(ctrl.errorsByBlock).find((k) => k !== '_message')
   const lineErrors = (ctrl.errorsByBlock._message || []).filter((e) => e.field === 'text' || e.field === 'sample')
 
   return (
     <div className={'xeplr-factory-builder xeplr-factory-email-builder xeplr-factory-slack-builder' + (className ? ' ' + className : '')} style={style}>
-      <header className="xeplr-factory-bar">
-        <input
-          className="xeplr-factory-name"
-          value={doc.name || ''}
-          onChange={(e) => ctrl.setMessage('name', e.target.value)}
-          placeholder="Message name, e.g. Shipment update"
-          aria-label="Message name"
-        />
-        <div className={`xeplr-factory-bar-status xeplr-factory-bar-status--${ctrl.status}`} role="status" aria-live="polite">
-          {ctrl.status === 'error' ? `Not saved — ${ctrl.saveError}` : STATUS[ctrl.status]}
-        </div>
-        {problems.length > 0 && (
-          <button type="button" className="xeplr-factory-problems" title={problems.map((x) => x.message).join('\n')} onClick={() => ctrl.select(firstProblemBlock || null)}>
-            {problems.length} problem{problems.length === 1 ? '' : 's'}
-          </button>
-        )}
-        {ctrl.testResult && (
-          <span className={ctrl.testResult.ok ? 'xeplr-factory-email-test-ok' : 'xeplr-factory-email-test-error'} role="status">{ctrl.testResult.message}</span>
-        )}
-        {ctrl.canSendTest && ctrl.testTargets && (
-          <select
-            className="xeplr-factory-slack-test-target"
-            value={ctrl.testTarget ? ctrl.testTarget.id : ''}
-            onChange={(e) => ctrl.setTestTarget(e.target.value)}
-            aria-label="Where the test goes"
-            title="Where the test goes"
-          >
-            {!ctrl.testTargets.length && <option value="">No channel to send to</option>}
-            {ctrl.testTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
-        )}
-        {ctrl.canSendTest && (
-          <button type="button" className="xeplr-factory-secondary" onClick={ctrl.sendTest} disabled={ctrl.testing || !ctrl.validation.ok} title={ctrl.validation.ok ? 'Send it, filled with the sample' : 'Fix the problems first'}>
-            {ctrl.testing ? 'Sending…' : 'Send a test'}
-          </button>
-        )}
-        {(ctrl.dirty || ctrl.status === 'error') && (
-          <button type="button" className="xeplr-factory-primary" onClick={ctrl.save} disabled={ctrl.saving || !ctrl.validation.ok} title={ctrl.validation.ok ? 'Save this message' : 'Fix the problems first'}>
-            {ctrl.status === 'error' ? 'Try saving again' : ctrl.saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-      </header>
+      <DesignBar ctrl={ctrl} onProblems={() => ctrl.select(firstProblemBlock || null)} />
 
       <div className="xeplr-factory-email-lines">
         <label className="xeplr-factory-email-line">
@@ -132,12 +73,7 @@ function SlackPanel({ ctrl }) {
         <header className="xeplr-factory-panel-head"><span className="xeplr-factory-panel-type">Message</span></header>
         <p className="xeplr-factory-prop-help">Click a block in the message to change it. These apply to the whole message.</p>
         <Fields fields={ctrl.settings.filter((f) => f.path !== 'text')} idBase="slack" valueOf={(path) => getPath(ctrl.document, path)} errors={errs} values={ctrl.values} skip={['text', 'sample']} onChange={(path, v) => ctrl.setMessage(path, v)} />
-        <div className="xeplr-factory-prop">
-          <label className="xeplr-factory-prop-label" htmlFor="xf-slack-sample">Sample (what the sender posts)</label>
-          <textarea id="xf-slack-sample" className="xeplr-factory-prop-input xeplr-factory-slack-sample" rows={14} spellCheck={false} value={ctrl.sampleText} onChange={(e) => ctrl.setSampleText(e.target.value)} placeholder='{ "order_id": "SR-1042", "amount": 1499 }' />
-          <div className="xeplr-factory-prop-help">Type {'{{'} in any words to put one of its values in.</div>
-          {ctrl.sampleError && <div className="xeplr-factory-prop-error">{ctrl.sampleError}</div>}
-        </div>
+        <SampleBox ctrl={ctrl} id="xf-slack-sample" offerCalls={false} />
       </aside>
     )
   }

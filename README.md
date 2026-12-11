@@ -1896,6 +1896,60 @@ channels into the designer's `testTargets`: a bot's channel reads
 Its request helper, `jsonCaller`
 (`src/jsonApi.js`), is the one `createEmailApi` uses too.
 
+## Text messages — plain words with values, for any sender
+
+A text design is a message as **plain words** with `{{values}}`, made against
+a sample of what a sender posts. It is not tied to where it goes: Slack posts
+it today (`@xeplr/actions`' `notify` step, sender `slack`), and any other
+sender (a text message, a chat app) can post the same design.
+
+```js
+import { createText, fillText } from '@xeplr/ui-factory/model'
+
+const msg = createText({ id: 'shipment_update', name: 'Shipment update',
+  text: 'Order {{order_id}} is {{current_status|upper}}.\nAmount: {{amount|money}}' })
+
+fillText(msg, posted)   // → { text: 'Order SR-1042 is DELIVERED.\nAmount: 2,499.00', problems: [] }
+```
+
+- **Values and formats are a Slack message's**, filled by the same code
+  (`fillValues`): `{{customer.name}}`, `{{amount|money}}`, `number`, `date`,
+  `datetime`, `upper`, `lower`; times as a Slack message's, in the design's
+  `timeZone` (default Asia/Kolkata).
+- **Nothing is escaped here.** Plain words have no marks; each sender escapes
+  for where it posts (the Slack sender turns `<`, `>` and `&` into Slack's own,
+  so a value `<!channel>` pings nobody).
+- A design `validateText` refuses is not sent (`TEXT_INVALID`); with
+  `{ draft: true }` (the preview) it fills what it can and names the problems.
+- `createText`, `setTextProperty`, `validateText`, `textValues`,
+  `textSamplePaths` (the sample's values, no lists), `TEXT_SETTINGS`.
+
+### The text designer — `<TextBuilder>` and `TextDesignerPage`
+
+```jsx
+import { TextDesignerPage, createTextApi } from '@xeplr/ui-factory'
+
+const text = createTextApi({ fetch: authFetch, base: '/api/factory/text' })
+
+<TextDesignerPage api={text} id={id} onSaved={(saved) => navigate(`/designs/${saved.id}`)} />
+```
+
+The words on the left (typing `{{` offers the sample's values), in the middle
+**what is sent for the sample**, the sample on the right (paste JSON, or **Use
+a call a sender made…**). On top: the name, problems, where a test goes,
+**Send a test**, **Save** (only once valid). On a phone the three stack.
+
+`<TextBuilder document onSave onSendTest testTargets samples />` is the same
+designer with storage left to you; `useTextBuilder(props)` is its controller
+alone. `createTextApi` is `createDesignApi`, the one client for every design
+kind — its calls and answers are `createSlackApi`'s (above), under
+`@xeplr/factory`'s `/factory/text/` (3.6 or later). The Slack and text
+designers share their bar (`DesignBar`), sample box (`SampleBox`) and the
+sample and test hooks (`useDesignSample`, `useDesignTest`).
+
+Try it: `npm run dev` → Designer → **Text**; `npm run test:phone` clicks
+through it (`test/textBuilder.check.js`).
+
 ## Drafting screens with Claude
 
 A screen can start from a **spec** — what is on it, in order — instead of coordinates:

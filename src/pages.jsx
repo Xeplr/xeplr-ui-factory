@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFactoryBuilder } from './useFactoryBuilder.js'
 import { useEmailBuilder } from './useEmailBuilder.js'
 import { useSlackBuilder } from './useSlackBuilder.js'
+import { useTextBuilder } from './useTextBuilder.js'
 import { useFactoryScreen } from './useFactoryScreen.js'
 import { useFlowRun } from './useFlowRun.js'
 import { useFlowBuilder } from './useFlowBuilder.js'
@@ -12,8 +13,9 @@ import { useUrlTab } from './useUrlPlaces.js'
 import { loadScreens } from './screenSource.js'
 import { EMAIL_KIND, createEmail } from './email.js'
 import { SLACK_KIND } from './slack.js'
+import { TEXT_KIND } from './text.js'
 import { testTargetsOf } from './slacks.js'
-import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample, SlackBuilderSample } from './designs/index.js'
+import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample, SlackBuilderSample, TextBuilderSample } from './designs/index.js'
 
 /**
  * The builder, ready-made. Saves itself — there is no Save button.
@@ -87,6 +89,23 @@ export function EmailBuilder({ design: Design = EmailBuilderSample, className, s
  */
 export function SlackBuilder({ design: Design = SlackBuilderSample, className, style, ...props }) {
   const ctrl = useSlackBuilder(props)
+  return <Design ctrl={ctrl} className={className} style={style} />
+}
+
+/**
+ * The text designer, ready-made: useTextBuilder + TextBuilderSample. A
+ * message as plain words with {{values}}, for any sender (Slack today).
+ * Storage is the host's.
+ *
+ * @prop document    the design (kind 'xeplr-text'); omitted → a new one
+ * @prop onSave      async (document) → void — from Save, only a valid design
+ * @prop onSendTest  async (document, { text }, target) → void — "Send a test", filled with the sample; omitted → not offered
+ * @prop testTargets [{ id, label }] — where a test may go
+ * @prop samples     [{ id, label, payload }] — calls senders really made, offered as the sample
+ * @prop design      your own design: ({ ctrl }) → JSX (default TextBuilderSample)
+ */
+export function TextBuilder({ design: Design = TextBuilderSample, className, style, ...props }) {
+  const ctrl = useTextBuilder(props)
   return <Design ctrl={ctrl} className={className} style={style} />
 }
 
@@ -407,7 +426,23 @@ export function EmailDesignerPage({ api, name, values, onSendTest, urlKey, desig
  *                (the host puts it in its address)
  * @prop urlKey, design, className, style — as SlackBuilder's
  */
-export function SlackDesignerPage({ api, id, name, onSaved, urlKey, design, className, style }) {
+export function SlackDesignerPage(props) {
+  return <StoredDesign {...props} kind={SLACK_KIND} Builder={SlackBuilder} />
+}
+
+/**
+ * A text design, opened and saved through the host's routes
+ * (`createTextApi`): the text designer with what senders really posted
+ * offered as samples, and "Send a test" to a channel the host's bots see.
+ * Props as SlackDesignerPage's.
+ */
+export function TextDesignerPage(props) {
+  return <StoredDesign {...props} kind={TEXT_KIND} Builder={TextBuilder} />
+}
+
+// One design by id through createDesignApi: open, samples, test channels,
+// save (a new one gets its id on first Save), test.
+function StoredDesign({ api, id, name, onSaved, urlKey, design, className, style, kind, Builder }) {
   const [state, setState] = useState(null)   // { document }
   const [samples, setSamples] = useState([])
   const [targets, setTargets] = useState(null)
@@ -423,18 +458,18 @@ export function SlackDesignerPage({ api, id, name, onSaved, urlKey, design, clas
     const opening = id ? api.loadDesign(id, opts) : Promise.resolve(null)
     opening.then((d) => {
       if (id && !d) throw new Error('This design was deleted')
-      setState({ document: d && d.document && d.document.kind === SLACK_KIND ? d.document : null })
+      setState({ document: d && d.document && d.document.kind === kind ? d.document : null })
     }).catch((e) => { if (!stop.signal.aborted) setError(e.message || 'Could not open the design') })
     // Samples and channels are extras: the designer opens without them.
     api.samples(opts).then(setSamples, () => {})
     api.channels(opts).then((c) => setTargets(testTargetsOf(c.channels)), () => setTargets([]))
     return () => stop.abort()
-  }, [api, id])
+  }, [api, id, kind])
 
   if (error) return <div className="xeplr-factory-invalid" role="alert">{error}</div>
   if (!state) return <div className="xeplr-factory-hint">Opening the design…</div>
   return (
-    <SlackBuilder
+    <Builder
       document={state.document || undefined}
       name={name}
       samples={samples}
