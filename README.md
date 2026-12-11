@@ -345,6 +345,13 @@ every row. Changing *Records from* clears the chosen columns and the link,
 because a field name from the old table is a header over an empty column, and
 leaving it there reads as the designer not having noticed the change.
 
+**Its cells read as its own form shows them** — a design's name, not its
+id; Yes / No for a tick — though the form it sits on has fields of its own:
+the list borrows the fields of its `editScreen` (loaded as the form shows),
+never the host's. A table dropdown there with the same control id as one of
+the host's is left out (options are kept by control id) and shows its stored
+value; give it another id.
+
 **A list is not a dropdown.** Its rows are records people create, so there is
 no "typed list" alternative the way there is for a dropdown's options. If
 what you want is *tags* — several values picked from a fixed set — that is a
@@ -1632,6 +1639,8 @@ By default every control is the size it was drawn on the canvas. With
 **each as tall as its content** (across, each keeps where it was placed) —
 what a phone does anyway. For a record's screen, whose details, comments and
 lists vary in length. Designer: the screen's **Size → Heights**.
+An input keeps a height of its own there (36px at the design width, a
+textarea 88px; 44px on a phone), since its node no longer gives it one.
 
 #### Tabs — `display: "tabs"`
 
@@ -1831,7 +1840,8 @@ import { SlackBuilder } from '@xeplr/ui-factory'
   document={message}                                   // omitted → a new one
   samples={[{ id, label: 'Delivered · SR-1042', payload }]}   // calls senders really made: one click makes one the sample
   onSave={async (doc) => api.saveDesign(doc)}          // only a valid message
-  onSendTest={async (doc, message) => api.sendTest(…)} // optional: filled with the sample
+  onSendTest={async (doc, message, target) => api.sendTest(…)} // optional: filled with the sample
+  testTargets={[{ id: 'k1:C2', label: '#ops · Acme' }]} // optional: where a test may go, chosen beside the button
   urlKey="slack"                                       // the selected block in the URL
 />
 ```
@@ -1849,6 +1859,40 @@ picks its list from a dropdown of the sample's lists.
 Block Kit message. Both designers' draft and Save are `useDocumentDraft`.
 Try it: `npm run dev` → Designer → **Slack**; `npm run test:phone` clicks
 through it (`test/slackBuilder.check.js`).
+
+### A Slack design kept by the host — `SlackDesignerPage` and `createSlackApi`
+
+The page an app mounts, like `EmailDesignerPage`: it opens a design through
+the host's routes, offers what senders really posted as samples, the channels
+the host's Slack bots see as where a test goes, and saves.
+
+```jsx
+import { SlackDesignerPage, createSlackApi } from '@xeplr/ui-factory'
+
+const slack = createSlackApi({ fetch: authFetch, base: '/api/slack' })
+
+<SlackDesignerPage
+  api={slack}
+  id={id}                                   // omitted → a new design, made on its first Save
+  onSaved={(saved) => navigate(`/designs/${saved.id}`)}   // a new one has its id now
+  urlKey="design"
+/>
+```
+
+`createSlackApi` calls the host's routes — the host serves them (the Slack
+notifier's `api/routes/slack.js` is one):
+
+| call | route | answers |
+|---|---|---|
+| `loadDesign(id)` | `GET /designs/:id` | `{ id, name, document }`, or `null` on a 404 |
+| `saveDesign({ id?, document })` | `PUT /designs/:id`, or `POST /designs` with no id | the saved design; a refusal is an Error with `errors` and `field` |
+| `samples()` | `GET /calls` | `{ samples: [{ id, label, payload }] }` |
+| `channels()` | `GET /channels` | `{ channels: [{ name, channelId, connectionId, connectionLabel, isPrivate }], problems }` |
+| `sendTest({ document, payload, connectionId, channelId })` | `POST /test` | `{ ok, channel, ts }` |
+
+Every call takes `{ signal }` last. `testTargetsOf(channels)` turns the
+channels into the designer's `testTargets`. Its request helper, `jsonCaller`
+(`src/jsonApi.js`), is the one `createEmailApi` uses too.
 
 ## Drafting screens with Claude
 

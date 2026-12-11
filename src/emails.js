@@ -10,6 +10,8 @@
 // Every call takes an optional `signal` (its last argument, `{ signal }`),
 // passed to fetch only when given — so a page that is left stops its request.
 
+import { jsonCaller, signalOf } from './jsonApi.js'
+
 /**
  * @param fetch  window.fetch (a Response) or authFetch (the parsed body)
  * @param base   where the routes are mounted, e.g. '/api/workflow'
@@ -17,38 +19,8 @@
 export function createEmailApi({ fetch: doFetch, base = '' } = {}) {
   if (typeof doFetch !== 'function') throw new Error('createEmailApi: pass { fetch } — usually authFetch from @xeplr/ui-account')
 
-  async function call(method, path, body, signal) {
-    const init = {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body)
-    }
-    if (signal) init.signal = signal
-    let res
-    try {
-      res = await doFetch(`${base}/email-templates${path}`, init)
-    } catch (err) {
-      if (err && err.body !== undefined && err.status) throw failure(method, path, err.status, err.body, err.message)
-      throw err
-    }
-    if (res && typeof res.json === 'function' && typeof res.ok === 'boolean') {
-      let json = null
-      try { json = await res.json() } catch (_) { /* not JSON — reported below */ }
-      if (!res.ok) throw failure(method, path, res.status, json)
-      return json
-    }
-    return res
-  }
-
-  function failure(method, path, status, json, fallback) {
-    const err = new Error((json && json.message) || fallback || `${method} /email-templates${path} failed (${status})`)
-    err.status = status
-    err.code = json && json.code
-    err.errors = json && json.errors
-    return err
-  }
+  const call = jsonCaller(doFetch, `${base}/email-templates`)
   const rows = (json) => (json && Array.isArray(json.dataArray) ? json.dataArray : Array.isArray(json) ? json : [])
-  const signalOf = (o) => (o && o.signal) || undefined
 
   return {
     /** Every template: [{ id, name, description, subject, designed, variables }]. */

@@ -1320,6 +1320,15 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-page--flow .xeplr-factory-tabs { height: auto; overflow: visible; }
 .xeplr-factory-page--flow .xeplr-factory-feed-entries { overflow: visible; }
 .xeplr-factory-page--flow .xeplr-factory-list { max-height: none; }
+/* An input sizes itself to its node in a fixed screen (flex: 1). Here the node
+   is as tall as its content, so the input needs a height of its own — or it
+   shrinks to one line of text with no room round it. */
+.xeplr-factory-page--flow .xeplr-factory-input { flex: none; min-height: calc(36 * var(--xf-u)); }
+.xeplr-factory-page--flow .xeplr-factory-textarea { min-height: calc(88 * var(--xf-u)); }
+/* …and on a phone, the phone's 44px still holds (this rule is more specific). */
+@media (max-width: 640px) {
+  .xeplr-factory-page--flow .xeplr-factory-input { min-height: 44px; }
+}
 
 /* ── a button's rows question (ask.fields type "rows") ─────────────────────
    One line per thing — "Packet 1", its fields side by side, × to remove —
@@ -1475,3 +1484,10 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-suggest-label { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xeplr-suggest-sub { font-size: 12px; color: var(--xeplr-text-secondary, #6b6b66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xeplr-suggest-kind { flex: none; font-size: 11px; color: var(--xeplr-text-tertiary, #8a8a84); white-space: nowrap; }
+
+/* Where the Slack designer's test goes: a channel, beside "Send a test" — as tall as it. */
+.xeplr-factory-slack-test-target {
+  font: inherit; font-size: 13px; padding: 7px 8px; max-width: 220px;
+  border: 1px solid var(--xf-border); border-radius: 6px; background: var(--xf-surface); color: inherit;
+}
+.xeplr-factory-slack-test-target:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--xf-accent) 35%, transparent); }

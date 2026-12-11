@@ -64,6 +64,7 @@ export { codeFields, countedFields, generateCode } from './values.js'
 export { FIELD_PRESETS, PATTERNS, INPUT_TYPES, presetFor, presetProps, suggestPreset, presetGroup, presetHints, convertField } from './presets.js'
 export { createFlowsApi } from './flows.js'
 export { createEmailApi } from './emails.js'
+export { createSlackApi, testTargetsOf } from './slacks.js'
 export {
   FLOW_KIND, FLOW_VERSION, FLOW_END, FLOW_OPERATORS, VALUELESS_OPERATORS,
   createFlow, flowKey, addStep, uniqueStepKey, moveStep, setStep, removeStep,

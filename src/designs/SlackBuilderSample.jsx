@@ -57,6 +57,18 @@ export default function SlackBuilderSample({ ctrl, className, style }) {
         {ctrl.testResult && (
           <span className={ctrl.testResult.ok ? 'xeplr-factory-email-test-ok' : 'xeplr-factory-email-test-error'} role="status">{ctrl.testResult.message}</span>
         )}
+        {ctrl.canSendTest && ctrl.testTargets && (
+          <select
+            className="xeplr-factory-slack-test-target"
+            value={ctrl.testTarget ? ctrl.testTarget.id : ''}
+            onChange={(e) => ctrl.setTestTarget(e.target.value)}
+            aria-label="Where the test goes"
+            title="Where the test goes"
+          >
+            {!ctrl.testTargets.length && <option value="">No channel to send to</option>}
+            {ctrl.testTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        )}
         {ctrl.canSendTest && (
           <button type="button" className="xeplr-factory-secondary" onClick={ctrl.sendTest} disabled={ctrl.testing || !ctrl.validation.ok} title={ctrl.validation.ok ? 'Send it, filled with the sample' : 'Fix the problems first'}>
             {ctrl.testing ? 'Sending…' : 'Send a test'}

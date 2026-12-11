@@ -38,4 +38,4 @@ export { SuggestTextBox, BuilderSample, ScreenSample, ListView, ScreenModal, Flo
 export { FactoryHooks } from './hooks.js'
 
 // Ready-made
-export { FactoryBuilder, FactoryScreen, FlowRunner, FlowBuilder, FlowDesigner, FlowDesignerPage, EmailBuilder, EmailDesignerPage, SlackBuilder } from './pages.jsx'
+export { FactoryBuilder, FactoryScreen, FlowRunner, FlowBuilder, FlowDesigner, FlowDesignerPage, EmailBuilder, EmailDesignerPage, SlackBuilder, SlackDesignerPage } from './pages.jsx'

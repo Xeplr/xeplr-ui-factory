@@ -134,8 +134,14 @@ export function useFactoryScreen({
   // would show stored values ("in_progress") until then.
   const [loadedScreens, setLoadedScreens] = useState({})
   const knownScreens = useMemo(() => ({ ...loadedScreens, ...(screens || {}) }), [loadedScreens, screens])
-  const editScreenIds = check.ok && !inputs.length
-    ? [...new Set(doc.nodes.filter((n) => n.type === 'list' && n.props.editScreen).map((n) => n.props.editScreen))].join('|')
+  //
+  // A SUB-TABLE on a form — this notification's lines — borrows the same way,
+  // though the form has fields: its rows are another table's, so the form's
+  // own fields say nothing about its columns.
+  const borrows = (n) => n.type === 'list' && n.props.editScreen &&
+    (!inputs.length || (n.props.source && n.props.source !== doc.source))
+  const editScreenIds = check.ok
+    ? [...new Set(doc.nodes.filter(borrows).map((n) => n.props.editScreen))].join('|')
     : ''
   useEffect(() => {
     if (!editScreenIds || !loadScreen) return undefined
@@ -150,15 +156,21 @@ export function useFactoryScreen({
   }, [editScreenIds])                                          // eslint-disable-line react-hooks/exhaustive-deps
 
   const fieldsFor = useCallback((node) => {
-    if (inputs.length || !node || !node.props.editScreen) return inputs
+    if (!node || !borrows(node)) return inputs
     const editDoc = knownScreens[node.props.editScreen]
-    return editDoc && validateDocument(editDoc, controls).ok ? inputNodes(editDoc, controls) : []
-  }, [inputs, knownScreens, controls])
+    if (!editDoc || !validateDocument(editDoc, controls).ok) return []
+    // A table's options are kept by control id: a borrowed dropdown on a table
+    // with the id of one of this form's own would read (or overwrite) that
+    // one's. Left out — its column shows the stored value. A checkbox or a
+    // fixed list needs nothing loaded, so it is kept whatever its id.
+    const own = new Set(inputs.map((n) => n.id))
+    return inputNodes(editDoc, controls).filter((n) => !(own.has(n.id) && n.props.data?.source === 'table'))
+  }, [inputs, knownScreens, controls, doc])                   // eslint-disable-line react-hooks/exhaustive-deps
   const optionNodes = useMemo(() => {
     if (!check.ok) return []
-    const borrowed = doc.nodes.filter((n) => n.type === 'list').flatMap((n) => (inputs.length ? [] : fieldsFor(n)))
+    const borrowed = doc.nodes.filter(borrows).flatMap((n) => fieldsFor(n))
     return [...inputs, ...borrowed]
-  }, [check.ok, doc, inputs, fieldsFor])
+  }, [check.ok, doc, inputs, fieldsFor])                      // eslint-disable-line react-hooks/exhaustive-deps
   const source = check.ok ? doc.source || null : null
 
   // WHAT IT WAS CALLED WITH, then what was actually saved: a record being

@@ -18,14 +18,21 @@ import { useDocumentDraft } from './useDocumentDraft.js'
  * @param name       a new message's name (when no document)
  * @param onSave     async (document) → void, from Save; only a valid message
  * @param onChange   (document) → void, every edit
- * @param onSendTest async (document, message) → void; omitted → no "Send a test"
+ * @param onSendTest async (document, message, target) → void; omitted → no "Send a test"
+ * @param testTargets [{ id, label }] — where a test may go (the channels the
+ *                   host's bots see); the one chosen is `target`. Omitted →
+ *                   the host decides, and no choice is shown
  * @param samples    [{ id, label, payload }] — what senders really posted (a
  *                   notification's calls), offered as the sample in one click
  * @param blocks     the block registry
  * @param urlKey     where the selected block lives in the URL (`<urlKey>Selected`)
  */
-export function useSlackBuilder({ document: given, name, onSave, onChange, onSendTest, samples = [], blocks = SLACK_BLOCKS, urlKey } = {}) {
+export function useSlackBuilder({ document: given, name, onSave, onChange, onSendTest, testTargets = null, samples = [], blocks = SLACK_BLOCKS, urlKey } = {}) {
   const [testing, setTesting] = useState(false)
+  const [chosenTarget, setTestTarget] = useState(null)
+  // The target chosen, while it is still offered; else the first offered.
+  const targets = Array.isArray(testTargets) ? testTargets : null
+  const testTarget = targets ? (targets.find((t) => t.id === chosenTarget) || targets[0] || null) : null
   const [testResult, setTestResult] = useState(null)
   const validate = useCallback((d) => validateSlack(d, blocks), [blocks])
   const { doc, docRef, update, dirty, saving, saveError, savedAt, save, statusOf } = useDocumentDraft({
@@ -112,21 +119,24 @@ export function useSlackBuilder({ document: given, name, onSave, onChange, onSen
 
   // ── a test, to where the host says ────────────────────────────────────
   const onSendTestRef = useRef(onSendTest); onSendTestRef.current = onSendTest
+  const targetRef = useRef(testTarget); targetRef.current = testTarget
+  const needsTarget = Boolean(targets)
   const sendTest = useCallback(async () => {
     const current = docRef.current
     if (!onSendTestRef.current || !validateSlack(current, blocks).ok) return
+    if (needsTarget && !targetRef.current) { setTestResult({ ok: false, message: 'Choose where the test goes' }); return }
     setTesting(true)
     setTestResult(null)
     try {
       const message = fillSlack(current, current.sample || {}, { blocks })
-      await onSendTestRef.current(current, message)
-      setTestResult({ ok: true, message: 'Test sent' })
+      await onSendTestRef.current(current, message, targetRef.current)
+      setTestResult({ ok: true, message: targetRef.current ? `Test sent to ${targetRef.current.label}` : 'Test sent' })
     } catch (err) {
       setTestResult({ ok: false, message: err.message || 'Could not send the test' })
     } finally {
       setTesting(false)
     }
-  }, [blocks, docRef])
+  }, [blocks, docRef, needsTarget])
 
   return {
     document: doc, blocks, groups, settings: SLACK_SETTINGS, values, lists,
@@ -135,6 +145,7 @@ export function useSlackBuilder({ document: given, name, onSave, onChange, onSen
     sampleText, sampleError, setSampleText, samples, useSample,
     validation, errorsByBlock, preview,
     dirty, saving, saveError, savedAt, status: statusOf(validation.ok), save,
-    canSendTest: Boolean(onSendTest), sendTest, testing, testResult
+    canSendTest: Boolean(onSendTest), sendTest, testing, testResult,
+    testTargets: targets, testTarget, setTestTarget
   }
 }
