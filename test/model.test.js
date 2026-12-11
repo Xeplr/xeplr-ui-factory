@@ -593,6 +593,10 @@ console.log('\nthe stylesheet')
     // THE EMAIL DESIGNER is the third designer: same root, and a block's
     // settings are the panel's own fields, help, errors and link buttons.
     'xeplr-factory-builder', 'xeplr-factory-prop-error', 'xeplr-factory-prop-help', 'xeplr-factory-link', 'xeplr-factory-link-danger',
+    // THE SLACK DESIGNER is the email designer's layout, on purpose: the same
+    // lines on top, body, stage, tools and test words — one look for both.
+    'xeplr-factory-email-builder', 'xeplr-factory-email-lines', 'xeplr-factory-email-line', 'xeplr-factory-email-body', 'xeplr-factory-email-stage',
+    'xeplr-factory-email-empty', 'xeplr-factory-email-tools', 'xeplr-factory-email-test-ok', 'xeplr-factory-email-test-error',
     // SCAN WITH THE CAMERA (webScan.js): one button, on a scanning field
     // (ControlView) and on a button's checklist or choice (ButtonsView).
     'xeplr-factory-scan-button'

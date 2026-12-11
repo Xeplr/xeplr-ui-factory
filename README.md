@@ -345,6 +345,13 @@ every row. Changing *Records from* clears the chosen columns and the link,
 because a field name from the old table is a header over an empty column, and
 leaving it there reads as the designer not having noticed the change.
 
+**Its cells read as its own form shows them** — a design's name, not its
+id; Yes / No for a tick — though the form it sits on has fields of its own:
+the list borrows the fields of its `editScreen` (loaded as the form shows),
+never the host's. A table dropdown there with the same control id as one of
+the host's is left out (options are kept by control id) and shows its stored
+value; give it another id.
+
 **A list is not a dropdown.** Its rows are records people create, so there is
 no "typed list" alternative the way there is for a dropdown's options. If
 what you want is *tags* — several values picked from a fixed set — that is a
@@ -1632,6 +1639,8 @@ By default every control is the size it was drawn on the canvas. With
 **each as tall as its content** (across, each keeps where it was placed) —
 what a phone does anyway. For a record's screen, whose details, comments and
 lists vary in length. Designer: the screen's **Size → Heights**.
+An input keeps a height of its own there (36px at the design width, a
+textarea 88px; 44px on a phone), since its node no longer gives it one.
 
 #### Tabs — `display: "tabs"`
 
@@ -1774,6 +1783,118 @@ package's dev app: `npm run dev` → Designer → **Email**.
 `npm run test:phone` draws an email in a real browser at 800, 375 and 320px
 (never sideways scrolling, columns side by side then stacked, 16px text, 44px
 buttons) and clicks through the designer on the dev app (`test/emailBuilder.check.js`).
+
+## Slack messages — designed in Slack's blocks, against a sample
+
+Slack draws no HTML: a message is Block Kit. So a Slack message is designed
+in Slack's own blocks, against a **sample** of what a sender (a webhook)
+posts, and `fillSlack` makes the message for what was really posted. One
+copy of this code fills the designer's preview and the message a server
+sends (a server imports `@xeplr/ui-factory/model`, as `@xeplr/email` does).
+
+```js
+import { createSlack, addSlackBlock, setSlackBlockProps, fillSlack, slackWhen } from '@xeplr/ui-factory/model'
+
+let msg = createSlack({ id: 'shipment_update', name: 'Shipment update', text: 'Order {{order_id}} is {{current_status|lower}}' })
+msg = addSlackBlock(msg, 'header').doc
+msg = setSlackBlockProps(msg, 'b1', { text: 'Order {{order_id}} delivered' })
+
+fillSlack(msg, posted)   // → { text, blocks } — or { text, attachments: [{ color, blocks }] } with a bar colour
+```
+
+| Block | Slack's | Notes |
+|---|---|---|
+| Heading | `header` | plain words, 150 characters |
+| Text | `section` | `**bold**`, `_slanted_`, `[words](link)`; a new line is a new line |
+| Fields | `section` fields | a name in bold over its value, two to a row, up to 10 |
+| Each item | `section` | a line per item of a list in what was posted: `• {{item.name}} × {{item.quantity}}`, then "and N more" |
+| Picture | `image` | `https://…` or a `{{value}}` |
+| Buttons | `actions` | each opens a link; plain, green (`primary`) or red (`danger`); up to 5 |
+| Divider | `divider` | |
+| Small print | `context` | small grey words |
+
+- **Values** are paths into what was posted: `{{customer.name}}`,
+  `{{items.0.sku}}`; with a format: `{{amount|money}}` (12,34,567.00),
+  `number`, `date`, `datetime`, `upper`, `lower` (`SLACK_FORMATS`). A time
+  sent with no zone ("2026-12-11 16:05") is shown as written; one with a
+  zone, or an epoch, in the message's `timeZone` (default Asia/Kolkata).
+- **Values are text, never markup.** They go in after a block's own marks
+  are turned into Slack's, with `&`, `<` and `>` escaped — a customer named
+  `<!channel>` pings nobody, and a value cannot make a link nobody drew. A
+  link or picture a value made that Slack cannot open is refused
+  (`SLACK_BAD_VALUE`); an unfinished message is refused (`SLACK_INVALID`).
+- **`slackWhen(rules, posted)`** — "only when": `@xeplr/rules` rules
+  (`{ field, op, value }`) whose `field` is a path. No rules: always.
+- **`samplePaths(sample)`** — what a sample offers: each value with what it
+  holds, each list (for "Each item"), and a list's first item as `item.<x>`.
+- `validateSlack`, `slackValues`, and the edits (`addSlackBlock`,
+  `setSlackBlockProps`, `moveSlackBlock`, `copySlackBlock`,
+  `removeSlackBlock`, `setSlackProperty`) — the email's edits, one copy.
+
+### The Slack designer — `<SlackBuilder>`
+
+```jsx
+import { SlackBuilder } from '@xeplr/ui-factory'
+
+<SlackBuilder
+  document={message}                                   // omitted → a new one
+  samples={[{ id, label: 'Delivered · SR-1042', payload }]}   // calls senders really made: one click makes one the sample
+  onSave={async (doc) => api.saveDesign(doc)}          // only a valid message
+  onSendTest={async (doc, message, target) => api.sendTest(…)} // optional: filled with the sample
+  testTargets={[{ id: 'k1:C2', label: '#ops · Acme' }]} // optional: where a test may go, chosen beside the button
+  urlKey="slack"                                       // the selected block in the URL
+/>
+```
+
+The email designer's layout and parts: blocks on the left; in the middle
+the message **as Slack shows it, filled with the sample** (an unfinished
+block is named under it, not drawn); the selected block's settings on the
+right, or the message's own — bar colour, time zone and the **sample**
+(paste JSON). On top: the name, the **notification line** (what a phone
+shows), **Use a call a sender made…**, problems, **Send a test**, **Save**.
+Typing `{{` offers the sample's values with what each holds; "Each item"
+picks its list from a dropdown of the sample's lists.
+
+`useSlackBuilder(props)` is the controller alone; `SlackPreview` draws any
+Block Kit message. Both designers' draft and Save are `useDocumentDraft`.
+Try it: `npm run dev` → Designer → **Slack**; `npm run test:phone` clicks
+through it (`test/slackBuilder.check.js`).
+
+### A Slack design kept by the host — `SlackDesignerPage` and `createSlackApi`
+
+The page an app mounts, like `EmailDesignerPage`: it opens a design through
+the host's routes, offers what senders really posted as samples, the channels
+the host's Slack bots see as where a test goes, and saves.
+
+```jsx
+import { SlackDesignerPage, createSlackApi } from '@xeplr/ui-factory'
+
+const slack = createSlackApi({ fetch: authFetch, base: '/api/slack' })
+
+<SlackDesignerPage
+  api={slack}
+  id={id}                                   // omitted → a new design, made on its first Save
+  onSaved={(saved) => navigate(`/designs/${saved.id}`)}   // a new one has its id now
+  urlKey="design"
+/>
+```
+
+`createSlackApi` calls the host's routes — the host serves them (the Slack
+notifier's `api/routes/slack.js` is one):
+
+| call | route | answers |
+|---|---|---|
+| `loadDesign(id)` | `GET /designs/:id` | `{ id, name, document }`, or `null` on a 404 |
+| `saveDesign({ id?, document })` | `PUT /designs/:id`, or `POST /designs` with no id | the saved design; a refusal is an Error with `errors` and `field` |
+| `samples()` | `GET /calls` | `{ samples: [{ id, label, payload }] }` |
+| `channels()` | `GET /channels` | `{ channels: [{ name, channelId, connectionId, connectionLabel, isPrivate, viaWebhook }], problems }` |
+| `sendTest({ document, payload, connectionId, channelId })` | `POST /test` | `{ ok, channel, ts }` |
+
+Every call takes `{ signal }` last. `testTargetsOf(channels)` turns the
+channels into the designer's `testTargets`: a bot's channel reads
+"#name · Bot", a webhook (one channel, `channelId ''`) reads "Label (webhook)".
+`@xeplr/slack` serves these routes. Its request helper, `jsonCaller`
+(`src/jsonApi.js`), is the one `createEmailApi` uses too.
 
 ## Drafting screens with Claude
 
