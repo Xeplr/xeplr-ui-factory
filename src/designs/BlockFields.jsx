@@ -1,5 +1,66 @@
 import { useRef, useState } from 'react'
 import { EDITORS } from './PropertyPanel.jsx'
+import { ROW_FORMATS } from '../email.js'
+
+// A TABLE OF ROWS' OWN EDITORS. The host offers its lists among `values`,
+// each { name, label, list: true, columns: [names] } (a workflow: its earlier
+// steps' rows) — picked here, never typed.
+const FORMAT_LABELS = { text: 'As it is', number: 'Number', decimal: 'Number, 2 decimals', date: 'Date' }
+
+function RowsSource({ id, value, values, onChange }) {
+  const lists = (values || []).filter((v) => v.list)
+  if (!lists.length) return <div className="xeplr-factory-prop-help" id={id}>No list of rows is offered here: open this email from a workflow step that has rows before it.</div>
+  return (
+    <select id={id} className="xeplr-factory-prop-input" value={value || ''} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Choose the rows…</option>
+      {lists.map((l) => <option key={l.name} value={l.name}>{l.label || l.name}</option>)}
+    </select>
+  )
+}
+
+function RowsColumns({ id, value, values, valueOf, onChange }) {
+  const source = valueOf ? valueOf('props.source') : ''
+  const list = (values || []).find((v) => v.list && v.name === source)
+  const chosen = Array.isArray(value) ? value : []
+  if (!list) return <div className="xeplr-factory-prop-help" id={id}>Choose the rows first: their columns show here.</div>
+  const names = (list.columns || []).concat(chosen.map((c) => c.key).filter((k) => !(list.columns || []).includes(k)))
+  const byKey = {}
+  chosen.forEach((c) => { byKey[c.key] = c })
+  // In the list's own order, only the ticked ones kept.
+  const save = (next) => onChange(names.filter((k) => next[k]).map((k) => next[k]))
+  const set = (key, patch) => {
+    const next = { ...byKey }
+    next[key] = patch === null ? undefined : { key, ...(byKey[key] || {}), ...patch }
+    save(next)
+  }
+  return (
+    <div className="xeplr-factory-rows-cols" id={id} role="group" aria-label="Columns">
+      {names.map((k) => {
+        const on = Boolean(byKey[k])
+        return (
+          <div key={k} className={`xeplr-factory-rows-col${on ? ' is-on' : ''}`}>
+            <label className="xeplr-factory-rows-tick">
+              <input type="checkbox" checked={on} onChange={(e) => set(k, e.target.checked ? { label: byKey[k]?.label || k } : null)} />
+              <code>{k}</code>
+            </label>
+            {on && (
+              <>
+                <input className="xeplr-factory-prop-input" aria-label={`Heading for ${k}`} value={byKey[k].label ?? ''} placeholder={k}
+                  onChange={(e) => set(k, { label: e.target.value })} />
+                <select className="xeplr-factory-prop-input" aria-label={`How ${k} is shown`} value={byKey[k].format || 'text'}
+                  onChange={(e) => set(k, { format: e.target.value })}>
+                  {ROW_FORMATS.map((f) => <option key={f} value={f}>{FORMAT_LABELS[f]}</option>)}
+                </select>
+              </>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+const OWN_EDITORS = { rowsSource: RowsSource, rowsColumns: RowsColumns }
 
 // The block designers' shared fields (the email's and the Slack message's):
 // a property panel's fields, and a box for words that may hold {{values}}.
@@ -25,9 +86,9 @@ export function Fields({ fields, idBase, valueOf, errors, values, onChange, edit
         const id = `xf-email-${idBase}-${field.path.replace(/\W+/g, '-')}`
         const value = valueOf(field.path)
         let editor
-        const Own = editors[field.type]
+        const Own = editors[field.type] || OWN_EDITORS[field.type]
         if (Own) {
-          editor = <Own id={id} field={field} value={value} values={values} errors={errs} onChange={(v) => onChange(field.path, v)} />
+          editor = <Own id={id} field={field} value={value} values={values} valueOf={valueOf} errors={errs} onChange={(v) => onChange(field.path, v)} />
         } else if (field.type === 'line' || field.type === 'words') {
           editor = <ValueText id={id} multiline={field.type === 'words'} value={value ?? ''} values={values} onChange={(v) => onChange(field.path, v)} label={field.label} />
         } else {
@@ -59,7 +120,7 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
   const [query, setQuery] = useState(null)       // the text typed after an open {{
   const [active, setActive] = useState(0)
 
-  const matching = query === null ? [] : (values || []).filter((v) => {
+  const matching = query === null ? [] : (values || []).filter((v) => !v.list).filter((v) => {
     const q = query.toLowerCase()
     return v.name.toLowerCase().includes(q) || String(v.label || '').toLowerCase().includes(q)
   })
@@ -118,7 +179,7 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
           else if (e.key === 'Escape') setQuery(null)
         }}
       />
-      {(values || []).length > 0 && (
+      {(values || []).some((v) => !v.list) && (
         <button type="button" className="xeplr-factory-email-insert" onMouseDown={(e) => e.preventDefault()} onClick={openValues}>
           ＋ Insert a value
         </button>

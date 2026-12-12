@@ -159,6 +159,83 @@ function checkColor(props, err, key) {
   if (props[key] !== undefined && props[key] !== null && props[key] !== '' && !COLOR.test(props[key])) err(key, 'must be a colour like #1f2937')
 }
 
+// ── A TABLE OF ROWS: its spec, its cells, the table ──────────────────────
+export const ROW_FORMATS = ['text', 'number', 'decimal', 'date']
+const ROWS_SOURCE = /^[A-Za-z_][\w.]*$/
+const MAX_ROW_COLUMNS = 12
+const MAX_ROWS_SHOWN = 200
+const ROWS_MARK = /<!--xeplr-rows:([A-Za-z0-9%._~!*'()-]*)-->/g
+const ROWS_TEXT_MARK = /\[\[xeplr-rows:([A-Za-z0-9%._~!*'()-]*)\]\]/g
+
+function rowsSpec(p, ctx) {
+  const style = (ctx && ctx.style) || {}
+  return {
+    source: str(p.source),
+    columns: (Array.isArray(p.columns) ? p.columns : []).filter((c) => c && c.key).map((c) => ({
+      key: String(c.key), label: str(c.label) || String(c.key), format: ROW_FORMATS.includes(c.format) ? c.format : 'text'
+    })),
+    max: Math.min(Math.max(parseInt(p.max, 10) || 10, 1), MAX_ROWS_SHOWN),
+    empty: str(p.empty),
+    font: (ctx && ctx.fontStack) || 'Arial, Helvetica, sans-serif',
+    color: style.color || '#1f2937',
+    size: style.fontSize || 15
+  }
+}
+
+/** One cell as the reader sees it: numbers grouped, dates as "2 Nov 2026"; anything else as text. */
+export function formatRowValue(value, format) {
+  if (value === null || value === undefined || value === '') return ''
+  if (format === 'number' || format === 'decimal') {
+    const n = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''))
+    if (!isFinite(n)) return String(value)
+    return n.toLocaleString('en-US', format === 'decimal' ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 6 })
+  }
+  if (format === 'date') {
+    const d = value instanceof Date ? value : new Date(String(value).length <= 10 ? `${value}T00:00:00Z` : value)
+    if (isNaN(d.getTime())) return String(value)
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  }
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+/** The table, from the spec and the rows (null: a draft's stand-in rows). Email-safe: a table, inline styles. */
+function rowsTableHtml(spec, rows) {
+  const draft = rows === null
+  const list = draft ? [null, null, null] : (Array.isArray(rows) ? rows : [])
+  const font = css({ 'font-family': spec.font, 'font-size': `${Math.max(spec.size - 1, 12)}px`, color: spec.color, 'line-height': 1.4 })
+  if (!draft && !list.length) return `<p style="${font};margin:0">${escapeHtml(spec.empty || 'Nothing to show.')}</p>`
+  const right = (c) => (c.format === 'number' || c.format === 'decimal' ? 'right' : 'left')
+  const head = spec.columns.map((c) => `<th align="${right(c)}" style="${css({ padding: '8px 10px', background: '#f3f4f6', 'font-weight': 700, 'text-align': right(c), 'border-bottom': '1px solid #e5e7eb' })}">${escapeHtml(c.label)}</th>`).join('')
+  const shown = list.slice(0, spec.max)
+  const body = shown.map((r) => '<tr>' + spec.columns.map((c) => {
+    const cell = draft ? '…' : formatRowValue(r && typeof r === 'object' ? r[c.key] : undefined, c.format)
+    return `<td align="${right(c)}" style="${css({ padding: '8px 10px', 'text-align': right(c), 'border-bottom': '1px solid #eef0f3', color: draft ? '#9ca3af' : spec.color })}">${escapeHtml(cell)}</td>`
+  }).join('') + '</tr>').join('')
+  const more = draft ? `rows from ${spec.source || '(pick the rows)'}`
+    : (list.length > spec.max ? `and ${list.length - spec.max} more` : '')
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${font};border-collapse:collapse"><tr>${head}</tr>${body}</table>` +
+    (more ? `<p style="${css({ margin: '6px 0 0', 'font-family': spec.font, 'font-size': '13px', color: '#6b7280' })}">${escapeHtml(more)}</p>` : '')
+}
+
+function rowsTableText(spec, rows) {
+  const list = Array.isArray(rows) ? rows : []
+  if (!list.length) return spec.empty || 'Nothing to show.'
+  const lines = [spec.columns.map((c) => c.label).join(' · ')]
+  list.slice(0, spec.max).forEach((r) => lines.push(spec.columns.map((c) => formatRowValue(r && typeof r === 'object' ? r[c.key] : undefined, c.format)).join(' · ')))
+  if (list.length > spec.max) lines.push(`and ${list.length - spec.max} more`)
+  return lines.join('\n')
+}
+
+/** A filled copy's tables of rows put in: each marker → its table, from values[source]. */
+function fillRows(text, values, mark, draw) {
+  return text.replace(mark, (m, enc) => {
+    let spec
+    try { spec = JSON.parse(decodeURIComponent(enc)) } catch (e) { return '' }
+    const rows = values && Object.prototype.hasOwnProperty.call(values, spec.source) ? values[spec.source] : []
+    return draw(spec, rows)
+  })
+}
+
 export const EMAIL_BLOCKS = {
   heading: {
     label: 'Heading',
@@ -311,6 +388,44 @@ export const EMAIL_BLOCKS = {
     text: () => '',
     check(p, err) {
       if (!(Number.isInteger(Number(p.height)) && Number(p.height) >= 4 && Number(p.height) <= 200)) err('height', 'must be 4 to 200 px')
+    }
+  },
+
+  // A TABLE OF ROWS (2026-12-12): a list the sender holds (a workflow's rows),
+  // drawn as a table when each copy is made. Here it leaves a marker; fillEmail
+  // turns it into the table from values[source], AFTER the {{values}} are in,
+  // so nothing in a row is ever read as a value or as markup. A draft shows
+  // the columns with stand-in rows.
+  rows: {
+    label: 'Table of rows',
+    group: 'Data',
+    properties: [
+      { path: 'props.source', label: 'Rows', type: 'rowsSource', help: 'A list the sender holds: in a workflow, an earlier step\'s rows' },
+      { path: 'props.columns', label: 'Columns', type: 'rowsColumns', help: 'Tick the columns to show; rename them for the reader' },
+      { path: 'props.max', label: 'Show at most', type: 'number', help: 'The rest are counted under the table' },
+      { path: 'props.empty', label: 'When there are no rows', type: 'line' }
+    ],
+    defaults: { source: '', columns: [], max: 10, empty: 'Nothing to show.' },
+    html(p, ctx) {
+      const spec = rowsSpec(p, ctx)
+      if (ctx.draft) return rowsTableHtml(spec, null)
+      return `<!--xeplr-rows:${encodeURIComponent(JSON.stringify(spec))}-->`
+    },
+    text(p, ctx) {
+      return `[[xeplr-rows:${encodeURIComponent(JSON.stringify(rowsSpec(p, ctx)))}]]`
+    },
+    check(p, err) {
+      if (typeof p.source !== 'string' || !ROWS_SOURCE.test(p.source)) err('source', 'needs the list of rows to show')
+      const cols = Array.isArray(p.columns) ? p.columns : []
+      if (!cols.length) err('columns', 'needs at least one column')
+      else if (cols.length > MAX_ROW_COLUMNS) err('columns', `may show at most ${MAX_ROW_COLUMNS} columns`)
+      cols.forEach((c, i) => {
+        if (!c || typeof c.key !== 'string' || !c.key) err(`columns[${i}].key`, 'needs the column it shows')
+        if (c && c.label !== undefined && String(c.label).length > 60) err(`columns[${i}].label`, 'must be under 60 characters')
+        if (c && c.format !== undefined && !ROW_FORMATS.includes(c.format)) err(`columns[${i}].format`, `must be one of: ${ROW_FORMATS.join(', ')}`)
+      })
+      if (p.max !== undefined && p.max !== null && p.max !== '' && !(Number.isInteger(Number(p.max)) && Number(p.max) >= 1 && Number(p.max) <= MAX_ROWS_SHOWN)) err('max', `must be a whole number from 1 to ${MAX_ROWS_SHOWN}`)
+      if (p.empty !== undefined && String(p.empty).length > MAX_BLOCK_TEXT) err('empty', `must be under ${MAX_BLOCK_TEXT} characters`)
     }
   },
 
@@ -647,7 +762,7 @@ export function emailHtml(doc, { blocks = EMAIL_BLOCKS, draft = false } = {}) {
     return def.text ? def.text(b.props, { style }, textList) : ''
   }).filter((t) => t && t.trim()).join('\n\n')
 
-  const ctx = { style, fontStack, width: contentWidth }
+  const ctx = { style, fontStack, width: contentWidth, draft }
   const preheader = str(doc.preheader)
   const body = renderList(doc.blocks || [], ctx)
 
@@ -682,6 +797,12 @@ export function emailValues(doc) {
     else if (v && typeof v === 'object') Object.values(v).forEach(walk)
   }
   walk([doc && doc.subject, doc && doc.preheader, doc && doc.blocks])
+  // A table of rows needs its list too: a value, by name, like {{x}}.
+  const rowsOf = (blocks) => (blocks || []).forEach((b) => {
+    if (b && b.type === 'rows' && b.props && typeof b.props.source === 'string' && b.props.source && !found.includes(b.props.source)) found.push(b.props.source)
+    if (b && b.props && Array.isArray(b.props.columns) && b.type === 'columns') b.props.columns.forEach((c) => rowsOf(c && c.blocks))
+  })
+  rowsOf(doc && doc.blocks)
   return found
 }
 
@@ -729,11 +850,13 @@ export function fillEmail(message, values = {}, { link, pixel } = {}) {
     return ` ${attr}="${escapeHtml(url)}"`
   })
   html = html.replace(VALUE_TOKEN, (m, name) => escapeHtml(valueOf(name)))
+  // Tables of rows LAST: their cells are the senders' data, never read as values.
+  html = fillRows(html, values, ROWS_MARK, rowsTableHtml)
   if (pixel) {
     const img = `<img src="${escapeHtml(pixel)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;margin:0">`
     html = html.includes('</body>') ? html.replace('</body>', `${img}</body>`) : html + img
   }
-  return { subject: plain(message.subject), preheader: plain(message.preheader), html, text: plain(message.text) }
+  return { subject: plain(message.subject), preheader: plain(message.preheader), html, text: fillRows(plain(message.text), values, ROWS_TEXT_MARK, rowsTableText) }
 }
 
 function draftNote(message, fontStack) {
