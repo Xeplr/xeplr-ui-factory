@@ -162,6 +162,13 @@ function checkColor(props, err, key) {
 // ── A TABLE OF ROWS: its spec, its cells, the table ──────────────────────
 export const ROW_FORMATS = ['text', 'number', 'decimal', 'date']
 const ROWS_SOURCE = /^[A-Za-z_][\w.]*$/
+// What happens to the rows past "Show at most": counted, or the whole list
+// attached as a file (the sender writes it: @xeplr/email emailRowFiles).
+const ROWS_REST = [
+  { value: 'count', label: 'Just say how many' },
+  { value: 'xlsx', label: 'Attach the full list as Excel' },
+  { value: 'csv', label: 'Attach the full list as CSV' }
+]
 const MAX_ROW_COLUMNS = 12
 const MAX_ROWS_SHOWN = 200
 const ROWS_MARK = /<!--xeplr-rows:([A-Za-z0-9%._~!*'()-]*)-->/g
@@ -175,6 +182,7 @@ function rowsSpec(p, ctx) {
       key: String(c.key), label: str(c.label) || String(c.key), format: ROW_FORMATS.includes(c.format) ? c.format : 'text'
     })),
     max: Math.min(Math.max(parseInt(p.max, 10) || 10, 1), MAX_ROWS_SHOWN),
+    rest: ROWS_REST.some((r) => r.value === p.rest) ? p.rest : 'count',
     empty: str(p.empty),
     font: (ctx && ctx.fontStack) || 'Arial, Helvetica, sans-serif',
     color: style.color || '#1f2937',
@@ -211,8 +219,9 @@ function rowsTableHtml(spec, rows) {
     const cell = draft ? '…' : formatRowValue(r && typeof r === 'object' ? r[c.key] : undefined, c.format)
     return `<td align="${right(c)}" style="${css({ padding: '8px 10px', 'text-align': right(c), 'border-bottom': '1px solid #eef0f3', color: draft ? '#9ca3af' : spec.color })}">${escapeHtml(cell)}</td>`
   }).join('') + '</tr>').join('')
-  const more = draft ? `rows from ${spec.source || '(pick the rows)'}`
-    : (list.length > spec.max ? `and ${list.length - spec.max} more` : '')
+  const attached = spec.rest === 'xlsx' || spec.rest === 'csv'
+  const more = draft ? `rows from ${spec.source || '(pick the rows)'}${attached ? ' — past the limit, the full list attached' : ''}`
+    : (list.length > spec.max ? `and ${list.length - spec.max} more${attached ? ' — the full list is attached' : ''}` : '')
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${font};border-collapse:collapse"><tr>${head}</tr>${body}</table>` +
     (more ? `<p style="${css({ margin: '6px 0 0', 'font-family': spec.font, 'font-size': '13px', color: '#6b7280' })}">${escapeHtml(more)}</p>` : '')
 }
@@ -222,8 +231,32 @@ function rowsTableText(spec, rows) {
   if (!list.length) return spec.empty || 'Nothing to show.'
   const lines = [spec.columns.map((c) => c.label).join(' · ')]
   list.slice(0, spec.max).forEach((r) => lines.push(spec.columns.map((c) => formatRowValue(r && typeof r === 'object' ? r[c.key] : undefined, c.format)).join(' · ')))
-  if (list.length > spec.max) lines.push(`and ${list.length - spec.max} more`)
+  if (list.length > spec.max) lines.push(`and ${list.length - spec.max} more${spec.rest === 'xlsx' || spec.rest === 'csv' ? ' — the full list is attached' : ''}`)
   return lines.join('\n')
+}
+
+/**
+ * THE FILES A COPY CARRIES: each Table of rows set to attach the rest, whose
+ * rows run past "Show at most", as { filename, format: 'xlsx' | 'csv',
+ * columns: [{ key, label, format }], rows } — the sender writes and attaches
+ * them (@xeplr/actions email-send). Two tables of one list get one name each.
+ */
+export function emailRowFiles(doc, values = {}) {
+  const out = []
+  const seen = {}
+  const walk = (blocks) => (blocks || []).forEach((b) => {
+    if (b && b.type === 'columns' && b.props && Array.isArray(b.props.columns)) b.props.columns.forEach((c) => walk(c && c.blocks))
+    if (!b || b.type !== 'rows' || !b.props) return
+    const spec = rowsSpec(b.props, null)
+    if (spec.rest !== 'xlsx' && spec.rest !== 'csv') return
+    const rows = values && Object.prototype.hasOwnProperty.call(values, spec.source) ? values[spec.source] : null
+    if (!Array.isArray(rows) || rows.length <= spec.max) return
+    const base = String(spec.source).replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'rows'
+    seen[base] = (seen[base] || 0) + 1
+    out.push({ filename: `${base}${seen[base] > 1 ? '_' + seen[base] : ''}.${spec.rest}`, format: spec.rest, columns: spec.columns, rows })
+  })
+  walk(doc && doc.blocks)
+  return out
 }
 
 /** A filled copy's tables of rows put in: each marker → its table, from values[source]. */
@@ -403,9 +436,10 @@ export const EMAIL_BLOCKS = {
       { path: 'props.source', label: 'Rows', type: 'rowsSource', help: 'A list the sender holds: in a workflow, an earlier step\'s rows' },
       { path: 'props.columns', label: 'Columns', type: 'rowsColumns', help: 'Tick the columns to show; rename them for the reader' },
       { path: 'props.max', label: 'Show at most', type: 'number', help: 'The rest are counted under the table' },
+      { path: 'props.rest', label: 'The rest', type: 'select', options: ROWS_REST },
       { path: 'props.empty', label: 'When there are no rows', type: 'line' }
     ],
-    defaults: { source: '', columns: [], max: 10, empty: 'Nothing to show.' },
+    defaults: { source: '', columns: [], max: 10, rest: 'count', empty: 'Nothing to show.' },
     html(p, ctx) {
       const spec = rowsSpec(p, ctx)
       if (ctx.draft) return rowsTableHtml(spec, null)
@@ -426,6 +460,7 @@ export const EMAIL_BLOCKS = {
       })
       if (p.max !== undefined && p.max !== null && p.max !== '' && !(Number.isInteger(Number(p.max)) && Number(p.max) >= 1 && Number(p.max) <= MAX_ROWS_SHOWN)) err('max', `must be a whole number from 1 to ${MAX_ROWS_SHOWN}`)
       if (p.empty !== undefined && String(p.empty).length > MAX_BLOCK_TEXT) err('empty', `must be under ${MAX_BLOCK_TEXT} characters`)
+      if (p.rest !== undefined && !ROWS_REST.some((r) => r.value === p.rest)) err('rest', `must be one of: ${ROWS_REST.map((r) => r.value).join(', ')}`)
     }
   },
 

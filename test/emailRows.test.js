@@ -3,7 +3,7 @@
 // (after the {{values}}, so a row's text is never read as a value or markup),
 // the text version, "and N more", the empty sentence, and emailValues naming
 // the list it needs.
-import { createEmail, addBlock, setBlockProps, validateEmail, emailHtml, fillEmail, emailValues, emailWarnings, formatRowValue, setColumnCount } from '../src/model.js'
+import { createEmail, addBlock, setBlockProps, validateEmail, emailHtml, fillEmail, emailValues, emailWarnings, formatRowValue, setColumnCount, emailRowFiles } from '../src/model.js'
 
 const results = []
 const check = (name, cond, extra) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (cond || extra === undefined ? '' : ' — ' + JSON.stringify(extra).slice(0, 300))) }
@@ -58,6 +58,15 @@ check('a table inside columns: its list named too', emailValues(cols).includes('
 check('formats: numbers grouped, decimals two places, dates short, text as is',
   formatRowValue(1234567, 'number') === '1,234,567' && formatRowValue('12.5', 'decimal') === '12.50' &&
   formatRowValue('2026-12-03', 'date') === '3 Dec 2026' && formatRowValue('abc', 'number') === 'abc' && formatRowValue(null, 'text') === '')
+
+// THE REST, ATTACHED: past "Show at most", the whole list as a file the sender writes.
+const attaching = setBlockProps(d, 'b2', { rest: 'xlsx' })
+check('a "rest" it does not know is refused', validateEmail(setBlockProps(d, 'b2', { rest: 'pdf' })).errors.some((e) => /rest/.test(e.path)))
+const files = emailRowFiles(attaching, { customer_name: 'Asha', invoices: rows })
+check('rows past the limit: one file, the whole list, the table\'s columns', files.length === 1 && files[0].filename === 'invoices.xlsx' && files[0].format === 'xlsx' && files[0].rows.length === 3 && files[0].columns.map((c) => c.label).join() === 'Invoice,Due,Amount')
+check('…and the copy says so', fillEmail(emailHtml(attaching), { customer_name: 'Asha', invoices: rows }).html.includes('and 1 more — the full list is attached'))
+check('within the limit, or counted only: no file', emailRowFiles(setBlockProps(attaching, 'b2', { max: 10 }), { invoices: rows }).length === 0 && emailRowFiles(d, { invoices: rows }).length === 0)
+check('CSV as asked', emailRowFiles(setBlockProps(d, 'b2', { rest: 'csv' }), { invoices: rows })[0].filename === 'invoices.csv')
 
 const failed = results.filter(([, ok]) => !ok)
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
