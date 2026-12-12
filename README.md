@@ -1835,7 +1835,12 @@ import { EmailBuilder } from '@xeplr/ui-factory'
   test** (only with `onSendTest`) and **Save** — nothing saves itself, as in
   the form designer.
 - **`{{values}}`:** typing `{{` in the subject or any words offers `values`
-  in the box; Enter puts one in.
+  in the box; Enter puts one in. Nobody has to know about `{{`: under each
+  box, **＋ Insert a value** (shown when the host gives `values`) puts `{{` at
+  the cursor and opens every value, to click one in. A host that opens the
+  designer from somewhere with values of its own (a workflow step: its
+  earlier steps' outputs, this item's columns) passes them as `values` —
+  `{ name, label }`, the label saying where each comes from.
 
 **Over a template store** — `@xeplr/email`'s routes, wherever the host
 mounts them (a CLI app: `/api/workflow`):
