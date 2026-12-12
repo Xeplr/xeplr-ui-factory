@@ -1892,6 +1892,7 @@ fillSlack(msg, posted)   // → { text, blocks } — or { text, attachments: [{ 
 | Text | `section` | `**bold**`, `_slanted_`, `[words](link)`; a new line is a new line |
 | Fields | `section` fields | a name in bold over its value, two to a row, up to 10 |
 | Each item | `section` | a line per item of a list in what was posted: `• {{item.name}} × {{item.quantity}}`, then "and N more" |
+| Table | `table` | Slack's own table: a bold heading row, then a row per item of a list. Columns are a heading and what goes under it (`Item` → `{{item.name}}`, `Price` → `₹{{item.price|money}}`). Cells are plain words. A column of numbers or amounts lines up on the right; other columns wrap. At most 98 rows, then "and N more" (Slack: 100 rows, 20 columns, 10,000 characters; rows stop before that limit and say so). |
 | Picture | `image` | `https://…` or a `{{value}}` |
 | Buttons | `actions` | each opens a link; plain, green (`primary`) or red (`danger`); up to 5 |
 | Divider | `divider` | |
@@ -1910,7 +1911,7 @@ fillSlack(msg, posted)   // → { text, blocks } — or { text, attachments: [{ 
 - **`slackWhen(rules, posted)`** — "only when": `@xeplr/rules` rules
   (`{ field, op, value }`) whose `field` is a path. No rules: always.
 - **`samplePaths(sample)`** — what a sample offers: each value with what it
-  holds, each list (for "Each item"), and a list's first item as `item.<x>`.
+  holds, each list (for "Each item" and "Table"), and a list's first item as `item.<x>`.
 - `validateSlack`, `slackValues`, and the edits (`addSlackBlock`,
   `setSlackBlockProps`, `moveSlackBlock`, `copySlackBlock`,
   `removeSlackBlock`, `setSlackProperty`) — the email's edits, one copy.

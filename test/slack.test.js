@@ -105,6 +105,41 @@ check('a path equals a value', slackWhen([{ field: 'current_status', op: 'eq', v
 check('...a nested path, a number', slackWhen([{ field: 'customer.city', op: 'eq', value: 'Pune' }, { field: 'amount', op: 'gt', value: 1000 }], posted))
 check('...and a rule that does not hold', !slackWhen([{ field: 'current_status', op: 'eq', value: 'RTO' }], posted))
 
+console.log('\na table')
+{
+  const order = { order_id: 'SR-1', lines: [{ name: 'Wall art <!channel>', price: 1499 }, { name: 'Lamp', price: '899.5' }, { name: 'Rug *big*', price: 12000 }] }
+  let t = createSlack({ id: 't', name: 'T', text: 'Order {{order_id}}', sample: order })
+  t = addSlackBlock(t, 'table').doc
+  const id = t.blocks[0].id
+  check('added with two columns to start from', t.blocks[0].props.columns.length === 2)
+  t = setSlackBlockProps(t, id, { items: 'lines', columns: [{ label: 'Item', value: '{{item.name}}' }, { label: 'Price', value: '₹{{item.price|money}}' }] })
+  check('a table on a list, with columns: valid', validateSlack(t).ok, validateSlack(t).errors)
+  const made = fillSlack(t, order).blocks[0]
+  check('Slack\'s own table block, with our id', made.type === 'table' && made.block_id === id)
+  check('a heading row, bold, then a row per item', made.rows.length === 4 && made.rows[0][0].type === 'rich_text' && made.rows[0][0].elements[0].elements[0].style.bold && made.rows[0][1].elements[0].elements[0].text === 'Price')
+  check('cells are plain words, values filled and formatted', made.rows[1][0].type === 'raw_text' && made.rows[1][1].text === '₹1,499.00' && made.rows[2][1].text === '₹899.50', made.rows)
+  check('a value is shown as written: no marks, no ping, nothing escaped', made.rows[1][0].text === 'Wall art <!channel>' && made.rows[3][0].text === 'Rug *big*')
+  check('amounts line up on the right; words wrap', made.column_settings[1].align === 'right' && made.column_settings[0].is_wrapped === true && !made.column_settings[0].align)
+  const many = { order_id: 'SR-2', lines: Array.from({ length: 130 }, (_, i) => ({ name: 'Item ' + i, price: i })) }
+  const big = fillSlack(t, many).blocks[0]
+  check('a long list: 98 rows, then "and 32 more" — 100 in all, Slack\'s limit', big.rows.length === 100 && big.rows[99][0].text === 'and 32 more', big.rows.length)
+  const capped = fillSlack(setSlackBlockProps(t, id, { max: 2 }), order).blocks[0]
+  check('"At most" cuts it, saying how many more', capped.rows.length === 4 && capped.rows[3][0].text === 'and 1 more')
+  const wide = { order_id: 'SR-3', lines: Array.from({ length: 90 }, () => ({ name: 'x'.repeat(400), price: 1 })) }
+  const sized = fillSlack(t, wide).blocks[0]
+  const chars = sized.rows.flat().reduce((n, c) => n + (c.text || c.elements[0].elements[0].text).length, 0)
+  check('never over Slack\'s 10,000 characters: rows stop, and say so', chars <= 10000 && /more$/.test(sized.rows[sized.rows.length - 1][0].text), chars)
+  check('an empty list makes no table', fillSlack(t, { order_id: 'x', lines: [] }).blocks.length === 0)
+  check('an empty cell shows a dash, never an empty cell', fillSlack(t, { order_id: 'x', lines: [{ price: 1 }] }).blocks[0].rows[1][0].text === '—')
+  check('no list chosen: refused', paths(setSlackBlockProps(t, id, { items: '' })).includes('blocks[0].props.items'))
+  check('no columns: refused', paths(setSlackBlockProps(t, id, { columns: [] })).includes('blocks[0].props.columns'))
+  check('21 columns: refused, Slack\'s limit is 20', paths(setSlackBlockProps(t, id, { columns: Array.from({ length: 21 }, () => ({ label: 'a', value: 'b' })) })).includes('blocks[0].props.columns'))
+  check('a column with no heading, or nothing under it: refused', paths(setSlackBlockProps(t, id, { columns: [{ label: '', value: '{{item.name}}' }, { label: 'P', value: '' }] })).join() === 'blocks[0].props.columns[0].label,blocks[0].props.columns[1].value')
+  check('"At most" over 98: refused', paths(setSlackBlockProps(t, id, { max: 99 })).includes('blocks[0].props.max'))
+  check('in the palette, under Text', slackBlockGroups().find((g) => g.group === 'Text').types.some((x) => x.type === 'table' && x.label === 'Table'))
+  check('a bar colour puts the table in the attachment, as every block', fillSlack(setSlackProperty(t, 'color', '#22c55e'), order).attachments[0].blocks[0].type === 'table')
+}
+
 const failed = results.filter(([, ok]) => !ok).length
 console.log(failed ? `\n${failed} FAILED` : `\nall ${results.length} passed`)
 process.exit(failed ? 1 : 0)

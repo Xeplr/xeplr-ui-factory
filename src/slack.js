@@ -20,7 +20,7 @@
 // ── VALUES ───────────────────────────────────────────────────────────────
 // `{{customer.name}}` is a path into what the sender posted; `{{amount|money}}`
 // with a format (SLACK_FORMATS). In a "list" block, `{{item.x}}` is the item
-// the line is for. Values are put in AFTER a text's own marks (**bold**,
+// the line is for; in a "table" block, the item the row is for. Values are put in AFTER a text's own marks (**bold**,
 // [words](link)) are turned into Slack's, and every value has &, < and >
 // escaped — so a customer named "<!channel>" cannot ping a channel, and a
 // value can never make a link a designer did not draw. A filled link or
@@ -43,6 +43,10 @@ export const MAX_SLACK_FIELDS = 10
 export const MAX_SLACK_BUTTONS = 5
 export const MAX_SLACK_LINE = 4000
 export const MAX_LIST_ITEMS = 50
+/** A table: Slack's 100 rows hold the heading, up to 98 items and an "and N more" row; 20 columns; 10,000 characters. */
+export const MAX_TABLE_ROWS = 98
+export const MAX_TABLE_COLUMNS = 20
+export const MAX_TABLE_CHARS = 10000
 export const MAX_SAMPLE_BYTES = 256 * 1024
 
 const SLACK_ID = /^[A-Za-z0-9_-]+$/
@@ -52,6 +56,8 @@ const TOKEN_START = /^\{\{\s*[A-Za-z_][\w.-]*\s*(?:\|\s*[a-z]+\s*)?\}\}/
 
 // ── FORMATS ──────────────────────────────────────────────────────────────
 
+// A cell that reads as a number or an amount: 1,499.00 · ₹1,499 · -3 · 12.5%
+const NUMBERISH = /^[-+]?[₹$€£]?\s?\d[\d,]*(\.\d+)?\s?%?$/
 const asNumber = (v) => (typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null))
 // A date as it came: { at, zone }. A time written with no zone
 // ("2026-12-11 16:05") is the sender's own clock — shown as written, never
@@ -187,6 +193,62 @@ export const SLACK_BLOCKS = {
       const lines = all.slice(0, max).map((item) => fill.text(p.text, { item }))
       if (all.length > max) lines.push(`_and ${all.length - max} more_`)
       return lines.length ? [{ type: 'section', text: { type: 'mrkdwn', text: cut(lines.join('\n'), MAX_SLACK_TEXT) } }] : []
+    }
+  },
+
+  // A real Slack table (Block Kit "table"): a heading row, then one row per
+  // item of a list. Cells are plain words (raw_text), so a value can draw no
+  // marks or links. A column whose every cell is a number or an amount lines
+  // up on the right; other columns wrap long words instead of cutting them.
+  table: {
+    label: 'Table',
+    group: 'Text',
+    properties: [
+      { path: 'props.items', label: 'The list', type: 'listPath', help: 'A list in what the sender posts, e.g. the order\'s items. One row for each.' },
+      { path: 'props.columns', label: 'Columns', type: 'columns', help: 'A heading, and what goes under it for each item: {{item.name}}, {{item.price|money}}. Numbers line up on the right.' },
+      { path: 'props.max', label: 'At most (rows)', type: 'number', help: `Then "and 5 more". Empty = ${MAX_TABLE_ROWS}, Slack's limit.` }
+    ],
+    defaults: { items: '', columns: [{ label: 'Item', value: '{{item.name}}' }, { label: 'Quantity', value: '{{item.quantity}}' }] },
+    check(p, err) {
+      if (typeof p.items !== 'string' || !/^[A-Za-z_][\w.-]*$/.test(p.items.trim())) err('items', 'choose the list, from the sample')
+      if (!Array.isArray(p.columns) || !p.columns.length) err('columns', 'needs at least one column')
+      else if (p.columns.length > MAX_TABLE_COLUMNS) err('columns', `must be ${MAX_TABLE_COLUMNS} or fewer — Slack's limit`)
+      else p.columns.forEach((c, i) => {
+        if (!c || typeof c.label !== 'string' || !c.label.trim()) err(`columns[${i}].label`, 'needs a heading')
+        else if (c.label.length > 100) err(`columns[${i}].label`, 'must be under 100 characters')
+        if (!c || typeof c.value !== 'string' || !c.value.trim()) err(`columns[${i}].value`, 'needs what goes under it, e.g. {{item.name}}')
+        else if (c.value.length > 500) err(`columns[${i}].value`, 'must be under 500 characters')
+      })
+      if (p.max !== undefined && p.max !== null && p.max !== '' && !(Number.isInteger(Number(p.max)) && Number(p.max) >= 1 && Number(p.max) <= MAX_TABLE_ROWS)) err('max', `must be 1 to ${MAX_TABLE_ROWS}`)
+    },
+    make(p, fill) {
+      const all = fill.list(p.items)
+      const cols = Array.isArray(p.columns) ? p.columns : []
+      if (!all.length || !cols.length) return []
+      const heads = cols.map((c) => cut(fill.plain(c.label).trim(), 100) || ' ')
+      // Rows until the count or Slack's characters run out — the heading and
+      // the "and N more" row kept room for.
+      let used = heads.join('').length + 40
+      const rows = []
+      for (const item of all.slice(0, Number(p.max) || MAX_TABLE_ROWS)) {
+        const row = cols.map((c) => cut(fill.plain(c.value, { item }).replace(/\s+/g, ' ').trim(), 500))
+        const size = row.join('').length
+        if (used + size > MAX_TABLE_CHARS) break
+        used += size
+        rows.push(row)
+      }
+      const more = all.length - rows.length
+      const numeric = cols.map((_, j) => rows.some((r) => r[j]) && rows.every((r) => !r[j] || NUMBERISH.test(r[j])))
+      const cell = (text) => ({ type: 'raw_text', text: text || ' ' })
+      return [{
+        type: 'table',
+        column_settings: numeric.map((n) => (n ? { align: 'right' } : { is_wrapped: true })),
+        rows: [
+          heads.map((text) => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text, style: { bold: true } }] }] })),
+          ...rows.map((r) => r.map((t) => cell(t || '—'))),
+          ...(more > 0 ? [cols.map((_, j) => cell(j === 0 ? `and ${more} more` : ''))] : [])
+        ]
+      }]
     }
   },
 
