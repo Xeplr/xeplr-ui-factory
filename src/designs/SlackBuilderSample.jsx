@@ -1,6 +1,7 @@
 import Palette from './Palette.jsx'
 import DesignBar, { SampleBox } from './DesignBar.jsx'
 import { Fields, ValueText, getPath } from './BlockFields.jsx'
+import { MAX_TABLE_COLUMNS } from '../slack.js'
 
 // The Slack message designer, drawn — the email designer's layout and parts
 // (Palette, Fields, ValueText): name and Save on top, the notification line
@@ -79,7 +80,7 @@ function SlackPanel({ ctrl }) {
   }
   const errs = ctrl.errorsByBlock[block.id] || []
   const where = ctrl.selected
-  const editors = { pairs: Pairs, linkButtons: LinkButtons, listPath: (p) => <ListPath {...p} lists={ctrl.lists} /> }
+  const editors = { pairs: Pairs, columns: (p) => <Pairs {...p} noun="Column" max={MAX_TABLE_COLUMNS} namePlaceholder="Heading" valuePlaceholder="{{item.name}}" />, linkButtons: LinkButtons, listPath: (p) => <ListPath {...p} lists={ctrl.lists} /> }
   return (
     <aside className="xeplr-factory-panel" aria-label={`${def.label} settings`}>
       <header className="xeplr-factory-panel-head">
@@ -98,20 +99,20 @@ function SlackPanel({ ctrl }) {
 
 // ── the Slack blocks' own editors ─────────────────────────────────────────
 
-/** Name/value pairs (a Fields block): each value a box that takes {{values}}. */
-function Pairs({ id, value, values, onChange }) {
+/** Name/value pairs (a Fields block; a Table's heading and cell): each value a box that takes {{values}}. */
+function Pairs({ id, value, values, onChange, noun = 'Field', max = 10, namePlaceholder = 'Name', valuePlaceholder = '{{value}}' }) {
   const list = Array.isArray(value) ? value : []
   const set = (i, patch) => onChange(list.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   return (
     <div id={id} className="xeplr-factory-slack-rows">
       {list.map((f, i) => (
         <div key={i} className="xeplr-factory-slack-row">
-          <input className="xeplr-factory-prop-input" value={f.label || ''} onChange={(e) => set(i, { label: e.target.value })} placeholder="Name" aria-label={`Field ${i + 1} name`} />
-          <ValueText value={f.value || ''} values={values} onChange={(v) => set(i, { value: v })} placeholder="{{value}}" label={`Field ${i + 1} value`} />
-          <button type="button" className="xeplr-factory-link-danger" aria-label={`Remove field ${i + 1}`} onClick={() => onChange(list.filter((_, j) => j !== i))}>✕</button>
+          <input className="xeplr-factory-prop-input" value={f.label || ''} onChange={(e) => set(i, { label: e.target.value })} placeholder={namePlaceholder} aria-label={`${noun} ${i + 1} ${namePlaceholder.toLowerCase()}`} />
+          <ValueText value={f.value || ''} values={values} onChange={(v) => set(i, { value: v })} placeholder={valuePlaceholder} label={`${noun} ${i + 1} value`} />
+          <button type="button" className="xeplr-factory-link-danger" aria-label={`Remove ${noun.toLowerCase()} ${i + 1}`} onClick={() => onChange(list.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
-      {list.length < 10 && <button type="button" className="xeplr-factory-link" onClick={() => onChange([...list, { label: '', value: '' }])}>+ Field</button>}
+      {list.length < max && <button type="button" className="xeplr-factory-link" onClick={() => onChange([...list, { label: '', value: '' }])}>+ {noun}</button>}
     </div>
   )
 }
@@ -200,6 +201,20 @@ function SlackBlock({ block: b }) {
     return (
       <div className="xeplr-factory-slack-actions">
         {b.elements.map((e, i) => <a key={i} href={e.url} target="_blank" rel="noreferrer" onClick={(ev) => ev.preventDefault()} className={'xeplr-factory-slack-btn' + (e.style ? ` is-${e.style}` : '')}>{e.text.text}</a>)}
+      </div>
+    )
+  }
+  if (b.type === 'table') {
+    const settings = b.column_settings || []
+    const words = (c) => (c.type === 'raw_text' ? c.text : ((((c.elements || [])[0] || {}).elements || []).map((e) => e.text).join('')))
+    const align = (j) => ((settings[j] || {}).align === 'right' ? 'right' : undefined)
+    const [head, ...rows] = b.rows || []
+    return (
+      <div className="xeplr-factory-slack-table-wrap">
+        <table className="xeplr-factory-slack-table">
+          <thead><tr>{(head || []).map((c, j) => <th key={j} style={{ textAlign: align(j) }}>{words(c)}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={{ textAlign: align(j) }}>{words(c)}</td>)}</tr>)}</tbody>
+        </table>
       </div>
     )
   }
