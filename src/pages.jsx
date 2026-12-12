@@ -268,7 +268,8 @@ export function FlowRunner(props) {
   const screen = useFactoryScreen({
     ...props,
     document: run.document || EMPTY_SCREEN,
-    record: run.values || undefined,
+    // The record the step opens (a case's), else what the run kept for it.
+    record: run.record || run.values || undefined,
     // What the flow called this screen with — its step's own input, resolved
     // by the engine. A field bound to {params.x} is filled from here.
     params: run.given || undefined,

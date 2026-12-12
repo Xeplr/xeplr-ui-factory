@@ -105,6 +105,7 @@ export default function FlowDesignerSample({ ctrl, step, events, catalog, tab, o
                 <div className="xeplr-factory-fd-design">{renderFormDesign ? renderFormDesign(step, events) : null}</div>
               ) : (
                 <div className="xeplr-factory-fd-settings">
+                  <RecordPanel step={step} ctrl={ctrl} />
                   <EventsPanel step={step} events={events} catalog={catalog} ctrl={ctrl} />
                   <NavigationPanel step={step} ctrl={ctrl} catalog={catalog} />
                 </div>
@@ -164,6 +165,30 @@ function Steps({ ctrl, step }) {
 }
 
 /** The screen's events: one function per event, from those the app registered for it. */
+/**
+ * Which record the step's form opens. In a flow a record goes through — a
+ * complaint through its 8D, a case — every step edits that one record; left
+ * off, the form starts empty and saving adds a new one.
+ */
+function RecordPanel({ step, ctrl }) {
+  return (
+    <section className="xeplr-factory-fd-card" aria-labelledby="xf-fd-record">
+      <div className="xeplr-factory-fd-card-head">
+        <h3 id="xf-fd-record">Record</h3>
+        <p>What <strong>{step.label || step.stepKey}</strong>’s form shows when it opens.</p>
+      </div>
+      <label className="xeplr-factory-fd-record">
+        <input
+          type="checkbox"
+          checked={Boolean(step.opensRecord)}
+          onChange={(e) => ctrl.setStep(step.stepKey, { opensRecord: e.target.checked })}
+        />
+        <span>Opens the record this journey is about — when a record goes through the flow (a complaint through its 8D), this step edits it instead of starting a new one</span>
+      </label>
+    </section>
+  )
+}
+
 function EventsPanel({ step, events, catalog }) {
   return (
     <section className="xeplr-factory-fd-card" aria-labelledby="xf-fd-events">
