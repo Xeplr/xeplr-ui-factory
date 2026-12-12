@@ -1435,6 +1435,8 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-email-up { display: block; margin: 0 0 8px; padding: 0; }
 .xeplr-factory-email-value { position: relative; }
 .xeplr-factory-email-value .xeplr-factory-prop-input { width: 100%; box-sizing: border-box; }
+.xeplr-factory-email-insert { margin-top: 4px; padding: 2px 0; border: 0; background: none; color: var(--xf-accent, #4f46e5); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.xeplr-factory-email-insert:hover { text-decoration: underline; }
 .xeplr-factory-email-values {
   position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none;
   background: var(--xf-surface); border: 1px solid var(--xf-border); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); max-height: 220px; overflow-y: auto;

@@ -59,10 +59,12 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
   const [query, setQuery] = useState(null)       // the text typed after an open {{
   const [active, setActive] = useState(0)
 
-  const offered = query === null ? [] : (values || []).filter((v) => {
+  const matching = query === null ? [] : (values || []).filter((v) => {
     const q = query.toLowerCase()
     return v.name.toLowerCase().includes(q) || String(v.label || '').toLowerCase().includes(q)
-  }).slice(0, 8)
+  })
+  // Typed after {{: the closest few. Opened by the button: every value.
+  const offered = query ? matching.slice(0, 8) : matching
 
   function look(el) {
     const before = el.value.slice(0, el.selectionStart)
@@ -78,6 +80,18 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
     onChange(before + after)
     setQuery(null)
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(before.length, before.length) })
+  }
+  // NOBODY HAS TO KNOW ABOUT {{ (2026-12-12): the button puts it at the
+  // caret and opens every value the host offers, to click one in.
+  function openValues() {
+    const el = ref.current
+    if (!el) return
+    const at = el.selectionStart == null ? el.value.length : el.selectionStart
+    const next = el.value.slice(0, at) + '{{' + el.value.slice(at)
+    onChange(next)
+    setQuery('')
+    setActive(0)
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(at + 2, at + 2) })
   }
 
   const Tag = multiline ? 'textarea' : 'input'
@@ -104,6 +118,11 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
           else if (e.key === 'Escape') setQuery(null)
         }}
       />
+      {(values || []).length > 0 && (
+        <button type="button" className="xeplr-factory-email-insert" onMouseDown={(e) => e.preventDefault()} onClick={openValues}>
+          ＋ Insert a value
+        </button>
+      )}
       {offered.length > 0 && (
         <ul className="xeplr-factory-email-values" role="listbox" aria-label="Values">
           {offered.map((v, i) => (

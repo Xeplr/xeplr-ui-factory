@@ -41,7 +41,7 @@ Controllers (hooks, no JSX):
 - `hooks.js` — `FactoryHooks` class (get/save/delete/actions; extend + `super`), resolved by `hookMethod`
 Web designs (`src/designs/`, props only, `factory.css` `xeplr-factory-*`):
 - `ScreenSample.jsx` (screen; dispatches per node to `ControlView.jsx`; buttons with `place: 'footer'` drawn in the footer before Cancel/Save, only on a plain footer), `ControlView.jsx` (every control; delegates to `ListView` (→ `FedList` for `rowsFrom`, `BulkAdd`, `listExtras`), `ButtonsView`, `FeedView`, `DetailsView`, `TilesView`, `FileField`), `ScreenModal.jsx`
-- `BlockFields.jsx` — both block designers' `Fields` (own editors via `editors`) and `ValueText` ({{ suggestions)
+- `BlockFields.jsx` — both block designers' `Fields` (own editors via `editors`) and `ValueText` ({{ suggestions as typed; "＋ Insert a value" opens every one when the host gives `values`)
 - `DesignBar.jsx` — the Slack and text designers' bar (name, status, problems, test target, Send a test, Save, leave-page ask) and `SampleBox`
 - `TextBuilderSample.jsx` — the text designer: words (left), what is sent for the sample (middle), sample (right); stacks under 900px
 - `SlackBuilderSample.jsx` — the Slack designer, the email designer's layout: `SlackPreview` (Block Kit drawn as Slack does, click selects), `Mrkdwn`, editors `Pairs`/`LinkButtons`/`ListPath`
