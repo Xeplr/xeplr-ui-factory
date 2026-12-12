@@ -1777,6 +1777,7 @@ const { subject, preheader, html, text } = emailHtml(doc)
 | `button` | `label`, `href`, `align`, `background`, `color`, `radius`, `fullWidth` | a button that is a button in Outlook too (the colour on the cell) |
 | `divider` | `color`, `thickness` | a line |
 | `space` | `height` | empty space |
+| `rows` | `source` (a list's name), `columns: [{ key, label?, format? }]` (1–12; format `text` \| `number` \| `decimal` \| `date`), `max` (1–200, default 10), `empty` | **a table of rows the sender holds** (a workflow: an earlier step's rows), drawn when each copy is made: headings, a row each (numbers right, grouped; dates "2 Nov 2026"), "and N more" past `max`, the `empty` sentence when there are none. `emailHtml` leaves a marker; `fillEmail(made, { [source]: rows })` draws the table AFTER the `{{values}}` are in, so a row's text is never read as a value or markup (escaped). The text version: a line per row. `emailValues` names `source` like a `{{value}}`. In the designer the rows are picked from the host's `values` entries marked `list: true` (`{ name, label, list: true, columns }`), the columns ticked, renamed and formatted — never typed; a draft shows the headings with stand-in rows |
 | `columns` | `columns: [{ blocks }]` (2–3), `gap` | side by side, stacked on a phone; columns cannot hold columns |
 
 - **`{{values}}`** in the subject, any text or a link stay as written in what
