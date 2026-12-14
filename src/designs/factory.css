@@ -1551,3 +1551,58 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
   .xeplr-factory-text-builder .xeplr-factory-slack-test-target { flex: 1 1 140px; min-width: 0; max-width: none; }
   .xeplr-factory-text-builder .xeplr-factory-bar button { white-space: nowrap; }
 }
+
+/* ── a recorder (recorder.js) ───────────────────────────────────────────────
+   Before the start: the camera beside the rules. Recording: the question
+   large, its clock, the camera small in a corner. Leaving full screen: an
+   overlay asking to return. On a phone the stage stacks — but a phone is
+   refused before any of it (one screen and full screen cannot be checked). */
+.xeplr-factory-recorder {
+  position: relative; display: flex; flex-direction: column; gap: 14px; width: 100%; min-height: 100%;
+  box-sizing: border-box; padding: 16px; color: var(--xf-ink); background: var(--xf-surface);
+  border: 1px solid var(--xf-border); border-radius: 12px;
+}
+.xeplr-factory-recorder-title { font-size: 1.35em; font-weight: 700; }
+.xeplr-factory-recorder-stage { display: flex; gap: 20px; align-items: flex-start; }
+.xeplr-factory-recorder-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.xeplr-factory-recorder-preview {
+  flex: 0 0 auto; width: 46%; max-width: 480px; aspect-ratio: 4 / 3; object-fit: cover; transform: scaleX(-1);
+  background: var(--xf-plane); border: 1px solid var(--xf-border); border-radius: 10px;
+}
+.xeplr-factory-recorder-preview--still { display: flex; align-items: center; justify-content: center; transform: none; color: var(--xf-muted); }
+.xeplr-factory-recorder-preview--small { position: fixed; right: 16px; bottom: 16px; width: 200px; z-index: 2; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+.xeplr-factory-recorder-who { margin: 0; font-weight: 600; }
+.xeplr-factory-recorder-intro { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+.xeplr-factory-recorder-count { margin: 0; color: var(--xf-muted); }
+.xeplr-factory-recorder-rules { margin: 0; padding-left: 1.2em; line-height: 1.6; }
+.xeplr-factory-recorder-start { align-self: flex-start; min-width: 160px; min-height: 44px; font-size: 1.05em; }
+.xeplr-factory-recorder-blocked { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.xeplr-factory-recorder-blocked ul { margin: 0; padding-left: 1.2em; color: var(--xf-danger); line-height: 1.6; }
+.xeplr-factory-recorder-question { display: flex; flex-direction: column; gap: 18px; max-width: 900px; width: 100%; margin: 0 auto; padding: 24px 0 240px; }
+.xeplr-factory-recorder-bar { display: flex; justify-content: space-between; align-items: center; color: var(--xf-muted); }
+.xeplr-factory-recorder-rec { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--xf-danger); letter-spacing: .06em; }
+.xeplr-factory-recorder-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--xf-danger); animation: xeplr-factory-recorder-blink 1.2s infinite; }
+@keyframes xeplr-factory-recorder-blink { 50% { opacity: .25; } }
+.xeplr-factory-recorder-text { margin: 0; font-size: 1.6em; line-height: 1.4; font-weight: 600; white-space: pre-wrap; }
+.xeplr-factory-recorder-clock { display: flex; align-items: baseline; gap: 12px; }
+.xeplr-factory-recorder-phase { color: var(--xf-muted); }
+.xeplr-factory-recorder-time { font-size: 2em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xeplr-factory-recorder--answer .xeplr-factory-recorder-time { color: var(--xf-accent); }
+.xeplr-factory-recorder-actions { display: flex; gap: 10px; }
+.xeplr-factory-recorder-actions .xeplr-factory-primary { min-height: 44px; min-width: 160px; }
+.xeplr-factory-recorder-overlay {
+  position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  padding: 24px; text-align: center; color: var(--xf-ink); background: color-mix(in srgb, var(--xf-plane) 94%, transparent);
+}
+.xeplr-factory-recorder-overlay p { max-width: 460px; margin: 0; line-height: 1.5; }
+.xeplr-factory-recorder-sending, .xeplr-factory-recorder-done { display: flex; flex-direction: column; gap: 8px; padding: 24px 0; }
+.xeplr-factory-recorder-done p { margin: 0; font-size: 1.15em; line-height: 1.5; }
+.xeplr-factory-recorder-ended { margin: 0; color: var(--xf-warn); }
+
+@media (max-width: 640px) {
+  .xeplr-factory-recorder-stage { flex-direction: column; }
+  .xeplr-factory-recorder-preview { width: 100%; max-width: none; }
+  .xeplr-factory-recorder-preview--small { width: 120px; }
+  .xeplr-factory-recorder-text { font-size: 1.25em; }
+  .xeplr-factory-recorder .xeplr-factory-primary { width: 100%; min-height: 44px; }
+}

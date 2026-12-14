@@ -23,6 +23,7 @@ import { feedProblems, FEED_EVENT } from './feed.js'
 import { detailsProblems, DETAILS_EVENT } from './details.js'
 import { EMAIL_KIND, validateEmail } from './email.js'
 import { BUTTON_VARIANTS, COLUMN_DISPLAYS, LIST_LAYOUTS, BADGE_TONES, COLUMN_ICONS, CONDITION_OPERATORS, ASK_FIELD_TYPES, ROW_FIELD_TYPES, MAX_ASK_ROWS, NOTE_INPUT, FILES_INPUT, isAskDayLimit } from './buttons.js'
+import { LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES } from './recorder.js'
 
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const TABLE_NAME = /^[A-Za-z_][A-Za-z0-9_.$-]*$/
@@ -223,6 +224,7 @@ export function validateDocument(doc, controls = CONTROLS) {
         err(`${at}.props.exclude`, 'must be a list of menu keys, e.g. ["Home"]')
       }
     }
+    if (node.type === 'recorder') checkRecorder(props, doc, node, at, err)
     if (node.type === 'details') checkDetails(props, doc, at, err)
     if (node.type === 'label') {
       if (typeof props.text !== 'string') err(`${at}.props.text`, 'must be a string')
@@ -232,6 +234,25 @@ export function validateDocument(doc, controls = CONTROLS) {
   checkDependents(doc, names, err)
 
   return { ok: errors.length === 0, errors }
+}
+
+/** A recorder: what it may say (recorder.js), and one to a screen — two would ask for the camera twice. */
+function checkRecorder(props, doc, node, at, err) {
+  ;['title', 'intro', 'startLabel', 'doneText'].forEach((k) => {
+    if (props[k] !== undefined && typeof props[k] !== 'string') err(`${at}.props.${k}`, 'must be a string')
+  })
+  ;['microphone', 'singleScreen', 'fullScreen'].forEach((k) => {
+    if (props[k] !== undefined && typeof props[k] !== 'boolean') err(`${at}.props.${k}`, 'must be true or false')
+  })
+  if (props.onLeave !== undefined && !LEAVE_RULES.includes(props.onLeave)) err(`${at}.props.onLeave`, `must be one of: ${LEAVE_RULES.join(', ')} — leaving the page is always noted; "end" also ends the session`)
+  if (props.chunkSeconds !== undefined && !(Number.isInteger(props.chunkSeconds) && props.chunkSeconds >= CHUNK_SECONDS.min && props.chunkSeconds <= CHUNK_SECONDS.max)) {
+    err(`${at}.props.chunkSeconds`, `must be a whole number of seconds from ${CHUNK_SECONDS.min} to ${CHUNK_SECONDS.max}`)
+  }
+  if (props.maxMinutes !== undefined && !(Number.isInteger(props.maxMinutes) && props.maxMinutes >= MAX_MINUTES.min && props.maxMinutes <= MAX_MINUTES.max)) {
+    err(`${at}.props.maxMinutes`, `must be a whole number of minutes from ${MAX_MINUTES.min} to ${MAX_MINUTES.max}`)
+  }
+  const first = (doc.nodes || []).findIndex((n) => n && n.type === 'recorder')
+  if (first !== -1 && doc.nodes[first] !== node) err(`${at}.type`, `a screen holds one recorder — nodes[${first}] is already one`)
 }
 
 /** Throws with every error listed. For code that must not continue with a bad document. */

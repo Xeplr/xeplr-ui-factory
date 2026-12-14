@@ -1058,6 +1058,61 @@ everything. Palette: **Data → Menu tiles**.
            actions: [{ label: '＋ New Slack connection', path: '/settings/connections?connection=new:slack' }] }, …]}
   ```
 
+## A recorded session — `recorder`
+
+Questions shown one at a time while the camera and microphone record **one
+continuous video**, sent to the server in pieces as it records — a video
+interview, a spoken exam. Palette: **Data → Recorder**.
+
+```json
+{ "id": "rec", "type": "recorder", "props": {
+  "title": "Your interview", "intro": "Answer each question out loud, as you would in person.",
+  "singleScreen": true, "fullScreen": true, "onLeave": "log", "chunkSeconds": 5, "maxMinutes": 60 } }
+```
+
+```jsx
+<FactoryScreen document={interviewScreen} recording={{
+  session: { questions: [{ id: 'q1', text: 'Tell us about a project you led', thinkSeconds: 30, answerSeconds: 120 }], who: 'Asha Rao' },
+  start: async ({ mimeType }) => api.post(`/session/${token}/start`, { mimeType }),
+  sendChunk: async (blob, { seq, signal }) => api.put(`/session/${token}/chunk?seq=${seq}`, blob, { signal }),
+  log: async (entry) => api.post(`/session/${token}/event`, entry),
+  finish: async ({ chunks, durationMs, endedBy }) => api.post(`/session/${token}/finish`, { chunks, durationMs, endedBy })
+}} />
+```
+
+- **The questions and where the video goes are the app's, handed in**
+  (`recording`), never written in the document — the person recording may not
+  even be signed in (a link with a token). The document says what is enforced
+  and how the session reads. No `recording` handed in: the control says so.
+- **One video, not one per question** — a gap between recordings is a gap
+  nobody sees. Each question's start is logged (`question`, with its offset in
+  ms) so a reviewer can jump to it.
+- **The pieces go one at a time, in order** (`createChunkQueue`): `sendChunk`
+  gets `seq` from 0; a piece that fails is sent again with the same `seq` after
+  1, 2, 5, 10, 20 s (then every 20 s) for as long as it takes, so a dropped
+  connection costs time, not the interview. Throw an error with `fatal: true`
+  (the link expired, the session already finished) to stop for good. The
+  server should append in `seq` order and ignore a `seq` it already has.
+- **What is enforced**, and how honestly:
+
+  | setting | default | what happens |
+  |---|---|---|
+  | camera, and `microphone` | on | asked for before Start; a track that ends mid-way ends the session (`camera-lost`) |
+  | `singleScreen` | on | `screen.isExtended` — **Chromium only** (Chrome, Edge). Any other browser is refused before Start and asked to switch, rather than pretending; a screen plugged in mid-way ends the session (`second-screen`) |
+  | `fullScreen` | on | asked for on Start; leaving it is logged and the session waits behind "Return to full screen" (the clock keeps running) |
+  | `onLeave` | `"log"` | another tab or window: always logged (`left-page` / `returned`); `"end"` also ends the session |
+  | `maxMinutes` | 90 | the session ends by itself (`time-up`) |
+
+  A phone (`NativeScreen`, or a touch-only browser) is told to open the link on
+  a computer. None of this stops a phone held beside the screen: it makes the
+  easy ways visible to the reviewer, and claims no more.
+- `log({ kind, at, detail? })` gets every entry of `RECORDER_EVENTS`;
+  `finish({ chunks, durationMs, endedBy })` comes after every piece is sent,
+  `endedBy` being `completed` or what ended it.
+- Your own design: `useRecorder({ props, recording })` returns the phase, the
+  question, its clock, the upload's progress and `begin` / `answerNow` / `next`
+  / `recheck` / `returnFullScreen`. The rules are `recorder.js` (React-free).
+
 ## What is known about a record — `details`
 
 A read-only panel of one record's facts, in sections side by side: an order's
@@ -1533,6 +1588,7 @@ Both walk someone through something, and they answer different questions:
 | `feed` | — | a record's comments and history from a function (`entriesFrom`, event `feedEntries`), with a box that saves a comment through another form (`compose`) — see [Comments and history](#comments-and-history--feed) |
 | `table` | array of the rows ticked | `minItems`, `maxItems`; `required` = at least one. Rows the screen is **handed** (`rows: '{params.lines}'`), not a table it reads; `columns` (`ref, amount`) or every key of the first row; `selectable` (a tick per row, on by default). Adds no column — see below |
 | `subform` | — | another form drawn inside this one (palette: **Form**), saving into its own table — see below |
+| `recorder` | — | questions one at a time while the camera records one video, sent in pieces; one screen, full screen and staying on the page enforced or noted — the questions and the upload are the app's (`recording`). One to a screen, web only. See [A recorded session](#a-recorded-session--recorder) |
 
 A screen is a **sheet**, centred in the space it is given and shown at its
 design width: an elevated card in the app's theme (`--xeplr-bg-tertiary`, with
@@ -2167,6 +2223,8 @@ src/
   tones.js               ─ the badge tones every rule file may name
   feed.js                ─ a record's feed: entriesOf, composeValues, convertParams, the compose/convert checks (React-free)
   useFeeds.js            ─ the feeds on a screen: entries, "Comments only", posting (inside useFactoryScreen)
+  recorder.js            ─ a recorded session: settings, browser checks, the steps, the video sent in order (React-free)
+  useRecorder.js         ─ its controller: camera, MediaRecorder, clocks, the watchers
   pagesInventory.js      ─ ui/pages.json: routesIn, pageWarnings, webOnlyMenus (React-free)
   urlState.js            ─ the URL keys and values for selection and steps (React-free)
   useUrlPlaces.js        ─ useUrlSteps, useUrlSelection: those places, in the URL or in memory
@@ -2187,7 +2245,7 @@ dev/                     ─ the stand-in app for `npm run dev` (not published)
 npm test
 ```
 
-`test/buttons.test.js` covers buttons and function-fed lists in the document: what the checker refuses, when a button shows or is greyed out, what a press sends (the document's parameters, never the request's), and `functionProblems` against a registry. `test/cli.test.js` includes `pages`. `test/dashboard.test.js` covers a list's date range and KPI cards, and a button that asks for values. `test/details.test.js` covers a details panel: what the checker refuses and what an answer becomes (links, tones, empty rows). `test/tabs.test.js` covers a stepper shown as tabs. `test/feed.test.js` covers a feed: what the checker refuses, what a function's answer becomes, and what posting a comment saves. `test/askrows.test.js` covers a button's rows question. `test/files.test.js` covers files: several in one field (the value, its column, its checks), camera only, and a button whose press takes files.
+`test/buttons.test.js` covers buttons and function-fed lists in the document: what the checker refuses, when a button shows or is greyed out, what a press sends (the document's parameters, never the request's), and `functionProblems` against a registry. `test/cli.test.js` includes `pages`. `test/dashboard.test.js` covers a list's date range and KPI cards, and a button that asks for values. `test/details.test.js` covers a details panel: what the checker refuses and what an answer becomes (links, tones, empty rows). `test/tabs.test.js` covers a stepper shown as tabs. `test/feed.test.js` covers a feed: what the checker refuses, what a function's answer becomes, and what posting a comment saves. `test/askrows.test.js` covers a button's rows question. `test/recorder.test.js` covers a recorder: what the checker refuses, the browser checks, the session step by step, the pieces sent in order through failures, and the whole controller driven with a fake camera, recorder, screen and clock. `test/files.test.js` covers files: several in one field (the value, its column, its checks), camera only, and a button whose press takes files.
 
 `test/native.test.js` covers the phone's views: nothing of the web's (designs, CSS, react-dom, ui-table) is reached from `@xeplr/ui-factory/native`, the router stand-in answers "no router", and the controller calls no browser-only function without one. Drawing them is checked in an Expo app.
 

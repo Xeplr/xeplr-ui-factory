@@ -9,6 +9,7 @@ import ButtonsView from './ButtonsView.jsx'
 import FeedView from './FeedView.jsx'
 import DetailsView from './DetailsView.jsx'
 import TilesView from './TilesView.jsx'
+import RecorderView from './RecorderView.jsx'
 import FileField from './FileField.jsx'
 import { fieldStyle, labelStyle, boxStyle } from './styles.js'
 import { ADD_NEW_VALUE } from '../addNew.js'
@@ -22,7 +23,7 @@ import { ADD_NEW_VALUE } from '../addNew.js'
 
 const ids = (node) => `xeplr-factory-${node.id}`
 
-export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, suggest, onPick, addNew }) {
+export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, recording, suggest, onPick, addNew }) {
   const View = VIEWS[node.type]
   if (!View) {
     return <div className="xeplr-factory-unknown">Unknown control “{node.type}”</div>
@@ -49,6 +50,7 @@ export default function ControlView({ node, mode = 'live', value, error, options
       feed={feed}
       details={details}
       tiles={tiles}
+      recording={recording}
       suggest={suggest}
       onPick={onPick}
       addNew={design ? null : addNew}
@@ -852,6 +854,7 @@ export const VIEWS = {
   feed: ({ node, design, feed }) => <FeedView node={node} design={design} feed={feed} />,
   details: ({ node, design, details }) => <DetailsView node={node} design={design} details={details} />,
   tiles: ({ node, design, tiles }) => <TilesView node={node} design={design} tiles={tiles} />,
+  recorder: ({ node, design, recording }) => <RecorderView node={node} design={design} recording={recording} />,
   table: TableView,
   subform: SubformView
 }

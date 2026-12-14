@@ -31,6 +31,8 @@ export { useFunctionCatalog } from './useFunctionCatalog.js'
 export { useUrlTab } from './useUrlPlaces.js'
 // The app's forms and their fields — what "Fill in from" offers.
 export { useFormFields } from './useFormFields.js'
+// A recorded session's controller — the recorder control's, for an app's own design.
+export { useRecorder, readEnvironment } from './useRecorder.js'
 
 // Designs
 export { useSuggestText } from './useSuggestText.js'

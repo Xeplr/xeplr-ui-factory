@@ -276,6 +276,7 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
               buttons={node.type === 'buttons' && ctrl.buttonsFor ? ctrl.buttonsFor(node) : undefined}
               details={node.type === 'details' && ctrl.detailsFor ? ctrl.detailsFor(node) : undefined}
               tiles={node.type === 'tiles' && ctrl.tilesFor ? ctrl.tilesFor(node) : undefined}
+              recording={node.type === 'recorder' && ctrl.recorderFor ? ctrl.recorderFor(node) : undefined}
               feed={node.type === 'feed' && ctrl.feedFor ? { ...ctrl.feedFor(node), readFile: ctrl.readFile, entryPanel: ctrl.entryButtonsFor ? (entry) => ctrl.entryButtonsFor(node, entry) : null } : undefined}
             />
           </div>

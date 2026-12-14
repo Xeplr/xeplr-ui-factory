@@ -79,6 +79,12 @@ export {
 export { DATE_PRESETS, DATE_PRESET_VALUES, resolveRange, customRange, isDay, dayOf } from './listRange.js'
 
 export { MAX_TILES, MAX_TILE_ACTIONS, tilesOf } from './tiles.js'
+// A recorded session (video interview, exam): settings, checks, the steps, sending the video in order.
+export {
+  RECORDER_DEFAULTS, LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, THINK_SECONDS, ANSWER_SECONDS, MAX_QUESTIONS, RECORDER_EVENTS, ENDED_BY, MIME_TYPES,
+  recorderSettings, questionsOf, sessionSeconds, environmentProblems, cameraProblem, pickMimeType,
+  initialSession, sessionStep, secondsLeft, createChunkQueue, RETRY_DELAYS
+} from './recorder.js'
 export { addNewItems, checkAddNew, madeValue, suggestionFor, ADD_NEW_VALUE } from './addNew.js'
 export { createRequestSlots, isAbortError } from './requests.js'
 // A dropdown narrowed by another's choice (filterBy) — what it offers, and what a change empties.

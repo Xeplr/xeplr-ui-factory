@@ -132,6 +132,8 @@ export function TextBuilder({ design: Design = TextBuilderSample, className, sty
  *                    "＋ New" (`addNew: [{ creator: name }]`) draws in its popup: a designer, a connection
  *                    form. `done({ id, name })` for a dropdown, `done({ value, label })` for an autocomplete
  *                    picks the new one. Passed on to the popup's screen too.
+ * @prop recording    { session: { questions, who? }, start, sendChunk, log, finish } — a recorder control's
+ *                    questions and where its video goes (recorder.js). Never passed to a popup.
  */
 export function FactoryScreen(props) {
   const ctrl = useFactoryScreen(props)
