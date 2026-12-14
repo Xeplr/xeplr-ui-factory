@@ -1316,15 +1316,25 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 }
 
 /* ── a screen whose controls flow (layout "flow") ──────────────────────────
-   One under another in reading order, each as tall as its content; across,
-   where it was placed. What a phone already does, on a desktop too. */
+   Row under row in reading order, each control as tall as its content;
+   across, where it was placed: controls side by side stay on one line. Each
+   has the room to its left as a margin (--xf-ml) and the last of a row the
+   rest of the line (--xf-mr), so the next row wraps to a line of its own
+   (ScreenSample flowRows). */
 .xeplr-factory-page--flow {
-  height: auto; display: flex; flex-direction: column; gap: 14px;
+  height: auto; display: flex; flex-flow: row wrap; align-items: flex-start;
+  row-gap: 14px; column-gap: 0;
   padding: 0 0 calc(var(--xf-margin) * .5);
 }
 .xeplr-factory-page--flow > .xeplr-factory-node {
   position: static; order: var(--xf-order); height: auto; min-height: 0;
-  width: var(--xf-w); margin-left: var(--xf-x);
+  box-sizing: border-box; flex: none;
+  width: var(--xf-w); margin-left: var(--xf-ml, var(--xf-x)); margin-right: var(--xf-mr, 0%);
+}
+/* A phone: one column, as every other screen there. */
+@media (max-width: 640px) {
+  .xeplr-factory-page--flow { flex-direction: column; flex-wrap: nowrap; align-items: stretch; row-gap: 18px; padding: 16px; }
+  .xeplr-factory-page--flow > .xeplr-factory-node { width: auto; margin-left: 0; margin-right: 0; }
 }
 .xeplr-factory-page--flow .xeplr-factory-details,
 .xeplr-factory-page--flow .xeplr-factory-feed,

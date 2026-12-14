@@ -182,7 +182,9 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
   const pageHeight = (contentBottom(doc, shown) + MARGIN) * aspect * 100
   // Where each control comes when the screen stacks (phones): read top to
   // bottom, left to right across a row — the order the design is read in.
-  const order = new Map(readingOrder(shown).map((n, i) => [n.id, i]))
+  const reading = readingOrder(shown)
+  const order = new Map(reading.map((n, i) => [n.id, i]))
+  const flowGaps = doc.layout === 'flow' ? flowRows(reading) : null
   const fieldNodes = inputNodes(doc)
   // A screen with no fields of its own (a list screen) has nothing to save —
   // and no sheet: its list is the card (factory.css, --bare).
@@ -222,7 +224,8 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
               '--xf-y': `${node.y * aspect * 100}cqw`,
               '--xf-w': `${node.w * 100}%`,
               '--xf-h': `${node.h * aspect * 100}cqw`,
-              '--xf-order': order.get(node.id)
+              '--xf-order': order.get(node.id),
+              ...(flowGaps ? flowGaps.get(node.id) : null)
             }}
           >
             <ControlView
@@ -306,4 +309,26 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
       {ctrl.adding && renderCreator && renderCreator(ctrl.adding, ctrl)}
     </div>
   )
+}
+
+/**
+ * A flowing screen keeps the design's rows: controls placed side by side stay
+ * on one line, each with the room to its left as a margin, and the last of a
+ * row takes up the rest of the line, so the next row starts on a line of its
+ * own (factory.css, .xeplr-factory-page--flow). Rows as readingOrder reads them.
+ */
+function flowRows(reading) {
+  const gaps = new Map()
+  let rowY = null
+  let end = 0
+  let last = null
+  const close = () => { if (last) gaps.get(last.id)['--xf-mr'] = `${Math.max(0, 1 - end) * 100}%` }
+  for (const n of reading) {
+    if (rowY === null || Math.abs(n.y - rowY) > 0.02) { close(); rowY = n.y; end = 0 }
+    gaps.set(n.id, { '--xf-ml': `${Math.max(0, n.x - end) * 100}%`, '--xf-mr': '0%' })
+    end = Math.max(end, n.x + n.w)
+    last = n
+  }
+  close()
+  return gaps
 }

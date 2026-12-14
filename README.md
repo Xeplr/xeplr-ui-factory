@@ -1722,7 +1722,7 @@ nobody can fill in cannot be `required`. Designer: the field's **Hidden** switch
 
 By default every control is the size it was drawn on the canvas. With
 `layout: "flow"` on the screen they go one under another in reading order,
-**each as tall as its content** (across, each keeps where it was placed) —
+**each as tall as its content** (across, each keeps where it was placed: controls side by side stay on one line) —
 what a phone does anyway. For a record's screen, whose details, comments and
 lists vary in length. Designer: the screen's **Size → Heights**.
 An input keeps a height of its own there (36px at the design width, a
