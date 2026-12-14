@@ -115,6 +115,34 @@ console.log('\nleaving stops the read')
   release && release(null)
 }
 
+console.log('\na step\'s own buttons, and a note')
+{
+  const buttons = [{ key: 'approve', label: 'Approve' }, { key: 'send_back', label: 'Send back', note: 'required' }]
+  const flow = asFlow({ key: 'cms-8d', name: '8D', status: 'draft', steps: [
+    { stepKey: 'pca', label: 'PCA', screen: 'complaint_edit', transitions: [], buttons },
+    { stepKey: 'd1', label: 'D1', screen: 'complaint_edit', transitions: [], buttons: [] }] })
+  check('the designer reads a step\'s buttons, with their notes', flow.steps[0].buttons[1].note === 'required' && !('buttons' in flow.steps[1]), flow.steps)
+  let sent = null
+  const api = createFlowsApi({ fetch: async (url, o) => { sent = { url, body: JSON.parse(o.body) }; return { key: 'cms-8d', steps: sent.body.steps || [] } } })
+  await api.saveFlow(flow)
+  check('...and sends them back on save', JSON.stringify(sent.body.steps[0].buttons) === JSON.stringify(buttons), sent.body.steps[0])
+
+  await api.submitRun('r1', { a: 1 }, 'c7', 'send_back', 'Actions miss the outflow cause')
+  check('a button with a note sends both', sent.url.endsWith('/flows/runs/r1/submit') && sent.body.action === 'send_back' && sent.body.note === 'Actions miss the outflow cause', sent.body)
+  await api.submitRun('r1', { a: 1 }, 'c7', 'approve')
+  check('...one without, no note', sent.body.action === 'approve' && !('note' in sent.body), sent.body)
+  await api.submitRun('r1', { a: 1 }, 'c7', null, 'stray')
+  check('...and no button, no note', !('action' in sent.body) && !('note' in sent.body), sent.body)
+
+  const calls = []
+  const m = await mount({ runId: 'r1', loadRun: async () => ({ ...atD0, stepKey: 'pca', buttons }), loadScreen,
+    submitRun: async (...args) => { calls.push(args); return { status: 'done' } } })
+  check('the runner has the step\'s buttons', m.out.current.buttons && m.out.current.buttons[1].note === 'required', m.out.current.buttons)
+  await act(async () => { await m.out.current.submit({}, 'c7', 'send_back', 'Say why') })
+  check('...and hands the note to submitRun', calls[0] && calls[0][3] === 'send_back' && calls[0][4] === 'Say why', calls[0])
+  await m.unmount()
+}
+
 const failed = results.filter(([, ok]) => !ok)
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length ? 1 : 0)

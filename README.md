@@ -1538,6 +1538,27 @@ with `fetchRecord` (in `factory.screenProps`) — again at every step, since the
 one before may have saved it — and **Next** saves it in place. Without a
 `fetchRecord` the form starts empty but still saves to that row.
 
+### Approve, Send back — a step's own buttons
+
+A step of a flow can carry buttons that replace Next (workflow-engine 5.4),
+each a way on that its arrows test (`output.action`):
+
+```json
+{ "stepKey": "pca", "screen": "complaint_pca", "opensRecord": true,
+  "buttons": [{ "key": "approve", "label": "Approve", "tone": "success" },
+              { "key": "send_back", "label": "Send back", "note": "required" },
+              { "key": "revoke", "label": "Revoke", "tone": "danger", "note": "optional" }],
+  "transitions": [{ "when": { "field": "action", "op": "=", "value": "send_back" }, "target": "d5" },
+                  { "when": { "field": "action", "op": "=", "value": "revoke" }, "target": "end_failed" },
+                  { "when": null, "target": "end_success" }] }
+```
+
+A button with a `note` opens a note box before it goes (web and phone): `required` keeps the
+button off until something is typed ("say why"), `optional` may be left empty. The note goes to
+the run with the button (`submitRun(runId, values, recordId, action, note)`), and the engine
+tells the people of the step it leads to. The flow designer keeps `buttons` through every load
+and save, like the step's other case settings.
+
 ### A review screen inside a workflow
 
 A screen can also be one step of an ordinary Xeplr Workflow: the run parks on it until a person answers. The workflow step says what it is handed, who answers it and with which buttons:

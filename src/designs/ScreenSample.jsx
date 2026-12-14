@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import ControlView from './ControlView.jsx'
 import { contentBottom, inputNodes, readingOrder, MARGIN } from '../document.js'
 import { screenStyle } from './styles.js'
@@ -102,6 +103,51 @@ function StepNav({ ctrl, node, status, children }) {
 }
 
 /**
+ * A WORKFLOW STEP'S OWN BUTTONS (Approve / Send back): each saves what is
+ * unsaved, then moves the run on, saying which was pressed — its arrows
+ * branch on it. The first is the main one. One that asks for a note (Send
+ * back: "say why") opens a note box first; a required note keeps its button
+ * off until something is typed.
+ */
+function StepButtons({ ctrl, saving }) {
+  const [asking, setAsking] = useState(null)
+  const [typed, setTyped] = useState('')
+  const busy = saving || ctrl.sending
+  const go = (b, note) => ctrl.flush().then((r) => { if (r && r.ok) ctrl.done(r, b.key, note || undefined) })
+  if (asking) {
+    const required = asking.note === 'required'
+    const note = typed.trim()
+    return (
+      <div className="xeplr-factory-step-note" role="group" aria-label={asking.label}>
+        <label className="xeplr-factory-step-note-field">
+          <span className="xeplr-factory-step-note-label">{required ? 'Say why (needed for ' + asking.label + ')' : 'Note (optional)'}</span>
+          <textarea className="xeplr-factory-step-note-input" rows={3} maxLength={NOTE_MAX} value={typed} autoFocus
+            onChange={(e) => setTyped(e.target.value)} />
+        </label>
+        <div className="xeplr-factory-step-note-buttons">
+          <button type="button" className="xeplr-factory-secondary" disabled={busy} onClick={() => { setAsking(null); setTyped('') }}>Cancel</button>
+          <button type="button" className="xeplr-factory-primary" disabled={busy || (required && !note)} onClick={() => go(asking, note)}>{asking.label}</button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <>
+      {ctrl.doneButtons.slice().reverse().map((b, i, list) => (
+        <button key={b.key} type="button" disabled={busy}
+          className={i === list.length - 1 ? 'xeplr-factory-primary' : 'xeplr-factory-secondary'}
+          onClick={() => (b.note ? setAsking(b) : go(b))}>
+          {b.label}
+        </button>
+      ))}
+    </>
+  )
+}
+
+/** The longest note a step's button takes — the engine's own limit. */
+const NOTE_MAX = 2000
+
+/**
  * The ways out, at the end of the footer.
  *
  *   Save    one AJAX call. On a page or in a popup (the host gave onDone) it
@@ -117,19 +163,7 @@ function SaveButtons({ ctrl }) {
   // A WORKFLOW STEP'S OWN BUTTONS (Approve / Send back): each saves what is
   // unsaved, then moves the run on, saying which was pressed — its arrows
   // branch on it. The first is the main one.
-  if (ctrl.doneButtons && ctrl.doneButtons.length) {
-    return (
-      <>
-        {ctrl.doneButtons.slice().reverse().map((b, i, list) => (
-          <button key={b.key} type="button" disabled={saving || ctrl.sending}
-            className={i === list.length - 1 ? 'xeplr-factory-primary' : 'xeplr-factory-secondary'}
-            onClick={() => ctrl.flush().then((r) => { if (r && r.ok) ctrl.done(r, b.key) })}>
-            {b.label}
-          </button>
-        ))}
-      </>
-    )
-  }
+  if (ctrl.doneButtons && ctrl.doneButtons.length) return <StepButtons ctrl={ctrl} saving={saving} />
   if (ctrl.doneLabel) {
     return (
       <button type="button" className="xeplr-factory-primary" disabled={saving}
