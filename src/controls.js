@@ -952,6 +952,50 @@ CONTROLS.tiles = {
   ]
 }
 
+// A RECORDED SESSION — questions one at a time while the camera records one
+// continuous video, sent in pieces as it records; one screen, full screen and
+// staying on the page enforced or noted (recorder.js). The questions and where
+// the video goes are the app's, handed in (`recording`). For a video
+// interview, an exam. Web only — a phone is told to open it on a computer.
+CONTROLS.recorder = {
+  type: 'recorder',
+  label: 'Recorder',
+  group: 'Data',
+  input: false,
+  defaultSize: { w: 0.92, h: 0.6 },
+  defaults: { title: '' },
+  props: ['title', 'intro', 'microphone', 'singleScreen', 'fullScreen', 'onLeave', 'chunkSeconds', 'maxMinutes', 'startLabel', 'doneText', 'style'],
+  validation: [],
+  styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
+  properties: [
+    {
+      key: 'recorder',
+      title: 'Recorder',
+      fields: [
+        { path: 'props.title', label: 'Title', type: 'text', help: 'Shown above it before the start. Blank → none' },
+        { path: 'props.intro', label: 'Before the start', type: 'textarea', help: 'What the person reads beside their camera, before Start' },
+        { path: 'props.startLabel', label: 'Start button', type: 'text', help: 'Blank → "Start"' },
+        { path: 'props.doneText', label: 'At the end', type: 'textarea', help: 'Shown once the video is sent. Blank → "Thank you — your answers have been sent."' }
+      ]
+    },
+    {
+      key: 'rules',
+      title: 'What is enforced',
+      fields: [
+        { path: 'props.microphone', label: 'Record sound', type: 'toggle', help: 'On by default' },
+        { path: 'props.singleScreen', label: 'One screen only', type: 'toggle', help: 'On by default. Only Chrome and Edge can tell — other browsers are asked to switch' },
+        { path: 'props.fullScreen', label: 'Full screen', type: 'toggle', help: 'On by default. Leaving it is noted and asks to return' },
+        { path: 'props.onLeave', label: 'Leaving the page', type: 'select', options: [
+          { value: 'log', label: 'Noted for the reviewer' }, { value: 'end', label: 'Ends the session' }
+        ], help: 'Another tab or window. Always noted' },
+        { path: 'props.maxMinutes', label: 'At most (minutes)', type: 'number', min: 1, max: 240, help: 'The session ends by itself then. Blank → 90' },
+        { path: 'props.chunkSeconds', label: 'Send every (seconds)', type: 'number', min: 2, max: 30, help: 'How often a piece of the video is sent. Blank → 5' }
+      ]
+    },
+    ...styleGroups(['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'])
+  ]
+}
+
 export const LABEL_VARIANTS = ['heading', 'subheading', 'text']
 
 /** The sizes a label preset starts from, in px at the design width. */

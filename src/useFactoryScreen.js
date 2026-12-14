@@ -104,7 +104,7 @@ export function useFactoryScreen({
   onOpenRecord, onDone, onDirtyChange, params, urlKey, previous,
   fetchRows, fetchRowDetails, pressButton, uploadButtonFile, buttonOptions, onButtonDone, reloadKey,
   suggest, link, onReady, fetchFeed, fetchDetails,
-  menu, onNavigate, creators,
+  menu, onNavigate, creators, recording,
   controls = CONTROLS
 } = {}) {
   const check = useMemo(() => validateDocument(doc, controls), [doc, controls])
@@ -1213,9 +1213,14 @@ export function useFactoryScreen({
     open: navigateRef.current ? (item) => navigateRef.current(item) : null
   }), [menu])
 
+  // A RECORDER (recorder.js): the session and where its video goes are the
+  // app's, handed in as they are.
+  const recorderFor = useCallback(() => recording || null, [recording])
+
   return {
     document: doc,
     tilesFor,
+    recorderFor,
     documentErrors: linkError ? [...check.errors, linkError] : check.errors,
     embedded,
     subformFor,
