@@ -38,9 +38,26 @@ export function asFlow(row) {
       transitions: s.transitions || [],
       // A case's step edits the record the case is for (the engine hands the
       // screen its id). Kept through every save, or the step opens empty.
-      ...(s.opensRecord ? { opensRecord: true } : {})
+      ...(s.opensRecord ? { opensRecord: true } : {}),
+      ...caseSettings(s)
     }))
   }
+}
+
+// WHO, BY WHEN, AND WHEN IT IS DONE (workflow-engine 5.3): a case step's
+// rule for people, lead time, reminders, done check and the steps it needs.
+// Kept as they came through every load and save — a designer that does not
+// show one yet must not drop it, as opensRecord once was.
+export const CASE_SETTINGS = ['assign', 'leadTime', 'reminders', 'doneWhen', 'needs']
+
+function caseSettings(s) {
+  const out = {}
+  CASE_SETTINGS.forEach((k) => {
+    const v = s[k]
+    if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return
+    out[k] = v
+  })
+  return out
 }
 
 /**
@@ -95,7 +112,7 @@ export function createFlowsApi({ fetch: doFetch, base = '' } = {}) {
     loadFlow: async (key) => asFlow(one(await call('GET', `/${enc(key)}`))),
     saveFlow: async (flow) => asFlow(one(await call('PUT', `/${enc(flow.key)}`, {
       name: flow.name,
-      steps: flow.steps.map((s) => ({ stepKey: s.stepKey, label: s.label, screen: s.screen, layout: s.layout, transitions: s.transitions, opensRecord: Boolean(s.opensRecord) }))
+      steps: flow.steps.map((s) => ({ stepKey: s.stepKey, label: s.label, screen: s.screen, layout: s.layout, transitions: s.transitions, opensRecord: Boolean(s.opensRecord), ...caseSettings(s) }))
     }))),
     // Answers with the flow's status, not its steps — nothing to rebuild from it.
     publishFlow: async (key) => one(await call('POST', `/${enc(key)}/publish`)),
