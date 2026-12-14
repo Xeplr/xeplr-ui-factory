@@ -25,6 +25,30 @@ const SCREEN = { kind: 'xeplr-screen', version: 1, id: 'complaint_edit', name: '
 const loadScreen = async () => SCREEN
 const atD0 = { runId: 'r1', status: 'waiting', stepKey: 'd0', screen: 'complaint_edit', values: {}, given: { recordId: 'c7' }, previous: {} }
 
+console.log('\nthe designer keeps who, by when, and when it is done')
+{
+  const settings = {
+    assign: { who: [{ kind: 'role', value: 'Controller', scope: 'plant' }], mode: 'any' },
+    leadTime: { after: 15, unit: 'days' },
+    reminders: { from: 'due', remind: [{ after: 1, unit: 'days' }], repeat: { every: 3, unit: 'days' } },
+    doneWhen: 'pcaComplete',
+    needs: ['d8']
+  }
+  const flow = asFlow({ key: 'cms-8d', name: '8D', status: 'draft', steps: [
+    { stepKey: 'pca', label: 'PCA', screen: 'complaint_edit', transitions: [], ...settings },
+    { stepKey: 'd1', label: 'D1', screen: 'complaint_edit', transitions: [], needs: [], doneWhen: null }
+  ] })
+  check('read from the server, every one', JSON.stringify(flow.steps[0].assign) === JSON.stringify(settings.assign) &&
+    flow.steps[0].leadTime.after === 15 && flow.steps[0].reminders.repeat.every === 3 && flow.steps[0].doneWhen === 'pcaComplete' && flow.steps[0].needs[0] === 'd8', flow.steps[0])
+  check('...an empty one is left out', !('needs' in flow.steps[1]) && !('doneWhen' in flow.steps[1]), flow.steps[1])
+  let sent = null
+  const api = createFlowsApi({ fetch: async (url, o) => { if (o.method === 'PUT') sent = JSON.parse(o.body); return { key: 'cms-8d', steps: sent ? sent.steps : [] } } })
+  await api.saveFlow(flow)
+  check('sent back on save, so a designer that does not show them yet does not drop them',
+    JSON.stringify(sent.steps[0].assign) === JSON.stringify(settings.assign) && sent.steps[0].leadTime.unit === 'days' &&
+    sent.steps[0].reminders.from === 'due' && sent.steps[0].doneWhen === 'pcaComplete' && sent.steps[0].needs[0] === 'd8', sent.steps[0])
+}
+
 console.log('\nthe designer keeps a step\'s opensRecord')
 {
   const flow = asFlow({ key: 'cms-8d', name: '8D', status: 'draft', steps: [
