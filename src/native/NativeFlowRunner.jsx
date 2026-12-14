@@ -55,7 +55,7 @@ export function NativeFlowRunner(props) {
     ...screen,
     // The journey's way on IS the screen's own button, renamed — one button, not two.
     // A new record's id comes from the save Next just made (not yet in the ref).
-    done: (r, action) => run.submit(screen.values, r && r.record && r.record[screen.recordKey] != null ? r.record[screen.recordKey] : record.current, action),
+    done: (r, action, note) => run.submit(screen.values, r && r.record && r.record[screen.recordKey] != null ? r.record[screen.recordKey] : record.current, action, note),
     doneLabel: run.sending ? 'Saving…' : 'Next',
     doneButtons: run.buttons && run.buttons.length ? run.buttons : null,
     sending: run.sending

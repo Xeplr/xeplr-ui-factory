@@ -50,7 +50,7 @@ export default function FlowRunnerSample({ run, screen, className, style, title,
           // not two that both look like the way on.
           // The id comes from the save that Next just made when there was one:
           // a new record's id has not reached the ref yet (that is a render away).
-          done: (r, action) => run.submit(values.current, r && r.record && r.record[screen.recordKey] != null ? r.record[screen.recordKey] : record.current, action),
+          done: (r, action, note) => run.submit(values.current, r && r.record && r.record[screen.recordKey] != null ? r.record[screen.recordKey] : record.current, action, note),
           doneLabel: run.sending ? 'Saving…' : 'Next',
           // The step's own buttons, when it has them: each is a way on.
           doneButtons: run.buttons && run.buttons.length ? run.buttons : null,

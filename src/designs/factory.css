@@ -545,6 +545,20 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
   color: var(--xf-ink); background: var(--xf-field-bg); border: 1px solid var(--xf-field-border);
 }
 .xeplr-factory-ask-note { resize: vertical; min-height: 80px; }
+/* A flow step's button asking for a note (Send back: say why), in the footer. */
+.xeplr-factory-step-note { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.xeplr-factory-step-note-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.xeplr-factory-step-note-field { display: flex; flex-direction: column; gap: 4px; }
+.xeplr-factory-step-note-label { font-weight: 600; font-size: .92em; }
+.xeplr-factory-step-note-input {
+  box-sizing: border-box; width: 100%; font: inherit; padding: 7px 10px; border-radius: 6px; resize: vertical; min-height: 80px;
+  color: var(--xf-ink); background: var(--xf-field-bg); border: 1px solid var(--xf-field-border);
+}
+.xeplr-factory-step-note-input:focus { outline: none; border-color: var(--xf-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--xf-accent) 25%, transparent); }
+@media (max-width: 640px) {
+  .xeplr-factory-step-note-input { font-size: max(16px, 1em); min-height: 88px; }
+  .xeplr-factory-step-note-buttons button { min-height: 44px; }
+}
 .xeplr-factory-ask-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px 12px; }
 .xeplr-factory-ask-value { display: flex; align-items: center; gap: 6px; }
 .xeplr-factory-ask-input {
