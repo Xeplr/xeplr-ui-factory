@@ -2,7 +2,7 @@
 // screen may say and what an answer becomes.
 //
 // Plain script: prints its checks, exits non-zero on failure. No framework.
-import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, MAX_ROWS, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
+import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, safeVideoSrc, videoMarksOf, detailsProblems, MAX_ROWS, MAX_SECTIONS, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
 
 const results = []
 const check = (name, cond, detail) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (!cond && detail ? ' — ' + detail : '')) }
@@ -78,6 +78,57 @@ console.log('a header line, a journey, and a screen that flows')
   const doc = screenFromSpec({ name: 'Order', source: 'orders', layout: 'flow', fields: [{ label: 'Name' }] })
   check('a spec\'s layout reaches the screen, and flow is valid', doc.layout === 'flow' && errs(doc).length === 0, errs(doc).join('; '))
   check('another layout: refused', errs({ ...doc, layout: 'grid' }).some((e) => e.startsWith('layout:')) && SCREEN_LAYOUTS.join() === 'fixed,flow')
+}
+
+console.log('a recorded video')
+{
+  const out = detailsOf({ sections: [
+    { kind: 'header', title: 'Anuradha Singh' },
+    { kind: 'video', title: 'Interview video', src: '/api/recording-play/abc.def', type: 'video/webm;codecs=vp9,opus', poster: 'https://cdn/still.jpg',
+      marks: [{ at: 95.55, label: 'Question 2' }, { at: 0, label: 'Question 1' }, { at: 0, label: 'Question 1' }, { at: -3, label: 'before it began' }, { at: 'x', label: 'no time' }, { at: 12 }, { at: null, label: 'null' }] },
+    { kind: 'video', src: 'javascript:alert(1)' },
+    { kind: 'video', src: '//evil.example/v.mp4' },
+    { kind: 'video', src: 'https://videos.example/v.mp4', type: 'text/html', poster: '/still.jpg' },
+    { title: 'Result', rows: [{ label: 'Result', text: 'Pending' }] }
+  ] })
+  check('a video is kept in its place; one with no playable address is dropped', same(out.sections.map((s) => s.kind), ['header', 'video', 'video', 'facts']), JSON.stringify(out.sections.map((s) => s.kind)))
+  const v = out.sections[1]
+  check('a video: its title, address, type and picture', v.title === 'Interview video' && v.src === '/api/recording-play/abc.def' && v.type === 'video/webm;codecs=vp9,opus' && v.poster === 'https://cdn/still.jpg', JSON.stringify(v))
+  check('its marks: in time order, each once, a tenth of a second; none without a time or a label, none before the start',
+    same(v.marks, [{ at: 0, label: 'Question 1' }, { at: 95.6, label: 'Question 2' }]), JSON.stringify(v.marks))
+  const w = out.sections[2]
+  check('a type that is not a video\'s, and a picture not on the web: left out', w.type === null && w.poster === null && w.title === null && same(w.marks, []), JSON.stringify(w))
+  check('safeVideoSrc: the web and the app\'s own paths, nothing else',
+    safeVideoSrc('https://x/v.mp4') && safeVideoSrc('HTTP://x/v') && safeVideoSrc('/api/p/1') && !safeVideoSrc('//x/v') && !safeVideoSrc('/\\x') &&
+    !safeVideoSrc('data:video/mp4;base64,AA') && !safeVideoSrc('blob:https://x/1') && !safeVideoSrc('api/p') && !safeVideoSrc('') && !safeVideoSrc(null) &&
+    !safeVideoSrc('/' + 'a'.repeat(MAX_VIDEO_SRC)))
+  check('at most ' + MAX_VIDEO_MARKS + ' marks', videoMarksOf(Array.from({ length: 150 }, (_, i) => ({ at: i, label: 'm' + i }))).length === MAX_VIDEO_MARKS)
+  check('marks that are not a list: none', same(videoMarksOf('x'), []) && same(videoMarksOf(null), []))
+}
+
+console.log('limits and plain values')
+{
+  const many = (section) => detailsOf(Array.from({ length: MAX_SECTIONS + 5 }, () => section)).sections.length
+  check('at most ' + MAX_SECTIONS + ' sections — of every kind', [
+    { kind: 'header', title: 'H' },
+    { kind: 'journey', steps: [{ label: 'Placed', done: true }] },
+    { kind: 'video', src: '/api/v/1' },
+    { title: 'Box', rows: [{ text: 'r' }] }
+  ].every((sec) => many(sec) === MAX_SECTIONS))
+  const n = detailsOf([{ rows: [{ label: 'Count', text: 42 }, { label: 'Object', text: { a: 1 } }] }]).sections[0].rows
+  check('a number is shown as text; anything else is nothing', n.length === 1 && n[0].text === '42', JSON.stringify(n))
+  check('a journey with a title keeps it', detailsOf([{ kind: 'journey', title: 'Timeline', steps: [{ label: 'Placed' }] }]).sections[0].title === 'Timeline')
+  const it = detailsOf([{ items: [{ name: 'Lamp', qty: null }, { name: 'Vase', qty: '3' }, { name: 'Bowl', qty: 'many' }] }]).sections[0].items
+  check('an item\'s quantity: a number, or none', same(it.map((i) => i.qty), [null, 3, null]), JSON.stringify(it))
+}
+
+console.log('a details panel\'s props')
+{
+  const at = 'nodes[0]'
+  check('nothing set: no problems', detailsProblems(undefined, at).length === 0 && detailsProblems({}, at).length === 0)
+  check('every prop right: no problems', detailsProblems({ title: 'T', columns: 2, moreLabel: 'More', empty: 'None' }, at).length === 0)
+  const bad = detailsProblems({ title: 1, columns: 5, moreLabel: false, empty: [] }, at).map((e) => e.path)
+  check('each wrong prop refused', same(bad, [at + '.props.title', at + '.props.columns', at + '.props.moreLabel', at + '.props.empty']), JSON.stringify(bad))
 }
 
 const failed = results.filter(([, ok]) => !ok)

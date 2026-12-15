@@ -1217,12 +1217,50 @@ actions.register({ name: 'orderDetails', event: 'recordDetails', execute: async 
   Nothing is saved — it is asked again next time.
 - `columns` (1–3) sections side by side — packed so a short box never
   leaves a hole, and never more columns than boxes; one under another on a phone.
-- Two sections go across the whole width, above the rest:
+- Three sections go across the whole width, above the rest:
   `{ kind: 'header', title: '#GA3068', badges: [{ text: 'Ordered', tone: 'accent' }], sub: 'Naresh, Chennai', aside: '₹8,883 · COD' }`
-  — the record's own line, big, with coloured pills; and
+  — the record's own line, big, with coloured pills;
   `{ kind: 'journey', title?, steps: [{ label, at, sub, done, tone? }] }` — a
   dot per step joined by a line, green up to where the record is (the same
-  journey a list column draws with `display: "steps"`).
+  journey a list column draws with `display: "steps"`); and
+  `{ kind: 'video', title?, src, type?, poster?, marks?: [{ at, label }] }` — a
+  **recorded video played in the page** (see below).
+
+#### A recorded video — `kind: "video"`
+
+A candidate's interview, a delivery's dash-cam clip, a support call: a video
+the record has, watched where its facts are, in a page or a popup.
+
+```js
+actions.register({ name: 'candidateVideo', event: 'recordDetails', execute: async (ctx) => ({ sections: [
+  { kind: 'header', title: ctx.record.name },
+  { kind: 'video', title: 'Interview video', src: await playAddress(ctx.record), type: 'video/webm',
+    marks: [{ at: 0, label: 'Question 1' }, { at: 95.5, label: 'Question 2' }] },
+  { title: 'Result', rows: [{ label: 'Result', text: ctx.record.result }] }
+] }) })
+```
+
+- **`src`** is a web address (`https://…`) or a path on the app's own server
+  (`/api/recording-play/…`); nothing else — not `//host`, `data:`, `blob:` or a
+  script. A `<video>` cannot send the app's sign-in token, so the function
+  answers a **signed, short-lived address** of its own that streams the file,
+  answering `Range` requests so the player can seek. No playable `src`, no
+  section: a record with no video shows nothing.
+- **`type`** — the file's `video/*` type (`video/webm`, `video/mp4`), so the
+  browser can tell at once whether it plays it. Anything else is left out.
+- **`poster`** — a picture (`https://…`) shown before it plays.
+- **`marks`** — the moments worth jumping to (each question, each answer):
+  `at` in seconds from the start, `label` what happens there. Drawn under the
+  player as buttons — `1:35 Question 2` — that jump there and play. Kept in
+  time order, each once, at most 100; one without a time or a label, or before
+  the start, is left out.
+- The **browser's own player**: play, pause, seek, volume, full screen. As wide
+  as the panel, never taller than most of the screen; on a phone the marks are
+  44px tall. On a phone app (`./native`) — React Native has no player and this
+  package imports none — "Play the video" opens it in the phone's own player
+  (a path is put after the host's `baseUrl`), with the marks listed under it.
+- `safeVideoSrc(src)` and `videoMarksOf(marks)` (`@xeplr/ui-factory/model`)
+  are the same checks, for the app's own use.
 - On a screen about a record, set the screen's **`layout: "flow"`** (designer:
   screen → Size → Heights) so the panel — and a feed or list under it — is as
   tall as its content rather than the box it was drawn in.

@@ -18,6 +18,13 @@
 //   { kind: 'journey', title: 'Timeline',
 //     steps: [{ label: 'Placed', at: '19 Nov', sub: 'Shopify', done: true, tone? }] }
 //                                   a dot per step joined by a line — where it is
+//   { kind: 'video', title: 'Interview video', src: 'https://…/play/<signed>',
+//     type: 'video/webm', poster?: 'https://…/still.jpg',
+//     marks: [{ at: 0, label: 'Question 1' }, { at: 95.5, label: 'Question 2' }] }
+//                                   a recorded video, played in the page: the
+//                                   browser's own controls (play, pause, seek,
+//                                   volume, full screen); each mark a button
+//                                   that jumps to its second
 //
 //   { sections: [
 //       { title: 'Contact',
@@ -29,7 +36,9 @@
 //
 // A row with nothing to say is left out — "shows only what the record has".
 // `href` may be a web address, tel: or mailto: — nothing else, so a value can
-// never be a script. With `more`, a "More" button asks the function again with
+// never be a script. A video's `src` may be a web address or an address on
+// the app's own server ("/api/…", never "//…"): a signed, short-lived address
+// the function made, since a <video> cannot send the app's sign-in token. With `more`, a "More" button asks the function again with
 // ctx.query.more = true; what it answers then is drawn under the rest, and is
 // never saved anywhere.
 
@@ -44,6 +53,10 @@ export const MAX_ROWS = 50
 export const MAX_ITEMS = 100
 /** Most characters of one value. */
 export const MAX_DETAIL_TEXT = 2000
+/** Most marks (moments to jump to) on one video. */
+export const MAX_VIDEO_MARKS = 100
+/** Most characters of a video's address. */
+export const MAX_VIDEO_SRC = 4000
 
 const HREF = /^(https?:\/\/|tel:|mailto:)/i
 
@@ -55,6 +68,30 @@ function text(v) {
 export function safeHref(v) {
   const s = text(v).trim()
   return s && HREF.test(s) ? s : null
+}
+
+/**
+ * Where a video may be played from — a web address (http / https), or a path
+ * on the app's own server ("/api/recording-play/…"); never "//host", a
+ * script, data: or blob: — or null.
+ */
+export function safeVideoSrc(v) {
+  const s = text(v).trim()
+  if (!s || s.length > MAX_VIDEO_SRC) return null
+  if (/^https?:\/\//i.test(s)) return s
+  if (s[0] === '/' && s[1] !== '/' && s[1] !== '\\') return s
+  return null
+}
+
+/** A video section's moments to jump to: [{ at: seconds, label }], in time order, each once. */
+export function videoMarksOf(marks) {
+  const seen = new Set()
+  return (Array.isArray(marks) ? marks : [])
+    .filter((m) => m && text(m.label) && Number.isFinite(Number(m.at)) && m.at !== null && m.at !== '' && Number(m.at) >= 0)
+    .map((m) => ({ at: Math.round(Number(m.at) * 10) / 10, label: text(m.label).slice(0, 80) }))
+    .sort((a, b) => a.at - b.at)
+    .filter((m) => { const k = m.at + '|' + m.label; if (seen.has(k)) return false; seen.add(k); return true })
+    .slice(0, MAX_VIDEO_MARKS)
 }
 
 /**
@@ -72,6 +109,15 @@ export function detailsOf(out) {
       const badges = (Array.isArray(s.badges) ? s.badges : []).filter((b) => b && text(b.text)).slice(0, 6)
         .map((b) => ({ text: text(b.text), tone: BADGE_TONES.includes(b.tone) ? b.tone : 'muted' }))
       sections.push({ kind: 'header', title: text(s.title), sub: text(s.sub) || null, badges, aside: text(s.aside) || null })
+      if (sections.length >= MAX_SECTIONS) break
+      continue
+    }
+    if (s.kind === 'video') {
+      // No playable address, no player: a section the record has nothing for is left out.
+      const src = safeVideoSrc(s.src)
+      if (!src) continue
+      const type = typeof s.type === 'string' && /^video\/[\w.+-]+(;.*)?$/i.test(s.type.trim()) ? s.type.trim() : null
+      sections.push({ kind: 'video', title: text(s.title) || null, src, type, poster: safeHref(s.poster) && /^https?:/i.test(s.poster) ? text(s.poster).trim() : null, marks: videoMarksOf(s.marks) })
       if (sections.length >= MAX_SECTIONS) break
       continue
     }
