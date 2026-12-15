@@ -1152,6 +1152,16 @@ interview, a spoken exam. Palette: **Data → Recorder**.
   (`recording`), never written in the document — the person recording may not
   even be signed in (a link with a token). The document says what is enforced
   and how the session reads. No `recording` handed in: the control says so.
+- **What the person sees while recording:** the camera **large**, the
+  question beside it with a ring clock and **Next question →** (the last one
+  says **Finish**). When the clock reaches 0 the next question starts by
+  itself; Next moves on early, and there is no going back. Under 960px the
+  question sits under the camera.
+- **One timer per question, or think-then-answer.** A question with
+  `thinkSeconds: 0` has ONE clock (its `answerSeconds`, at least 10): no "Time
+  to think", no "Start answering". When every question has one, the rules
+  before Start say so. A question with thinking time first shows "Time to
+  think" and **Start answering**, then its answering clock.
 - **One video, not one per question** — a gap between recordings is a gap
   nobody sees. Each question's start is logged (`question`, with its offset in
   ms) so a reviewer can jump to it.
