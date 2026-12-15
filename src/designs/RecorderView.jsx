@@ -46,18 +46,28 @@ function RecorderDesign({ p, style }) {
   )
 }
 
+/** Every question answered on ONE clock: no time to think first (thinkSeconds 0). */
+export function oneTimer(questions) {
+  return (questions || []).length > 0 && questions.every((q) => !q.thinkSeconds)
+}
+
 /** What the person is told before Start: only what this document enforces. */
-function rulesOf(s) {
+function rulesOf(s, questions) {
+  const timing = !questions || !questions.length
+    ? 'Each question has time to think, then time to answer. You can start answering early, and move on when you are done.'
+    : oneTimer(questions)
+      ? 'Each question has one timer. Answer, then move on — or it moves on by itself when the time is up.'
+      : 'Each question has time to think, then time to answer. You can start answering early, and move on when you are done.'
   return [
     s.microphone ? 'Your camera and microphone record the whole session, as one video.' : 'Your camera records the whole session, as one video.',
     s.singleScreen ? 'Only one screen may be connected.' : null,
     s.fullScreen ? 'The session runs full screen.' : null,
     s.onLeave === 'end' ? 'Leaving this page (another tab or window) ends the session.' : 'Leaving this page (another tab or window) is noted for the reviewer.',
-    'Each question has time to think, then time to answer. You can start answering early, and move on when you are done.'
+    timing
   ].filter(Boolean)
 }
 
-function Preview({ stream, small }) {
+function Preview({ stream, small }) {   // small: 'small' (a corner) | 'live' (the big camera beside the question)
   const ref = useRef(null)
   useEffect(() => {
     const v = ref.current
@@ -65,7 +75,7 @@ function Preview({ stream, small }) {
     if (v.srcObject !== stream) v.srcObject = stream || null
     if (stream && v.play) v.play().catch(() => {})
   }, [stream])
-  return <video ref={ref} className={'xeplr-factory-recorder-preview' + (small ? ' xeplr-factory-recorder-preview--small' : '')} muted playsInline autoPlay aria-label="Your camera" />
+  return <video ref={ref} className={'xeplr-factory-recorder-preview' + (small ? ' xeplr-factory-recorder-preview--' + small : '')} muted playsInline autoPlay aria-label="Your camera" />
 }
 
 function RecorderLive({ p, style, recording }) {
@@ -94,7 +104,7 @@ function RecorderLive({ p, style, recording }) {
             {r.who ? <p className="xeplr-factory-recorder-who">{r.who}</p> : null}
             {s.intro ? <p className="xeplr-factory-recorder-intro">{s.intro}</p> : null}
             <p className="xeplr-factory-recorder-count">{total === 1 ? '1 question' : `${total} questions`}</p>
-            <ul className="xeplr-factory-recorder-rules">{rulesOf(s).map((x) => <li key={x}>{x}</li>)}</ul>
+            <ul className="xeplr-factory-recorder-rules">{rulesOf(s, r.questions).map((x) => <li key={x}>{x}</li>)}</ul>
             <button type="button" className="xeplr-factory-primary xeplr-factory-recorder-start" onClick={r.begin} disabled={r.starting}>
               {r.starting ? 'Starting…' : s.startLabel}
             </button>
@@ -103,24 +113,11 @@ function RecorderLive({ p, style, recording }) {
       )}
 
       {(r.phase === 'think' || r.phase === 'answer') && r.question && (
-        <div className="xeplr-factory-recorder-question">
-          <div className="xeplr-factory-recorder-bar">
-            <span>Question {r.index + 1} of {total}</span>
-            <span className="xeplr-factory-recorder-rec" aria-label="Recording"><span className="xeplr-factory-recorder-dot" aria-hidden="true" />REC</span>
-          </div>
-          <p className="xeplr-factory-recorder-text">{r.question.text}</p>
-          <div className="xeplr-factory-recorder-clock" role="timer" aria-live="off">
-            <span className="xeplr-factory-recorder-phase">{r.phase === 'think' ? 'Time to think' : 'Answering'}</span>
-            <span className="xeplr-factory-recorder-time">{clock(r.secondsLeft)}</span>
-          </div>
-          <div className="xeplr-factory-recorder-actions">
-            {r.phase === 'think'
-              ? <button type="button" className="xeplr-factory-primary" onClick={r.answerNow}>Start answering</button>
-              : <button type="button" className="xeplr-factory-primary" onClick={r.next}>{r.index + 1 < total ? 'Next question' : 'Finish'}</button>}
-          </div>
-          <Preview stream={r.stream} small />
-          {r.upload.lastError ? <div className="xeplr-factory-hint" role="status">Connection trouble — the video is kept and sent when the connection is back.</div> : null}
-        </div>
+        <QuestionStage
+          phase={r.phase} index={r.index} total={total} question={r.question} secondsLeft={r.secondsLeft}
+          onAnswer={r.answerNow} onNext={r.next} trouble={Boolean(r.upload.lastError)}
+          camera={<Preview stream={r.stream} small="live" />}
+        />
       )}
 
       {r.away.fullScreen && (r.phase === 'think' || r.phase === 'answer') && (
@@ -147,6 +144,65 @@ function RecorderLive({ p, style, recording }) {
       )}
 
       {r.phase === 'failed' && <div className="xeplr-factory-invalid" role="alert">{r.error}</div>}
+    </div>
+  )
+}
+
+/**
+ * ONE QUESTION, RECORDING: the camera large, the question beside it with ONE
+ * ring clock and Next. When the clock reaches 0 the controller moves on by
+ * itself (useRecorder); Next moves on early. A question with time to think
+ * (thinkSeconds > 0) shows "Time to think" and Start answering first.
+ * Props only — `camera` is the live preview the caller draws.
+ */
+export function QuestionStage({ phase, index, total, question, secondsLeft, onAnswer, onNext, trouble, camera }) {
+  const thinking = phase === 'think'
+  const whole = Math.max(1, thinking ? question.thinkSeconds : question.answerSeconds)
+  const left = secondsLeft === null || secondsLeft === undefined ? whole : secondsLeft
+  const R = 70
+  const round = 2 * Math.PI * R
+  const last = index + 1 >= total
+  return (
+    <div className="xeplr-factory-recorder-question">
+      <div className="xeplr-factory-recorder-bar">
+        <span className="xeplr-factory-recorder-of">Question {index + 1} of {total}</span>
+        <span className="xeplr-factory-recorder-steps" aria-hidden="true">
+          {Array.from({ length: total }, (_, i) => <span key={i} className={'xeplr-factory-recorder-step' + (i < index ? ' is-done' : i === index ? ' is-now' : '')} />)}
+        </span>
+        <span className="xeplr-factory-recorder-rec" aria-label="Recording"><span className="xeplr-factory-recorder-dot" aria-hidden="true" />REC</span>
+      </div>
+      <div className="xeplr-factory-recorder-qmain">
+        {camera}
+        <div className="xeplr-factory-recorder-qside">
+          <p className="xeplr-factory-recorder-text">{question.text}</p>
+          <div className="xeplr-factory-recorder-clock" role="timer" aria-live="off" aria-label={`${left} seconds left of ${whole}`}>
+            <span className="xeplr-factory-recorder-ring">
+              <svg viewBox="0 0 160 160" aria-hidden="true">
+                <circle cx="80" cy="80" r={R} className="xeplr-factory-recorder-ring-track" />
+                <circle cx="80" cy="80" r={R} className="xeplr-factory-recorder-ring-left" strokeDasharray={`${(round * left) / whole} ${round}`} transform="rotate(-90 80 80)" />
+              </svg>
+              <span className="xeplr-factory-recorder-ring-text">
+                <span className="xeplr-factory-recorder-time">{clock(left)}</span>
+                <span className="xeplr-factory-recorder-of-time">of {clock(whole)}</span>
+              </span>
+            </span>
+            <span className="xeplr-factory-recorder-phase">
+              {thinking
+                ? 'Time to think. Your answering time starts after this, or when you press Start answering.'
+                : last
+                  ? 'Answer out loud. When the time is up, the interview finishes by itself.'
+                  : 'Answer out loud. When the time is up, the next question starts by itself.'}
+            </span>
+          </div>
+          <div className="xeplr-factory-recorder-actions">
+            {thinking
+              ? <button type="button" className="xeplr-factory-primary" onClick={onAnswer}>Start answering</button>
+              : <button type="button" className="xeplr-factory-primary" onClick={onNext}>{last ? 'Finish' : 'Next question →'}</button>}
+          </div>
+          {!thinking ? <span className="xeplr-factory-hint">Done early? Move on now. There's no going back.</span> : null}
+          {trouble ? <div className="xeplr-factory-hint" role="status">Connection trouble — the video is kept and sent when the connection is back.</div> : null}
+        </div>
+      </div>
     </div>
   )
 }
