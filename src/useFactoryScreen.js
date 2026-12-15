@@ -104,9 +104,13 @@ export function useFactoryScreen({
   onOpenRecord, onDone, onDirtyChange, params, urlKey, previous,
   fetchRows, fetchRowDetails, pressButton, uploadButtonFile, buttonOptions, onButtonDone, reloadKey,
   suggest, link, onReady, fetchFeed, fetchDetails,
-  menu, onNavigate, creators, recording,
+  menu, onNavigate, creators, recording, readOnly = false,
   controls = CONTROLS
 } = {}) {
+  // READ-ONLY: for someone who may only look. Nothing is typed, saved, added
+  // or deleted here; the designs draw the fields as words (ScreenSample).
+  // The server is still what refuses a save — this only stops offering one.
+  const readOnlyRef = useRef(readOnly); readOnlyRef.current = Boolean(readOnly)
   const check = useMemo(() => validateDocument(doc, controls), [doc, controls])
   // EMBEDDED AS A SUBFORM: `link` is the field pointing back at the record
   // this sits in. It is never shown and never asked for — the host fills it
@@ -474,6 +478,7 @@ export function useFactoryScreen({
    * `extra` is merged into what is sent: a subform's link, from its host.
    */
   const runSave = useCallback(async (extra) => {
+    if (readOnlyRef.current) return { ok: false, readOnly: true }
     if (inFlight.current) return inFlight.current
     const l = live.current
     // A subform with changes is checked BEFORE anything is written, so a bad
@@ -620,6 +625,7 @@ export function useFactoryScreen({
   // ── editing ───────────────────────────────────────────────────────────
   const onChangeRef = useRef(onChange); onChangeRef.current = onChange
   const setValue = useCallback((node, raw) => {
+    if (readOnlyRef.current) return
     let value = parseInput(node, raw)
     if ((node.type === 'dropdown' || node.type === 'radio') && value !== undefined) value = optionValue(optionsFor(node).items, value)
     if (node.type === 'multiselect' && Array.isArray(value)) value = value.map((v) => optionValue(optionsFor(node).items, v))
@@ -849,6 +855,7 @@ export function useFactoryScreen({
 
   const onDeleteRef = useRef(onDelete); onDeleteRef.current = onDelete
   const deleteRecord = useCallback(async (node, rec) => {
+    if (readOnlyRef.current) throw new Error('This screen is read-only')
     const id = rec ? rec[recordKey] : undefined
     await hook('delete')(rec, {
       id, source: listSource(doc, node), screen: doc.id, node, document: doc,
@@ -921,7 +928,10 @@ export function useFactoryScreen({
     const placeId = rec ? rec[live.current.recordKey] : undefined
     const place = placeId !== undefined && placeId !== null && placeId !== ''
     if (place) setOpenPlace({ screen: screenId, id: placeId })
-    const base = { node, screenId, record: rec || null, document: null, loading: true, error: null, params: given, label, place, adding }
+    // A list that reads its rows BESIDE it (openIn 'side'): the same popup,
+    // drawn as a panel on the right by the design, the list still usable.
+    const side = Boolean(node && node.type === 'list' && node.props && node.props.openIn === 'side')
+    const base = { node, screenId, record: rec || null, document: null, loading: true, error: null, params: given, label, place, adding, side }
     setPopup(base)
     try {
       let found = screensRef.current && screensRef.current[screenId]
@@ -1045,6 +1055,17 @@ export function useFactoryScreen({
     }
   }, [doc]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /**
+   * The id of `node`'s row open beside it (openIn 'side'), or null — the row
+   * the list marks as open. As a string: the URL's id and a row's compare.
+   */
+  const openRowFor = useCallback((node) => {
+    const p = popup
+    if (!p || !p.side || !p.node || !node || p.node.id !== node.id || !p.record) return null
+    const id = p.record[recordKey]
+    return id === undefined || id === null || id === '' ? null : String(id)
+  }, [popup, recordKey])
+
   const closeEditor = useCallback(() => {
     setPopup(null)
     setOpenPlace(null)
@@ -1078,7 +1099,7 @@ export function useFactoryScreen({
   const addNewFor = useCallback((node) => addNewItems(node && node.props, (id) => {
     const d = screensRef.current && screensRef.current[id]
     return d && d.name ? d.name : null
-  }).filter((item) => !item.creator || Boolean(creators && creators[item.creator])), [knownScreens, creators]) // eslint-disable-line react-hooks/exhaustive-deps
+  }).filter((item) => !readOnlyRef.current && (!item.creator || Boolean(creators && creators[item.creator]))), [knownScreens, creators, readOnly]) // eslint-disable-line react-hooks/exhaustive-deps
   const startAdd = useCallback((node, item) => {
     if (!item) return
     if (item.screen) return openPopup({ node, screenId: item.screen, params: item.params, adding: node.id })
@@ -1233,6 +1254,7 @@ export function useFactoryScreen({
     bulkFor,
     popupSave,
     popupPressed,
+    openRowFor,
     addNewFor,
     startAdd,
     adding: addingNow,
@@ -1275,7 +1297,8 @@ export function useFactoryScreen({
     detailsFor,
     deleteRecord,
     recordKey,
-    canDelete: Boolean(onDelete) || Boolean(hooks && typeof hooks.delete === 'function'),
+    canDelete: !readOnly && (Boolean(onDelete) || Boolean(hooks && typeof hooks.delete === 'function')),
+    readOnly: Boolean(readOnly),
     actionsFor,
     hooks
   }

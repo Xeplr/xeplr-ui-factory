@@ -15,7 +15,7 @@ import { EMAIL_KIND, createEmail } from './email.js'
 import { SLACK_KIND } from './slack.js'
 import { TEXT_KIND } from './text.js'
 import { testTargetsOf } from './slacks.js'
-import { BuilderSample, ScreenSample, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample, SlackBuilderSample, TextBuilderSample } from './designs/index.js'
+import { BuilderSample, ScreenSample, ScreenModal, ScreenSide, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample, SlackBuilderSample, TextBuilderSample } from './designs/index.js'
 
 /**
  * The builder, ready-made. Saves itself — there is no Save button.
@@ -134,6 +134,10 @@ export function TextBuilder({ design: Design = TextBuilderSample, className, sty
  *                    picks the new one. Passed on to the popup's screen too.
  * @prop recording    { session: { questions, who? }, start, sendChunk, log, finish } — a recorder control's
  *                    questions and where its video goes (recorder.js). Never passed to a popup.
+ * @prop readOnly     true for someone who may only look (a studio's client): fields read as words; no
+ *                    Save, buttons, + New, delete or row functions. A feed's comments and card buttons
+ *                    stay — the server offers them per person. Passed on to popups and subforms. The
+ *                    server must still refuse their saves (a beforeSave event).
  */
 export function FactoryScreen(props) {
   const ctrl = useFactoryScreen(props)
@@ -161,6 +165,7 @@ export function FactoryScreen(props) {
           document={sub.document}
           record={sub.record || undefined}
           link={node.props.belongsTo}
+          readOnly={props.readOnly}
           onReady={(api) => ctrl.registerSubform(node.id, api)}
           onDirtyChange={(d) => ctrl.subformDirty(node.id, d)}
           recordKey={props.recordKey}
@@ -191,8 +196,18 @@ export function FactoryScreen(props) {
           </ScreenModal>
         )
       }}
-      renderPopup={(popup) => (
-        <ScreenModal
+      // Another row clicked while one is open beside the list: its unsaved changes are asked about.
+      canLeavePopup={() => {
+        // eslint-disable-next-line no-alert
+        if (popupDirty.current && typeof window !== 'undefined' && !window.confirm('Discard your unsaved changes?')) return false
+        popupDirty.current = false
+        return true
+      }}
+      renderPopup={(popup) => {
+        // A list with openIn 'side' reads the row beside it; any other, a popup over it.
+        const Frame = popup.side ? ScreenSide : ScreenModal
+        return (
+        <Frame
           title={popup.document ? [popup.document.name, popup.label].filter(Boolean).join(' · ') : (popup.error ? 'Could not open' : 'Loading…')}
           width={popup.document ? popup.document.width : undefined}
           onClose={closePopup}
@@ -210,6 +225,8 @@ export function FactoryScreen(props) {
               // the record this list is on. Hidden on the form when the
               // screen says a field is filled in by whoever opens it.
               params={popup.params || undefined}
+              // A row opened from a read-only screen is read-only too.
+              readOnly={props.readOnly}
               recordKey={props.recordKey}
               onSave={ctrl.popupSave}
               fetchOptions={props.fetchOptions}
@@ -241,8 +258,9 @@ export function FactoryScreen(props) {
               onDirtyChange={(d) => { popupDirty.current = d }}
             />
           )}
-        </ScreenModal>
-      )}
+        </Frame>
+        )
+      }}
     />
   )
 }

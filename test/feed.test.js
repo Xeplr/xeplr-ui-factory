@@ -5,7 +5,7 @@
 import {
   validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes,
   FEED_EVENT, MAX_FEED_ENTRIES, entriesOf, shownEntries, initials, composeValues, convertParams, CONTROLS,
-  entryButtonsOf, buttonById, MAX_ENTRY_BUTTONS
+  entryButtonsOf, buttonById, MAX_ENTRY_BUTTONS, CARD_TONES, MAX_CARD_TICKS, fileViewKind
 } from '../src/model.js'
 
 const results = []
@@ -65,7 +65,7 @@ console.log('what an answer becomes')
     null, 'text'
   ] })
   check('the entries a renderer can draw, in order; the rest dropped', same(out.map((e) => e.id), ['1', 'e1', 'only-file', 'odd']), JSON.stringify(out.map((e) => e.id)))
-  check('a comment keeps its writer, badge, when and files with a path', same(out[0], { id: '1', kind: 'comment', text: 'Gift wrap please', author: { name: 'Riya Shah', badge: 'Packing' }, at: 'Today, 4:00 pm', files: [{ path: 'orders/a1__wrap.jpg', name: 'wrap.jpg' }], sub: null, buttons: [], convert: null, converted: null }), JSON.stringify(out[0]))
+  check('a comment keeps its writer, badge, when and files with a path', same(out[0], { id: '1', kind: 'comment', text: 'Gift wrap please', author: { name: 'Riya Shah', badge: 'Packing' }, at: 'Today, 4:00 pm', files: [{ path: 'orders/a1__wrap.jpg', name: 'wrap.jpg' }], sub: null, card: null, buttons: [], convert: null, converted: null }), JSON.stringify(out[0]))
   check('an event keeps its kind', out[1].kind === 'event' && out[1].author.name === 'Amit' && out[1].author.badge === null)
   check('an unknown kind is a comment; an author with no name is none', out[3].kind === 'comment' && out[3].author === null)
   check('a bare list is accepted too', entriesOf([{ id: 'a', text: 'x' }]).length === 1)
@@ -137,6 +137,49 @@ console.log('buttons on an entry — entryButtons')
   check('one that offers none: none', same(plain.buttons, []))
   check('shown: the feed\'s buttons the entry offers — one it names that the feed has not, never', same(entryButtonsOf(node, offered).map((b) => b.id), ['notify']))
   check('...and none on an entry that offers none', entryButtonsOf(node, plain).length === 0 && entryButtonsOf(null, offered).length === 0)
+}
+
+console.log('cards — a decision or an approval inside the discussion')
+{
+  const [dec, bare, odd] = entriesOf([
+    { id: 'd1', text: 'Verandah: plan B with the wider steps', author: { name: 'You' }, at: 'Mon',
+      card: { title: 'Decision · Agreed', tone: 'ok', ticks: [{ label: 'Mr. Mehra', done: true }, { label: 'Mrs. Mehra' }, { done: true }, 'x'] },
+      buttons: ['agree', 'notYet'],
+      files: [{ path: 'p/a__plan-b.pdf', badge: '✓ Final' }, { path: 'p/a__plan-a.pdf', quiet: true }, { path: 'p/c.jpg', badge: 7, quiet: 'yes' }] },
+    { id: 'd2', card: { tone: 'wait' } },
+    { id: 'd3', text: 't', card: { title: { a: 1 }, tone: 'loud', ticks: 'no' } }
+  ])
+  check('a card keeps its heading, tone and ticks (a tick needs a label; done is only true)',
+    same(dec.card, { title: 'Decision · Agreed', tone: 'ok', ticks: [{ label: 'Mr. Mehra', done: true }, { label: 'Mrs. Mehra', done: false }] }), JSON.stringify(dec.card))
+  check('its files keep a badge and quiet only when said — a badge is text, quiet is only true',
+    same(dec.files, [{ path: 'p/a__plan-b.pdf', name: null, badge: '✓ Final' }, { path: 'p/a__plan-a.pdf', name: null, quiet: true }, { path: 'p/c.jpg', name: null, badge: '7' }]), JSON.stringify(dec.files))
+  check('its buttons are the feed\'s entryButtons, like any entry', same(dec.buttons, ['agree', 'notYet']))
+  check('a card with no text and no files is still an entry', bare && bare.id === 'd2' && bare.card.tone === 'wait' && bare.card.title === null)
+  check('an unknown tone is none; a heading that is not text or a number is none; ticks that are not a list are none',
+    odd.card.tone === null && odd.card.title === null && same(odd.card.ticks, []))
+  check('the tones', same(CARD_TONES, ['wait', 'ok', 'no', 'old']))
+  const many = entriesOf([{ id: 'm', card: { ticks: Array.from({ length: MAX_CARD_TICKS + 5 }, (_, i) => ({ label: 'p' + i })) } }])[0]
+  check(`at most ${MAX_CARD_TICKS} ticks`, many.card.ticks.length === MAX_CARD_TICKS)
+}
+
+console.log('files open in the app')
+{
+  check('pictures open as pictures', ['a.jpg', 'B.PNG', 'x/y.webp', 'p.heic', 'q.jpeg?sig=1'].every((f) => fileViewKind(f) === 'image'))
+  check('a PDF opens as a PDF', fileViewKind('plans/v2__layout.PDF') === 'pdf')
+  check('anything else downloads', [null, '', 'a.dwg', 'b.xlsx', 'pdf'].every((f) => fileViewKind(f) === null))
+}
+
+console.log('several files with one comment')
+{
+  const two = ['p/a__plan.pdf', 'p/b__elev.jpg']
+  check('with a form that takes several: the list is saved',
+    same(composeValues(COMPOSE, 7, 'v2', two, { several: true }).values, { orderId: 7, body: 'v2', attachment: two }))
+  check('files alone are a comment', same(composeValues(COMPOSE, 7, '', two, { several: true }).values.attachment, two))
+  check('one file, as a list, on a form that takes one: saved as one path', composeValues(COMPOSE, 7, 'x', ['p/a.pdf']).values.attachment === 'p/a.pdf')
+  check('two files where the form takes one: refused', /Only one file/.test(composeValues(COMPOSE, 7, 'x', two).error))
+  check('more than the form takes: refused', /At most 1 files/.test(composeValues(COMPOSE, 7, 'x', two, { several: true, maxFiles: 1 }).error))
+  check('empty paths are dropped; none left and no text: refused', /Write something/.test(composeValues(COMPOSE, 7, ' ', ['', null], { several: true }).error))
+  check('an empty list on a form that takes several: no file field written', !('attachment' in composeValues(COMPOSE, 7, 'x', [], { several: true }).values))
 }
 
 const failed = results.filter(([, ok]) => !ok)

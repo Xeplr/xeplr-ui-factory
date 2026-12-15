@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { filePicker, isImageFile } from '../controls.js'
-import { fileLabel } from '../values.js'
+import { fileLabel, READ_EMPTY } from '../values.js'
 import { useFilePreview } from '../useFilePreview.js'
 
 // THE FILES A FIELD HOLDS, AND THE PICKER THAT ADDS ONE — a file field's, and
@@ -16,8 +16,9 @@ import { useFilePreview } from '../useFilePreview.js'
  * @param onChange  (paths) → void
  * @param upload    async (File) → { path }
  * @param readFile  async (path) → Blob — a picture's preview; names only without it
+ * @param readOnly  the files only: no adding, no Remove (a read-only screen)
  */
-export default function FileField({ id, rules, files, onChange, onBlur, upload, readFile, disabled, design, inputProps, style }) {
+export default function FileField({ id, rules, files, onChange, onBlur, upload, readFile, disabled, readOnly, design, inputProps, style }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(null)
   const r = rules || {}
@@ -50,6 +51,16 @@ export default function FileField({ id, rules, files, onChange, onBlur, upload, 
 
   const remove = (path) => { onChange(list.filter((p) => p !== path)); if (onBlur) onBlur() }
   const hint = [r.accept || 'any file', r.maxSize ? `up to ${r.maxSize} MB` : null, several && r.maxFiles ? `at most ${r.maxFiles} files` : null].filter(Boolean).join(' · ')
+
+  if (readOnly) {
+    return (
+      <div className="xeplr-factory-files">
+        {list.length
+          ? <ul className="xeplr-factory-files-list">{list.map((path) => <FileItem key={path} path={path} readFile={readFile} />)}</ul>
+          : <div className="xeplr-factory-files-none">{READ_EMPTY}</div>}
+      </div>
+    )
+  }
 
   return (
     <div className="xeplr-factory-files">
@@ -93,7 +104,7 @@ function FileItem({ path, readFile, disabled, onRemove }) {
         ? <img className="xeplr-factory-files-thumb" src={preview.url} alt="" />
         : <span className="xeplr-factory-files-icon" aria-hidden="true">{picture ? '🖼' : '📄'}</span>}
       <span className="xeplr-factory-files-name" title={fileLabel(path)}>{fileLabel(path)}</span>
-      <button type="button" className="xeplr-factory-files-remove" disabled={disabled} onClick={onRemove} aria-label={`Remove ${fileLabel(path)}`}>Remove</button>
+      {onRemove && <button type="button" className="xeplr-factory-files-remove" disabled={disabled} onClick={onRemove} aria-label={`Remove ${fileLabel(path)}`}>Remove</button>}
     </li>
   )
 }

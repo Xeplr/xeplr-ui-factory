@@ -6,6 +6,9 @@
 //   pickDate({ mode: 'date' | 'datetime', value }) → 'YYYY-MM-DD' | 'YYYY-MM-DDTHH:mm' | null
 //   scanCode({ title, note, many }) → the code the camera read, or null (Done / Back)
 //   baseUrl  the server, for a picture the server names by a path of its own
+//   openFile({ path, name, readFile })  optional, the app's own: opens a stored file that is
+//            not a picture (a PDF in the phone's viewer, e.g. with expo-file-system + expo-sharing);
+//            without it a feed's file shows its name only
 //
 // The Expo modules are HANDED IN, not imported: this package depends on no
 // Expo module, so a web app installs nothing, and a phone app installs only
@@ -71,7 +74,7 @@ function Scanner({ CameraView, title, note, onCode, onClose }) {
   )
 }
 
-export function NativeHostProvider({ modules = {}, baseUrl = '', appName = 'this app', children }) {
+export function NativeHostProvider({ modules = {}, baseUrl = '', appName = 'this app', openFile = null, children }) {
   const t = useNativeTheme()
   const { ImagePicker, DocumentPicker, DateTimePicker, DateTimePickerAndroid, CameraView, Camera } = modules
   const [asking, setAsking] = useState(null)   // iOS: { mode, value }
@@ -135,13 +138,14 @@ export function NativeHostProvider({ modules = {}, baseUrl = '', appName = 'this
 
   // In a browser (Expo's web build) dates are typed and files picked by the screen's own fallbacks.
   const host = useMemo(() => {
-    if (Platform.OS === 'web') return { baseUrl }
+    if (Platform.OS === 'web') return openFile ? { baseUrl, openFile } : { baseUrl }
     const h = { baseUrl }
+    if (openFile) h.openFile = openFile
     if (ImagePicker) h.pickFile = pickFile
     if (DateTimePicker && DateTimePickerAndroid) h.pickDate = pickDate
     if (CameraView && Camera) h.scanCode = scanCode
     return h
-  }, [baseUrl, ImagePicker, DateTimePicker, DateTimePickerAndroid, CameraView, Camera, pickFile, pickDate, scanCode])
+  }, [baseUrl, openFile, ImagePicker, DateTimePicker, DateTimePickerAndroid, CameraView, Camera, pickFile, pickDate, scanCode])
 
   return (
     <HostContext.Provider value={host}>

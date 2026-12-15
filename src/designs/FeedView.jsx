@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react'
 import { boxStyle, fieldStyle } from './styles.js'
-import { filePicker, isImageFile } from '../controls.js'
-import { initials } from '../feed.js'
+import { filePicker } from '../controls.js'
+import { initials, fileViewKind } from '../feed.js'
 import { RunButton } from './ButtonsView.jsx'
 import { fileLabel as fileName } from '../values.js'
 import { useFilePreview } from '../useFilePreview.js'
+import { useFileViewer } from '../useFileViewer.js'
+import FileViewer from './FileViewer.jsx'
 
 // A RECORD'S FEED, DRAWN — comments as full rows (avatar, name, badge, when,
-// what was said, its file), the record's history as quiet one-line rows
-// between them, and the box to write a comment. Presentation only: the
+// what was said, its files), cards (a decision, an approval: heading, files,
+// ticks, buttons), the record's history as quiet one-line rows between them,
+// and the box to write a comment. Pictures and PDFs open in the viewer. Presentation only: the
 // entries, the switch and the posting are the controller's (useFeeds.js).
 //
 // On the canvas (design) it shows what it will look like, with no entries.
@@ -17,6 +20,7 @@ export default function FeedView({ node, design, feed }) {
   // A feed entry's button (entryButtons), while it is asked or pressed; and the entry last pressed on, for its message.
   const [running, setRunning] = useState(null)
   const [ranOn, setRanOn] = useState(null)
+  const viewer = useFileViewer(feed ? feed.readFile : null)
   const p = node.props || {}
   const style = { ...fieldStyle(p.style), ...boxStyle(p.style) }
 
@@ -54,12 +58,13 @@ export default function FeedView({ node, design, feed }) {
         )}
         {feed.entries.map((e) => (e.kind === 'event'
           ? <EventRow key={e.id} entry={e} />
-          : <CommentRow key={e.id} entry={e} readFile={feed.readFile} convert={feed.convert}
+          : <CommentRow key={e.id} entry={e} readFile={feed.readFile} convert={feed.convert} onOpenFile={viewer.open}
               panel={feed.entryPanel ? feed.entryPanel(e) : null} ranHere={ranOn === e.id}
               onRun={(button, panel) => { setRanOn(e.id); setRunning({ button, panel }) }} />))}
       </div>
       {running && <RunButton button={running.button} panel={running.panel} onClose={() => setRunning(null)} />}
       {feed.compose && p.order === 'oldest' && <Compose node={node} compose={feed.compose} />}
+      <FileViewer viewer={viewer} />
     </div>
   )
 }
@@ -88,9 +93,15 @@ function EntryButtons({ panel, onRun }) {
   ))
 }
 
-function CommentRow({ entry, readFile, convert, panel, ranHere, onRun }) {
+function CommentRow({ entry, readFile, convert, panel, ranHere, onRun, onOpenFile }) {
   const name = entry.author ? entry.author.name : ''
   const note = ranHere && panel && panel.note && panel.buttons.some((b) => b.id === panel.note.button) ? panel.note : null
+  const files = entry.files.length > 0 && (
+    <div className="xeplr-factory-feed-files">
+      {entry.files.map((f, i) => <Attachment key={f.path} file={f} readFile={readFile} onOpen={() => onOpenFile(entry.files, i)} />)}
+    </div>
+  )
+  if (entry.card) return <CardRow entry={entry} name={name} files={files} note={note} panel={panel} onRun={onRun} />
   return (
     <div className="xeplr-factory-feed-comment">
       <span className="xeplr-factory-feed-avatar" aria-hidden="true">{initials(name)}</span>
@@ -107,12 +118,35 @@ function CommentRow({ entry, readFile, convert, panel, ranHere, onRun }) {
         {note && <div className={`xeplr-factory-feed-note${note.kind === 'error' ? ' xeplr-factory-feed-error' : ''}`} role={note.kind === 'error' ? 'alert' : 'status'}>{note.text}</div>}
         {entry.sub && <div className="xeplr-factory-feed-sub">{entry.sub}</div>}
         {entry.text && <div className="xeplr-factory-feed-text">{entry.text}</div>}
-        {entry.files.length > 0 && (
-          <div className="xeplr-factory-feed-files">
-            {entry.files.map((f) => <Attachment key={f.path} file={f} readFile={readFile} />)}
-          </div>
-        )}
+        {files}
       </div>
+    </div>
+  )
+}
+
+// A CARD — a decision or an approval inside the discussion: its heading, who
+// and when, what was decided, its files (the final ones badged), who has
+// agreed (✓) and who not yet (○), and its buttons (Agree / Not yet).
+function CardRow({ entry, name, files, note, panel, onRun }) {
+  const c = entry.card
+  return (
+    <div className={`xeplr-factory-feed-card${c.tone ? ` xeplr-factory-feed-card--${c.tone}` : ''}`}>
+      <div className="xeplr-factory-feed-card-head">
+        {c.title && <span className="xeplr-factory-feed-card-title">{c.title}</span>}
+        <span className="xeplr-factory-feed-card-who">
+          {[name, entry.author && entry.author.badge, entry.at].filter(Boolean).join(' · ')}
+        </span>
+      </div>
+      {entry.sub && <div className="xeplr-factory-feed-sub">{entry.sub}</div>}
+      {entry.text && <div className="xeplr-factory-feed-card-text">{entry.text}</div>}
+      {files}
+      {c.ticks.length > 0 && (
+        <ul className="xeplr-factory-feed-ticks">
+          {c.ticks.map((t, i) => <li key={i} className={t.done ? 'xeplr-factory-feed-tick--done' : undefined}><span aria-hidden="true">{t.done ? '✓' : '○'}</span> {t.label}</li>)}
+        </ul>
+      )}
+      {panel && panel.buttons.length > 0 && <div className="xeplr-factory-feed-card-acts"><EntryButtons panel={panel} onRun={onRun} /></div>}
+      {note && <div className={`xeplr-factory-feed-note${note.kind === 'error' ? ' xeplr-factory-feed-error' : ''}`} role={note.kind === 'error' ? 'alert' : 'status'}>{note.text}</div>}
     </div>
   )
 }
@@ -131,35 +165,29 @@ function EventRow({ entry }) {
   )
 }
 
-/** A picture as a thumbnail; anything else as a chip that downloads it. */
-function Attachment({ file, readFile }) {
+/**
+ * A picture as a thumbnail; anything else as a chip. A picture or a PDF opens
+ * in the viewer; anything else downloads (the viewer's `open` decides).
+ * A badge ("✓ Final") marks it; quiet dims one that no longer counts.
+ */
+function Attachment({ file, readFile, onOpen }) {
   const name = file.name || fileName(file.path)
-  const picture = isImageFile(file.path)
+  const picture = fileViewKind(file.path) === 'image'
   const preview = useFilePreview(picture ? file.path : null, readFile)
-  const [failed, setFailed] = useState(false)
-  const download = async () => {
-    if (!readFile) return
-    try {
-      const blob = await readFile(file.path)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url; a.download = name
-      document.body.appendChild(a); a.click(); a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (err) {
-      setFailed(true)
-    }
-  }
+  const kind = fileViewKind(file.name || file.path) || fileViewKind(file.path)
+  const look = `${file.quiet ? ' xeplr-factory-feed-file--quiet' : ''}${file.badge ? ' xeplr-factory-feed-file--badged' : ''}`
+  const badge = file.badge ? <span className="xeplr-factory-feed-file-badge">{file.badge}</span> : null
   if (picture && preview.url) {
     return (
-      <a className="xeplr-factory-feed-thumb" href={preview.url} target="_blank" rel="noreferrer" title={name}>
+      <button type="button" className={`xeplr-factory-feed-thumb${look}`} onClick={onOpen} title={`Open ${name}`} disabled={!readFile}>
         <img src={preview.url} alt={name} />
-      </a>
+        {badge}
+      </button>
     )
   }
   return (
-    <button type="button" className="xeplr-factory-feed-file" onClick={download} disabled={!readFile} title={failed ? 'Could not download' : 'Download'}>
-      {name}{failed ? ' — could not download' : ''}
+    <button type="button" className={`xeplr-factory-feed-file${look}`} onClick={onOpen} disabled={!readFile} title={kind ? 'Open' : 'Download'}>
+      <span aria-hidden="true">{kind === 'pdf' ? '📄' : kind === 'image' ? '🖼' : '📎'}</span> {name}{badge}
     </button>
   )
 }
@@ -170,12 +198,15 @@ function Compose({ node, compose }) {
   const [fileError, setFileError] = useState(null)
   const picker = compose.fileRules ? filePicker(compose.fileRules) : null
   const choose = async (e) => {
-    const file = e.target.files && e.target.files[0]
+    const chosen = Array.from(e.target.files || [])
     e.target.value = ''
-    if (!file || !compose.upload) return
+    if (!chosen.length || !compose.upload) return
     setFileError(null)
+    // With several, each chosen file is stored in turn, up to what the form takes.
+    const room = compose.several ? (compose.maxFiles ? Math.max(compose.maxFiles - compose.files.length, 0) : chosen.length) : 1
+    if (chosen.length > room) setFileError(compose.several ? `At most ${compose.maxFiles} files — the first ${room} were added` : 'One file per comment here')
     setUploading(true)
-    try { await compose.upload(file) } catch (err) { setFileError(err.message || 'Could not attach') } finally { setUploading(false) }
+    try { for (const file of chosen.slice(0, room)) await compose.upload(file) } catch (err) { setFileError(err.message || 'Could not attach') } finally { setUploading(false) }
   }
   const busy = compose.posting || uploading
   const id = `xeplr-factory-feed-${node.id}`
@@ -196,15 +227,18 @@ function Compose({ node, compose }) {
       <div className="xeplr-factory-feed-compose-bar">
         {compose.upload && (
           <>
-            <input ref={input} type="file" hidden accept={picker ? picker.accept : undefined} capture={picker ? picker.capture : undefined} onChange={choose} />
-            {compose.file
-              ? <span className="xeplr-factory-feed-file xeplr-factory-feed-file--chosen">
-                  {compose.file.name || fileName(compose.file.path)}
-                  <button type="button" className="xeplr-factory-feed-unattach" aria-label="Remove the file" onClick={compose.removeFile} disabled={busy}>×</button>
-                </span>
-              : <button type="button" className="xeplr-factory-secondary" onClick={() => input.current && input.current.click()} disabled={busy}>
-                  {uploading ? 'Attaching…' : 'Attach'}
-                </button>}
+            <input ref={input} type="file" hidden multiple={compose.several || undefined} accept={picker ? picker.accept : undefined} capture={picker ? picker.capture : undefined} onChange={choose} />
+            {compose.files.map((f) => (
+              <span key={f.path} className="xeplr-factory-feed-file xeplr-factory-feed-file--chosen">
+                {f.name || fileName(f.path)}
+                <button type="button" className="xeplr-factory-feed-unattach" aria-label={`Remove ${f.name || fileName(f.path)}`} onClick={() => compose.removeFile(f.path)} disabled={busy}>×</button>
+              </span>
+            ))}
+            {(!compose.full || uploading) && (
+              <button type="button" className="xeplr-factory-secondary" onClick={() => input.current && input.current.click()} disabled={busy}>
+                {uploading ? 'Attaching…' : compose.files.length ? (compose.several ? 'Add more' : 'Change') : compose.several ? 'Attach files' : 'Attach'}
+              </button>
+            )}
           </>
         )}
         {(compose.error || fileError) && <span className="xeplr-factory-feed-error" role="alert">{compose.error || fileError}</span>}

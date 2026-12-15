@@ -29,6 +29,7 @@
 .xeplr-factory-fd,
 .xeplr-factory-builder,
 .xeplr-factory-modal-backdrop,
+.xeplr-factory-split,
 .xeplr-factory-activity-box {
   --xf-accent: var(--xeplr-accent, #2563eb);
   --xf-accent-ink: var(--xeplr-accent-text, #ffffff);
@@ -96,6 +97,19 @@
   font-size: max(10px, calc(var(--xf-font, 14) * var(--xf-u)));
 }
 .xeplr-factory-field--inline { justify-content: center; }
+/* READ-ONLY (FactoryScreen readOnly): a value under its label, as words — no
+   box, so nothing looks typeable. The label goes quiet; the value carries. */
+.xeplr-factory-field--read { gap: calc(2 * var(--xf-u)); }
+.xeplr-factory-screen--read .xeplr-factory-label { color: var(--xf-muted); font-weight: 500; }
+.xeplr-factory-read {
+  color: var(--xf-ink); line-height: 1.4; overflow-wrap: anywhere;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.xeplr-factory-read--long { white-space: pre-wrap; overflow: auto; text-overflow: clip; }
+.xeplr-factory-files-none { color: var(--xf-ink); }
+/* It flows (ScreenSample): the first row gets the room above it that the
+   design's own position gave it. */
+@media (min-width: 641px) { .xeplr-factory-screen--read .xeplr-factory-page--flow { padding-top: calc(var(--xf-margin) * .5); } }
 .xeplr-factory-label { font-weight: 600; font-size: max(10px, calc((var(--xf-font, 14) - 1) * var(--xf-u))); color: var(--xf-ink); line-height: 1.2; }
 .xeplr-factory-required { color: var(--xf-danger); }
 .xeplr-factory-input {
@@ -997,6 +1011,9 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
      the smallest target a thumb hits reliably. */
   .xeplr-factory-input { --xf-min-font: 16px; font-size: max(16px, 1em); flex: none; min-height: 44px; }
   .xeplr-factory-textarea { min-height: 112px; }
+  /* Read-only words wrap on a phone: there is room below, not beside. */
+  .xeplr-factory-read { font-size: max(16px, 1em); }
+  .xeplr-factory-read:not(.xeplr-factory-read--long) { white-space: normal; }
   .xeplr-factory-files { overflow: visible; }
   .xeplr-factory-files-add { min-height: 44px; }
   .xeplr-factory-files-thumb, .xeplr-factory-files-icon { width: 48px; height: 48px; }
@@ -1198,7 +1215,7 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
 button.xeplr-factory-feed-converted { cursor: pointer; }
 button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-feed-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
-.xeplr-factory-feed-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.xeplr-factory-feed-files { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-top: 2px; }
 .xeplr-factory-feed-thumb img { display: block; width: 88px; height: 88px; object-fit: cover; border-radius: 6px; border: 1px solid var(--xf-border); }
 .xeplr-factory-feed-file {
   display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font: inherit; font-size: .88em; padding: 3px 9px; border-radius: 6px;
@@ -1208,6 +1225,44 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-feed-file:disabled { cursor: default; color: var(--xf-muted); }
 .xeplr-factory-feed-file--chosen { cursor: default; color: var(--xf-ink); }
 .xeplr-factory-feed-unattach { font: inherit; line-height: 1; padding: 0 2px; border: 0; background: none; color: var(--xf-muted); cursor: pointer; }
+.xeplr-factory-feed-thumb { position: relative; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.xeplr-factory-feed-file--quiet { opacity: .5; }
+.xeplr-factory-feed-file-badge { margin-left: 6px; font-size: .8em; font-weight: 600; padding: 0 6px; border-radius: 999px; color: var(--xf-success, #1a7f37); background: color-mix(in srgb, var(--xf-success, #1a7f37) 14%, transparent); }
+.xeplr-factory-feed-thumb .xeplr-factory-feed-file-badge { position: absolute; left: 4px; bottom: 4px; margin: 0; background: var(--xf-surface, #fff); }
+.xeplr-factory-feed-file--badged { border-color: color-mix(in srgb, var(--xf-success, #1a7f37) 55%, var(--xf-border)); }
+/* A card: a decision or an approval inside the discussion. */
+.xeplr-factory-feed-card { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 10px 12px; border: 1px solid var(--xf-border); border-left: 3px solid var(--xf-accent); border-radius: 8px; background: color-mix(in srgb, var(--xf-accent) 5%, transparent); }
+.xeplr-factory-feed-card--ok { border-left-color: var(--xf-success, #1a7f37); background: color-mix(in srgb, var(--xf-success, #1a7f37) 6%, transparent); }
+.xeplr-factory-feed-card--no { border-left-color: var(--xf-danger); background: color-mix(in srgb, var(--xf-danger) 5%, transparent); }
+.xeplr-factory-feed-card--old { opacity: .6; border-left-color: var(--xf-border); background: none; }
+.xeplr-factory-feed-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.xeplr-factory-feed-card-title { font-weight: 600; }
+.xeplr-factory-feed-card-who { font-size: .85em; color: var(--xf-muted); }
+.xeplr-factory-feed-card-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; font-size: 1.02em; }
+.xeplr-factory-feed-ticks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .9em; color: var(--xf-muted); }
+.xeplr-factory-feed-tick--done { color: var(--xf-success, #1a7f37); }
+.xeplr-factory-feed-card-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.xeplr-factory-feed-card-acts .xeplr-factory-feed-convert { font-size: .95em; padding: 6px 16px; }
+/* A picture or a PDF opened over the page. */
+.xeplr-factory-viewer { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: rgba(10, 12, 18, .94); color: #fff; }
+.xeplr-factory-viewer-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex: none; }
+.xeplr-factory-viewer-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xeplr-factory-viewer-count { font-size: .85em; opacity: .7; white-space: nowrap; }
+.xeplr-factory-viewer-spacer { flex: 1; }
+.xeplr-factory-viewer-btn { font: inherit; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+.xeplr-factory-viewer-btn:hover { background: rgba(255,255,255,.22); }
+.xeplr-factory-viewer-x { font-size: 1.3em; line-height: 1; padding: 2px 10px; }
+.xeplr-factory-viewer-body { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 56px 16px; }
+.xeplr-factory-viewer-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+.xeplr-factory-viewer-pdf { width: min(1000px, 100%); height: 100%; border: 0; border-radius: 4px; background: #fff; }
+.xeplr-factory-viewer-note { opacity: .85; display: inline-flex; gap: 10px; align-items: center; }
+.xeplr-factory-viewer-step { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 56px; font-size: 2em; line-height: 1; color: #fff; background: rgba(255,255,255,.1); border: 0; border-radius: 6px; cursor: pointer; }
+.xeplr-factory-viewer-prev { left: 8px; }
+.xeplr-factory-viewer-next { right: 8px; }
+@media (max-width: 640px) {
+  .xeplr-factory-viewer-body { padding: 0 8px 8px; }
+  .xeplr-factory-viewer-step { top: auto; bottom: 16px; transform: none; z-index: 1; }
+}
 .xeplr-factory-feed-event { display: flex; align-items: baseline; gap: 8px; padding: 3px 2px 3px 11px; color: var(--xf-muted); font-size: .88em; }
 .xeplr-factory-feed-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--xf-border); transform: translateY(-1px); }
 .xeplr-factory-feed-event-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -1616,3 +1671,48 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
   .xeplr-factory-recorder-text { font-size: 1.25em; }
   .xeplr-factory-recorder .xeplr-factory-primary { width: 100%; min-height: 44px; }
 }
+
+/* ── a list's row read BESIDE it (a list's openIn "side") ────────────────
+   The screen on the left, still usable; the open row's screen in a panel on
+   the right with its own scroll, its head staying in view. The host can say
+   how tall its own fixed header is with --xeplr-factory-side-top. On a phone
+   the panel is the full screen and its × the way back. */
+.xeplr-factory-split { display: flex; align-items: flex-start; gap: 16px; width: 100%; min-width: 0; }
+.xeplr-factory-split-main { flex: 1 1 auto; min-width: 0; }
+.xeplr-factory-side {
+  flex: 0 0 auto; width: clamp(420px, 38vw, 640px); box-sizing: border-box;
+  position: sticky; top: var(--xeplr-factory-side-top, 0px);
+  max-height: calc(100vh - var(--xeplr-factory-side-top, 0px)); overflow: auto; overscroll-behavior: contain;
+  color: var(--xf-ink); background: var(--xf-surface); border: 1px solid var(--xf-border); border-radius: 10px; outline: none;
+}
+.xeplr-factory-side-head {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px;
+  padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--xf-border); background: var(--xf-surface);
+}
+.xeplr-factory-side-title { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xeplr-factory-side-close {
+  flex: none; min-width: 36px; min-height: 36px; border: none; border-radius: 6px; background: none;
+  font-size: 22px; line-height: 1; cursor: pointer; color: var(--xf-muted);
+}
+.xeplr-factory-side-close:hover, .xeplr-factory-side-close:focus-visible { color: var(--xf-ink); background: var(--xf-hover); }
+.xeplr-factory-side-body { padding: 8px 16px 16px; }
+/* The panel is the frame; the screen inside it does not draw a second one. */
+.xeplr-factory-side-body > .xeplr-factory-screen { border: none; border-radius: 0; }
+.xeplr-factory-card.is-open { border-color: var(--xf-accent); box-shadow: inset 0 0 0 1px var(--xf-accent); }
+@media (max-width: 639.98px) {
+  .xeplr-factory-side { position: fixed; inset: 0; z-index: 9000; width: auto; max-height: none; border: none; border-radius: 0; }
+  .xeplr-factory-side-close { min-width: 44px; min-height: 44px; }
+  .xeplr-factory-side-body { padding: 8px 12px 24px; }
+}
+
+/* ── a column drawn as progress (display "progress"): "3 of 5 tasks" over a thin bar ── */
+.xeplr-factory-progress { display: inline-flex; flex-direction: column; gap: 4px; width: 100%; min-width: 88px; max-width: 220px; vertical-align: middle; }
+.xeplr-factory-progress-words { font-size: .92em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xeplr-factory-progress-bar { display: block; height: 4px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--xf-ink) 10%, transparent); }
+.xeplr-factory-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--xf-accent); }
+.xeplr-factory-progress--success .xeplr-factory-progress-fill { background: var(--xf-good); }
+.xeplr-factory-progress--warning .xeplr-factory-progress-fill { background: var(--xf-warn); }
+.xeplr-factory-progress--danger .xeplr-factory-progress-fill { background: var(--xf-danger); }
+.xeplr-factory-progress--info .xeplr-factory-progress-fill { background: var(--xf-info); }
+.xeplr-factory-progress--violet .xeplr-factory-progress-fill { background: var(--xf-violet); }
+.xeplr-factory-progress--muted .xeplr-factory-progress-fill { background: var(--xf-muted); }

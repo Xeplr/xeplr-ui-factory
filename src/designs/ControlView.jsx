@@ -13,6 +13,7 @@ import RecorderView from './RecorderView.jsx'
 import FileField from './FileField.jsx'
 import { fieldStyle, labelStyle, boxStyle } from './styles.js'
 import { ADD_NEW_VALUE } from '../addNew.js'
+import { readText, READ_AS_TEXT } from '../values.js'
 
 // How each control LOOKS — the one renderer, used both on the builder's
 // canvas (mode 'design': inert, so a press drags it) and on a live screen
@@ -23,12 +24,18 @@ import { ADD_NEW_VALUE } from '../addNew.js'
 
 const ids = (node) => `xeplr-factory-${node.id}`
 
-export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, recording, suggest, onPick, addNew }) {
+export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, readOnly, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, recording, suggest, onPick, addNew }) {
   const View = VIEWS[node.type]
   if (!View) {
     return <div className="xeplr-factory-unknown">Unknown control “{node.type}”</div>
   }
   const design = mode === 'design'
+  // READ-ONLY (FactoryScreen `readOnly`): a value is words under its label,
+  // not a box that looks typeable and is not. Files and tables keep their own
+  // view, disabled — a file can still be opened.
+  if (readOnly && !design && READ_AS_TEXT.includes(node.type)) {
+    return <ReadView node={node} p={node.props || {}} value={value} options={options} />
+  }
   return (
     <View
       node={node}
@@ -40,6 +47,7 @@ export default function ControlView({ node, mode = 'live', value, error, options
       onChange={onChange || (() => {})}
       onBlur={onBlur || (() => {})}
       disabled={design || disabled}
+      readOnly={!design && Boolean(readOnly)}
       list={list}
       upload={upload}
       readFile={readFile}
@@ -55,6 +63,16 @@ export default function ControlView({ node, mode = 'live', value, error, options
       onPick={onPick}
       addNew={design ? null : addNew}
     />
+  )
+}
+
+function ReadView({ node, p, value, options }) {
+  const text = readText(node, value, options && options.items)
+  return (
+    <div className="xeplr-factory-field xeplr-factory-field--read" style={fieldStyle(p.style)}>
+      <span className="xeplr-factory-label" id={`${ids(node)}-label`} style={labelStyle(p.style)}>{p.label}</span>
+      <div className={'xeplr-factory-read' + (node.type === 'textarea' ? ' xeplr-factory-read--long' : '')} aria-labelledby={`${ids(node)}-label`}>{text}</div>
+    </div>
   )
 }
 
@@ -614,7 +632,7 @@ function DatetimeView({ node, p, value, error, onChange, onBlur, disabled }) {
  * record. A stored picture shows as a thumbnail when the screen can read it
  * back (`readFile`).
  */
-function FileView({ node, p, design, value, error, onChange, onBlur, disabled, upload, readFile }) {
+function FileView({ node, p, design, value, error, onChange, onBlur, disabled, readOnly, upload, readFile }) {
   const several = Boolean(p.multiple)
   const files = several ? (Array.isArray(value) ? value : []) : value ? [value] : []
   const { style, ...aria } = inputProps(node, p, error, disabled, onBlur)
@@ -629,6 +647,7 @@ function FileView({ node, p, design, value, error, onChange, onBlur, disabled, u
         upload={upload ? (file) => upload(file, node) : undefined}
         readFile={readFile}
         disabled={disabled}
+        readOnly={readOnly}
         design={design}
         inputProps={aria}
         style={style}
