@@ -73,7 +73,10 @@ export {
   FLOW_KIND, FLOW_VERSION, FLOW_END, FLOW_OPERATORS, VALUELESS_OPERATORS,
   createFlow, flowKey, addStep, uniqueStepKey, moveStep, setStep, removeStep,
   addTransition, setTransition, removeTransition, firstStep, reachableSteps, layoutFlow, validateFlow, describeWhen,
-  arrowTargets, navigationOf, setNavigation
+  arrowTargets, navigationOf, setNavigation,
+  FLOW_OPERATOR_ALIASES, canonicalOperator,
+  BUTTON_FIELD, FLOW_BUTTON_TONES, FLOW_BUTTON_NOTES, BUTTON_KEY,
+  buttonsOf, buttonKey, buttonKeyProblem, isButtonTest, addButton, setButton, moveButton, removeButton
 } from './flow.js'
 // A function-fed list's date range: presets → days, and what a day is.
 export { DATE_PRESETS, DATE_PRESET_VALUES, resolveRange, customRange, isDay, dayOf } from './listRange.js'

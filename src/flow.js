@@ -60,6 +60,25 @@ export const FLOW_OPERATORS = [
 /** The comparisons that need no value typed beside them. */
 export const VALUELESS_OPERATORS = ['isEmpty', 'isNotEmpty']
 
+/**
+ * Other spellings the workflow engine accepts on the way in ('eq' for '=').
+ * It always answers in the spellings above, but a flow written by hand in the
+ * engine's own words must still read — and save — here.
+ */
+export const FLOW_OPERATOR_ALIASES = {
+  eq: '=', equals: '=', '==': '=',
+  neq: '!=', notEquals: '!=', '<>': '!=',
+  gt: '>', gte: '>=', lt: '<', lte: '<=',
+  isNull: 'isEmpty', isNotNull: 'isNotEmpty',
+  doesNotContain: 'notContains'
+}
+
+/** An operator in this designer's spelling, whichever the engine's it came in. */
+export function canonicalOperator(op) {
+  if (FLOW_OPERATORS.some((o) => o.op === op)) return op
+  return FLOW_OPERATOR_ALIASES[op] || null
+}
+
 const KEY = /^[A-Za-z][A-Za-z0-9_]*$/
 // A registered function's name — the same rule as events.js.
 const FUNCTION = /^[A-Za-z_][\w.-]{0,99}$/
@@ -74,6 +93,126 @@ export function arrowTargets(flow, t) {
   return t.target ? [t.target] : []
 }
 const MAX_KEY = 63
+
+// ── a step's own buttons (workflow-engine 5.4) ──────────────────────────
+//
+// Approve / Send back instead of Next. The one pressed is the step's
+// `output.action`, which its arrows test like a field:
+//
+//   buttons: [{ key: 'approve', label: 'Approve', tone: 'primary' },
+//             { key: 'send_back', label: 'Send back', note: 'required' }]
+//   transitions: [{ when: { field: 'action', op: '=', value: 'send_back' }, target: 'd4' },
+//                 { when: null, target: 'd6' }]
+//
+// No buttons is the usual Next.
+
+/** What a button's arrows test — the engine puts the key pressed there. */
+export const BUTTON_FIELD = 'action'
+/** How a button may look in the runner: the main one, a plain one, a red one. */
+export const FLOW_BUTTON_TONES = ['primary', 'neutral', 'danger']
+/** Whether pressing it asks for a note first: absent is no note box. */
+export const FLOW_BUTTON_NOTES = ['optional', 'required']
+/** The engine's rule for a button key. */
+export const BUTTON_KEY = /^[a-z][a-z0-9_]*$/
+
+/** A step's buttons, always a list. */
+export function buttonsOf(step) {
+  return (step && Array.isArray(step.buttons)) ? step.buttons : []
+}
+
+/** "Send back" → "send_back", made unique among `taken`. */
+export function buttonKey(label, taken = []) {
+  let stem = String(label || '')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase()
+    .slice(0, MAX_KEY)
+  if (!stem) stem = 'button'
+  else if (!/^[a-z]/.test(stem)) stem = 'button_' + stem
+  const used = new Set(taken)
+  if (!used.has(stem)) return stem
+  let n = 2
+  while (used.has(`${stem}_${n}`)) n++
+  return `${stem}_${n}`
+}
+
+/** What is wrong with a key typed for one of a step's buttons, or null. */
+export function buttonKeyProblem(step, key, own) {
+  const k = String(key || '')
+  if (!k) return 'needs a key — what its arrows test'
+  if (!BUTTON_KEY.test(k)) return 'a key is lowercase letters, digits and _, starting with a letter'
+  if (k.length > MAX_KEY) return `a key is at most ${MAX_KEY} characters`
+  if (buttonsOf(step).some((b) => b.key === k && b.key !== own)) return `"${k}" is already another button's key`
+  return null
+}
+
+/** Does this test read the button pressed — "action is send_back"? */
+export function isButtonTest(when) {
+  return Boolean(when && typeof when === 'object' && when.field === BUTTON_FIELD &&
+    canonicalOperator(when.op) === '=' && typeof when.value === 'string')
+}
+
+/** Adds a button to a step, its key made from its label unless given. Returns { flow, button }. */
+export function addButton(flow, stepKey, { label, key, tone, note } = {}) {
+  let button = null
+  const next = mapStep(flow, stepKey, (s) => {
+    const list = buttonsOf(s)
+    button = { key: key || buttonKey(label, list.map((b) => b.key)), label: String(label || '').trim() || 'Button' }
+    if (tone) button.tone = tone
+    if (note) button.note = note
+    return { ...s, buttons: [...list, button] }
+  })
+  return { flow: next, button }
+}
+
+/**
+ * Changes a button's label, tone or note (`tone`/`note` '' or null removes
+ * it). A new `key` renames it, and every arrow that tested the old key tests
+ * the new one — the button's way on goes with it.
+ */
+export function setButton(flow, stepKey, key, patch = {}) {
+  return mapStep(flow, stepKey, (s) => {
+    const renamed = patch.key !== undefined && patch.key !== key ? patch.key : null
+    const buttons = buttonsOf(s).map((b) => {
+      if (b.key !== key) return b
+      const out = { ...b, ...patch }
+      ;['tone', 'note'].forEach((k) => { if (out[k] === '' || out[k] === null || out[k] === undefined) delete out[k] })
+      return out
+    })
+    const transitions = renamed === null ? s.transitions : (s.transitions || []).map((t) => (
+      isButtonTest(t.when) && t.when.value === key ? { ...t, when: { ...t.when, value: renamed } } : t
+    ))
+    return { ...s, buttons, transitions }
+  })
+}
+
+/** Moves a button up (-1) or down (+1). Its arrows test its key, so they stay as they are. */
+export function moveButton(flow, stepKey, key, by) {
+  return mapStep(flow, stepKey, (s) => {
+    const list = [...buttonsOf(s)]
+    const i = list.findIndex((b) => b.key === key)
+    const j = i + by
+    if (i < 0 || j < 0 || j >= list.length) return s
+    ;[list[i], list[j]] = [list[j], list[i]]
+    return { ...s, buttons: list }
+  })
+}
+
+/**
+ * Removes a button, and the arrow that tested it. The "otherwise" stays, so
+ * the step still goes somewhere; with no buttons left it is the usual Next.
+ */
+export function removeButton(flow, stepKey, key) {
+  return mapStep(flow, stepKey, (s) => {
+    const buttons = buttonsOf(s).filter((b) => b.key !== key)
+    const transitions = (s.transitions || []).filter((t) => !(isButtonTest(t.when) && t.when.value === key))
+    const out = { ...s, transitions }
+    if (buttons.length) out.buttons = buttons
+    else delete out.buttons
+    return out
+  })
+}
 
 /** An empty flow, ready to have screens dropped on it. */
 export function createFlow({ key, name } = {}) {
@@ -286,6 +425,7 @@ export function validateFlow(flow, options = {}) {
     if (step.layout && (!Number.isFinite(step.layout.x) || !Number.isFinite(step.layout.y))) {
       err(`${at}.layout`, 'must be { x, y } in pixels')
     }
+    checkButtons(step, at, err)
     if (!Array.isArray(step.transitions)) { err(`${at}.transitions`, 'must be an array'); return }
     let otherwiseAt = -1
     step.transitions.forEach((t, j) => {
@@ -303,6 +443,22 @@ export function validateFlow(flow, options = {}) {
         if (otherwiseAt !== -1) err(tp, '"otherwise" must be the last arrow, or the ones after it are never tried')
       }
     })
+    // Arrows by the button pressed: each tests a button the step has, and a
+    // button with no arrow of its own and no "otherwise" would go nowhere.
+    const buttons = buttonsOf(step)
+    if (buttons.length && step.transitions.some((t) => t && isButtonTest(t.when))) {
+      const keysHere = new Set(buttons.map((b) => b && b.key))
+      step.transitions.forEach((t, j) => {
+        if (t && isButtonTest(t.when) && !keysHere.has(t.when.value)) err(`${at}.transitions[${j}].when.value`, `tests the button "${t.when.value}", which this step does not have`)
+      })
+      if (otherwiseAt === -1) {
+        buttons.forEach((b, j) => {
+          if (b && b.key && !step.transitions.some((t) => t && isButtonTest(t.when) && t.when.value === b.key)) {
+            err(`${at}.buttons[${j}]`, `“${b.label || b.key}” goes nowhere — choose where it leads`)
+          }
+        })
+      }
+    }
   })
 
   // Targets are checked once every step key is known.
@@ -330,12 +486,29 @@ export function validateFlow(flow, options = {}) {
   return { ok: errors.length === 0, errors }
 }
 
+function checkButtons(step, at, err) {
+  if (step.buttons === undefined || step.buttons === null) return
+  if (!Array.isArray(step.buttons)) { err(`${at}.buttons`, 'must be a list of { key, label, tone, note }'); return }
+  const seen = new Set()
+  step.buttons.forEach((b, j) => {
+    const bp = `${at}.buttons[${j}]`
+    if (!b || typeof b !== 'object') { err(bp, 'must be { key, label }'); return }
+    const name = b.label || b.key || `button ${j + 1}`
+    if (!BUTTON_KEY.test(String(b.key || ''))) err(`${bp}.key`, `“${name}”: a key is lowercase letters, digits and _, starting with a letter`)
+    else if (seen.has(b.key)) err(`${bp}.key`, `two buttons share the key "${b.key}"`)
+    seen.add(b.key)
+    if (!String(b.label || '').trim()) err(`${bp}.label`, `the button "${b.key}" needs a label — what it reads`)
+    if (b.note !== undefined && b.note !== null && b.note !== '' && !FLOW_BUTTON_NOTES.includes(b.note)) err(`${bp}.note`, `“${name}”: a note is "optional" or "required"`)
+  })
+}
+
 function checkWhen(when, at, err) {
   if (typeof when !== 'object' || Array.isArray(when)) { err(at + '.when', 'must be { field, op, value }'); return }
   if (!String(when.field || '').trim()) err(`${at}.when.field`, 'must name a field of the screen this step shows')
-  const known = FLOW_OPERATORS.some((o) => o.op === when.op)
+  const op = canonicalOperator(when.op)
+  const known = Boolean(op)
   if (!known) err(`${at}.when.op`, `must be one of: ${FLOW_OPERATORS.map((o) => o.op).join(', ')}`)
-  if (known && !VALUELESS_OPERATORS.includes(when.op) && (when.value === undefined || when.value === null || when.value === '')) {
+  if (known && !VALUELESS_OPERATORS.includes(op) && (when.value === undefined || when.value === null || when.value === '')) {
     err(`${at}.when.value`, 'needs a value to compare with')
   }
 }
@@ -352,35 +525,80 @@ function checkWhen(when, at, err) {
  *   { mode: 'screen', target }            — always to this step
  *   { mode: 'decide', decide, targets }   — a registered function chooses
  *   { mode: 'end' }                       — the journey finishes here
+ *   { mode: 'buttons', routes }           — by the button pressed: { [button key]: step key or FLOW_END }
  *   { mode: 'branches' }                  — arrows that test the screen's fields
  *   { mode: 'none' }                      — nothing chosen yet
  */
 export function navigationOf(step) {
   const ts = (step && step.transitions) || []
   if (!ts.length) return { mode: 'none' }
-  if (ts.some((t) => t.when)) return { mode: 'branches' }
+  if (ts.some((t) => t.when)) {
+    const routes = buttonRoutes(step)
+    return routes ? { mode: 'buttons', routes } : { mode: 'branches' }
+  }
   const t = ts[0]
   if (t.decide) return { mode: 'decide', decide: t.decide, targets: t.targets || [] }
   if (t.target === FLOW_END) return { mode: 'end' }
   return { mode: 'screen', target: t.target }
 }
 
-/** Sets how a step moves on — one of navigationOf's shapes (not 'branches'). */
+/**
+ * Where each button leads, when every arrow of the step tests a button it has
+ * (and the last may be "otherwise", for the buttons with no arrow of their
+ * own). Anything else — a field tested, a button it does not have — is null:
+ * those arrows are shown as they are, never flattened.
+ */
+function buttonRoutes(step) {
+  const buttons = buttonsOf(step)
+  const ts = step.transitions || []
+  if (!buttons.length) return null
+  const keys = new Set(buttons.map((b) => b.key))
+  const tested = ts.filter((t) => t.when)
+  const otherwise = ts.filter((t) => !t.when)
+  if (!tested.every((t) => isButtonTest(t.when) && keys.has(t.when.value) && !t.decide)) return null
+  if (otherwise.length > 1 || (otherwise.length && (otherwise[0].decide || ts[ts.length - 1] !== otherwise[0]))) return null
+  // Two arrows for one button: only the first is ever taken — shown as they are.
+  if (new Set(tested.map((t) => t.when.value)).size !== tested.length) return null
+  const fallback = otherwise.length ? otherwise[0].target || '' : ''
+  const routes = {}
+  buttons.forEach((b) => {
+    const hit = tested.find((t) => t.when.value === b.key)
+    routes[b.key] = hit ? hit.target || '' : fallback
+  })
+  return routes
+}
+
+/**
+ * Sets how a step moves on — one of navigationOf's shapes (not 'branches').
+ * By button: one arrow per button testing its key, in the buttons' order, the
+ * last button's being the "otherwise" — so the step always goes somewhere.
+ */
 export function setNavigation(flow, stepKey, nav) {
   const n = nav || {}
-  const transitions = n.mode === 'decide' ? [{ when: null, decide: n.decide || '', targets: n.targets || [] }]
-    : n.mode === 'end' ? [{ when: null, target: FLOW_END }]
-      : n.mode === 'screen' ? [{ when: null, target: n.target || '' }]
-        : []
-  return mapStep(flow, stepKey, (s) => ({ ...s, transitions }))
+  return mapStep(flow, stepKey, (s) => {
+    let transitions
+    if (n.mode === 'buttons') {
+      const buttons = buttonsOf(s)
+      const routes = n.routes || {}
+      transitions = buttons.map((b, i) => (i === buttons.length - 1
+        ? { when: null, target: routes[b.key] || '' }
+        : { when: { field: BUTTON_FIELD, op: '=', value: b.key }, target: routes[b.key] || '' }))
+    } else {
+      transitions = n.mode === 'decide' ? [{ when: null, decide: n.decide || '', targets: n.targets || [] }]
+        : n.mode === 'end' ? [{ when: null, target: FLOW_END }]
+          : n.mode === 'screen' ? [{ when: null, target: n.target || '' }]
+            : []
+    }
+    return { ...s, transitions }
+  })
 }
 
 /** A test in words: "Type is contractor". */
 export function describeWhen(when, fieldLabel) {
   if (!when) return 'otherwise'
-  const op = FLOW_OPERATORS.find((o) => o.op === when.op)
+  const op = FLOW_OPERATORS.find((o) => o.op === canonicalOperator(when.op))
   const name = fieldLabel || when.field
-  if (VALUELESS_OPERATORS.includes(when.op)) return `${name} ${op ? op.label : when.op}`
+  if (op && VALUELESS_OPERATORS.includes(op.op)) return `${name} ${op.label}`
   return `${name} ${op ? op.label : when.op} ${when.value}`
 }
 
