@@ -2,7 +2,7 @@
 // screen may say and what an answer becomes.
 //
 // Plain script: prints its checks, exits non-zero on failure. No framework.
-import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, safeVideoSrc, videoMarksOf, MAX_ROWS, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
+import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, safeVideoSrc, videoMarksOf, detailsProblems, MAX_ROWS, MAX_SECTIONS, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
 
 const results = []
 const check = (name, cond, detail) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (!cond && detail ? ' — ' + detail : '')) }
@@ -104,6 +104,31 @@ console.log('a recorded video')
     !safeVideoSrc('/' + 'a'.repeat(MAX_VIDEO_SRC)))
   check('at most ' + MAX_VIDEO_MARKS + ' marks', videoMarksOf(Array.from({ length: 150 }, (_, i) => ({ at: i, label: 'm' + i }))).length === MAX_VIDEO_MARKS)
   check('marks that are not a list: none', same(videoMarksOf('x'), []) && same(videoMarksOf(null), []))
+}
+
+console.log('limits and plain values')
+{
+  const many = (section) => detailsOf(Array.from({ length: MAX_SECTIONS + 5 }, () => section)).sections.length
+  check('at most ' + MAX_SECTIONS + ' sections — of every kind', [
+    { kind: 'header', title: 'H' },
+    { kind: 'journey', steps: [{ label: 'Placed', done: true }] },
+    { kind: 'video', src: '/api/v/1' },
+    { title: 'Box', rows: [{ text: 'r' }] }
+  ].every((sec) => many(sec) === MAX_SECTIONS))
+  const n = detailsOf([{ rows: [{ label: 'Count', text: 42 }, { label: 'Object', text: { a: 1 } }] }]).sections[0].rows
+  check('a number is shown as text; anything else is nothing', n.length === 1 && n[0].text === '42', JSON.stringify(n))
+  check('a journey with a title keeps it', detailsOf([{ kind: 'journey', title: 'Timeline', steps: [{ label: 'Placed' }] }]).sections[0].title === 'Timeline')
+  const it = detailsOf([{ items: [{ name: 'Lamp', qty: null }, { name: 'Vase', qty: '3' }, { name: 'Bowl', qty: 'many' }] }]).sections[0].items
+  check('an item\'s quantity: a number, or none', same(it.map((i) => i.qty), [null, 3, null]), JSON.stringify(it))
+}
+
+console.log('a details panel\'s props')
+{
+  const at = 'nodes[0]'
+  check('nothing set: no problems', detailsProblems(undefined, at).length === 0 && detailsProblems({}, at).length === 0)
+  check('every prop right: no problems', detailsProblems({ title: 'T', columns: 2, moreLabel: 'More', empty: 'None' }, at).length === 0)
+  const bad = detailsProblems({ title: 1, columns: 5, moreLabel: false, empty: [] }, at).map((e) => e.path)
+  check('each wrong prop refused', same(bad, [at + '.props.title', at + '.props.columns', at + '.props.moreLabel', at + '.props.empty']), JSON.stringify(bad))
 }
 
 const failed = results.filter(([, ok]) => !ok)
