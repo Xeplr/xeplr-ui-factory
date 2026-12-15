@@ -26,7 +26,7 @@ export function useFeeds({ doc, recordId, fetchFeed, onSave, uploadFile, loadScr
   const nodes = useMemo(() => ((doc && doc.nodes) || []).filter((n) => n.type === 'feed'), [doc])
   const [state, setState] = useState({})              // node id → { entries, loading, error }
   const [commentsOnly, setCommentsOnly] = useState({}) // node id → true
-  const [drafts, setDrafts] = useState({})             // node id → { text, file, posting, error }
+  const [drafts, setDrafts] = useState({})             // node id → { text, files, posting, error }
   const [rules, setRules] = useState({})               // compose screen id → its file field's rules
   const [version, setVersion] = useState(0)
   const fetchRef = useRef(fetchFeed); fetchRef.current = fetchFeed
@@ -78,8 +78,12 @@ export function useFeeds({ doc, recordId, fetchFeed, onSave, uploadFile, loadScr
     return () => { gone = true }
   }, [composeScreens]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const draftOf = (id) => drafts[id] || { text: '', file: null, posting: false, error: null }
-  const setDraft = (id, patch) => setDrafts((d) => ({ ...d, [id]: { ...(d[id] || { text: '', file: null, posting: false, error: null }), ...patch } }))
+  const EMPTY = { text: '', files: [], posting: false, error: null }
+  const draftOf = (id) => drafts[id] || EMPTY
+  const setDraft = (id, patch) => setDrafts((d) => {
+    const was = d[id] || EMPTY
+    return { ...d, [id]: { ...was, ...(typeof patch === 'function' ? patch(was) : patch) } }
+  })
 
   const feedFor = useCallback((node) => {
     const p = node.props || {}
@@ -89,6 +93,9 @@ export function useFeeds({ doc, recordId, fetchFeed, onSave, uploadFile, loadScr
     const c = p.compose || null
     const draft = draftOf(node.id)
     const fileRules = c && c.fileField ? ((rules[c.screen] || {})[c.fileField] || {}) : null
+    // The compose form's file field takes several files: a comment carries a list.
+    const several = Boolean(fileRules && fileRules.multiple)
+    const maxFiles = several && fileRules.maxFiles ? fileRules.maxFiles : null
     return {
       entries: shownEntries(ordered, only),
       hasEvents: s.entries.some((e) => e.kind === 'event'),
@@ -114,29 +121,37 @@ export function useFeeds({ doc, recordId, fetchFeed, onSave, uploadFile, loadScr
       } : null,
       compose: c && has && onSave ? {
         text: draft.text,
-        file: draft.file,
+        files: draft.files,
+        file: draft.files[0] || null,
+        several,
+        maxFiles,
+        full: several ? Boolean(maxFiles) && draft.files.length >= maxFiles : draft.files.length >= 1,
         posting: draft.posting,
         error: draft.error,
         placeholder: c.placeholder || 'Write a comment…',
         button: c.button || 'Post',
-        fileRules: fileRules ? { accept: fileRules.accept, maxSize: fileRules.maxSize, source: fileRules.source } : null,
+        fileRules: fileRules ? { accept: fileRules.accept, maxSize: fileRules.maxSize, source: fileRules.source, multiple: several } : null,
         setText: (t) => setDraft(node.id, { text: t, error: null }),
-        // The file is stored when it is chosen, so posting only names it.
+        // A file is stored when it is chosen, so posting only names it. With
+        // several, each chosen file is added; otherwise it replaces the one before.
         upload: c.fileField && uploadRef.current ? async (file) => {
           setDraft(node.id, { error: null })
           const out = await uploadRef.current(file, { screen: c.screen, field: c.fileField })
-          setDraft(node.id, { file: out && out.path ? { path: out.path, name: file.name } : null })
+          if (out && out.path) {
+            const one = { path: out.path, name: file.name }
+            setDraft(node.id, (d) => ({ files: several ? [...d.files.filter((f) => f.path !== one.path), one].slice(0, maxFiles || Infinity) : [one] }))
+          }
           return out
         } : null,
-        removeFile: () => setDraft(node.id, { file: null }),
+        removeFile: (path) => setDraft(node.id, (d) => ({ files: path ? d.files.filter((f) => f.path !== path) : [] })),
         post: async () => {
           const d = draftOf(node.id)
-          const made = composeValues(c, recordId, d.text, d.file && d.file.path)
+          const made = composeValues(c, recordId, d.text, d.files.map((f) => f.path), { several, maxFiles })
           if (made.error) { setDraft(node.id, { error: made.error }); return false }
           setDraft(node.id, { posting: true, error: null })
           try {
             await saveRef.current(made.values, { id: null, screen: c.screen })
-            setDraft(node.id, { text: '', file: null, posting: false, error: null })
+            setDraft(node.id, { text: '', files: [], posting: false, error: null })
             setVersion((v) => v + 1)
             return true
           } catch (err) {

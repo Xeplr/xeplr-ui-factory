@@ -641,6 +641,13 @@ export const CONTROLS = {
 /** What a list's rows can offer. */
 export const LIST_ACTIONS = ['new', 'edit', 'delete']
 
+/**
+ * Where a list opens a row's screen (its editScreen): a popup over the list,
+ * a page of the app's own (onOpenRecord), or a panel BESIDE the list — the
+ * row's screen read while the list stays usable (full screen on a phone).
+ */
+export const LIST_OPEN_IN = ['popup', 'page', 'side']
+
 CONTROLS.list = {
   type: 'list',
   label: 'List',
@@ -651,7 +658,8 @@ CONTROLS.list = {
   defaults: { title: 'Saved records', pageSize: 10, actions: ['new', 'edit', 'delete'], openIn: 'popup' },
   // editScreen: the id of the screen Edit and New open — in a POPUP, or as a
   // PAGE of the app's own (openIn: 'page', which calls onOpenRecord and lets
-  // the app navigate). Without one, Edit opens the row in this screen's own
+  // the app navigate), or BESIDE the list (openIn: 'side' — a reader panel on
+  // the right; full screen on a phone). Without one, Edit opens the row in this screen's own
   // fields (a list on a form).
   // rowsFrom: rows a registered function works out (event "listRows") —
   // with its search box, filter chips and their counts — instead of one
@@ -677,8 +685,9 @@ CONTROLS.list = {
         { path: 'props.newScreen', label: 'New opens', type: 'screen', help: 'Blank → the same as "Edit in". For a list whose rows open a view, while New opens the form' },
         { path: 'props.openIn', label: 'Opens in', type: 'select', options: [
           { value: 'popup', label: 'A popup' },
-          { value: 'page', label: 'A page of its own' }
-        ], help: 'A page asks the app to go there — see onOpenRecord' },
+          { value: 'page', label: 'A page of its own' },
+          { value: 'side', label: 'Beside the list' }
+        ], help: 'A page asks the app to go there — see onOpenRecord. Beside: the row\'s screen in a panel on the right, the list still usable (full screen on a phone)' },
         { path: 'props.pageSize', label: 'Rows per page', type: 'number' }
       ]
     },

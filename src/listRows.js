@@ -5,6 +5,9 @@
 //             drawn as a stepper — a dot per step (filled when done), joined
 //             by a line, the label and its time under it. tone: success when
 //             done (danger for a late step), muted when not
+//   progress  a column whose value is how far along: { done: 3, of: 5,
+//             label?: 'tasks' } → "3 of 5 tasks" over a thin bar (the
+//             column's `text` field, when set, says it instead)
 //   rowMenu   the "…" at the end of each row: [{ label, action, field? }] —
 //             open (the row, as a click on it), link (the URL in `field`, in a
 //             new tab) or copy (the text in `field`). An entry whose field is
@@ -44,6 +47,21 @@ export function journeyOf(value) {
       // sub: a second line under the time — who did it, a note. Optional.
       return { label: String(s.label), at: s.at === undefined || s.at === null ? '' : String(s.at), sub: s.sub === undefined || s.sub === null ? '' : String(s.sub), done, tone }
     })
+}
+
+/**
+ * A progress value as drawn, or null when it cannot be read.
+ *   { done: 3, of: 5, label: 'tasks' } → { done: 3, of: 5, label: 'tasks', words: '3 of 5 tasks', ratio: 0.6, complete: false }
+ * The bar is clamped to 0–100%; the words say what the row says.
+ */
+export function progressOf(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const done = Number(value.done)
+  const of = Number(value.of)
+  if (!Number.isFinite(done) || !Number.isFinite(of) || done < 0 || of < 0) return null
+  const label = value.label === undefined || value.label === null ? '' : String(value.label)
+  const ratio = of > 0 ? Math.min(1, done / of) : 0
+  return { done, of, label, words: `${done} of ${of}${label ? ' ' + label : ''}`, ratio, complete: of > 0 && done >= of }
 }
 
 /** The menu entries one row offers: those it has a value for; open only when the row can open. */

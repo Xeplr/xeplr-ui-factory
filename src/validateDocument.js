@@ -12,7 +12,7 @@
 
 import { checkAddNew } from './addNew.js'
 import { SCREEN_EVENT_KEYS, FUNCTION_NAME } from './events.js'
-import { CONTROLS, LABEL_VARIANTS, LIST_ACTIONS, STYLE_KEYS, SCREEN_STYLE_KEYS, LAYOUTS, MULTI_SEPARATOR, MAX_FILE_MB, STEP_LIMIT, STEPPER_DISPLAYS, acceptList, FILE_SOURCES, IMAGE_EXTENSIONS, MAX_FILES } from './controls.js'
+import { CONTROLS, LABEL_VARIANTS, LIST_ACTIONS, LIST_OPEN_IN, STYLE_KEYS, SCREEN_STYLE_KEYS, LAYOUTS, MULTI_SEPARATOR, MAX_FILE_MB, STEP_LIMIT, STEPPER_DISPLAYS, acceptList, FILE_SOURCES, IMAGE_EXTENSIONS, MAX_FILES } from './controls.js'
 import { DOCUMENT_KIND, DOCUMENT_VERSION, SCREEN_LAYOUTS } from './document.js'
 import { DATE_PRESET_VALUES } from './listRange.js'
 import { RESERVED_COLUMNS, MAX_IDENTIFIER } from './tableSchema.js'
@@ -535,8 +535,12 @@ function checkStyle(style, allowed, at, err, owner) {
  * must be set.
  */
 function checkList(props, doc, at, err, buttonIds) {
-  if (props.openIn !== undefined && props.openIn !== 'popup' && props.openIn !== 'page') {
-    err(`${at}.props.openIn`, 'must be "popup" or "page"')
+  if (props.openIn !== undefined && !LIST_OPEN_IN.includes(props.openIn)) {
+    err(`${at}.props.openIn`, 'must be "popup", "page" or "side"')
+  } else if (props.openIn === 'side' && props.editScreen === undefined) {
+    // Beside the list is where the row's OWN screen is read: without one
+    // there is nothing to put there.
+    err(`${at}.props.openIn`, '"side" opens a row\'s screen beside the list — give the list an "editScreen" (the screen a row opens)')
   }
   if (props.title !== undefined && typeof props.title !== 'string') err(`${at}.props.title`, 'must be a string')
   if (props.source !== undefined && !(nonEmptyString(props.source) && TABLE_NAME.test(props.source))) err(`${at}.props.source`, 'must name the table to list records from')

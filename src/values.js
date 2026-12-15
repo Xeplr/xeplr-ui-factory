@@ -357,6 +357,35 @@ export function displayValue(node, value, options) {
   return value
 }
 
+/**
+ * READ-ONLY: how a field's value reads on a screen shown to someone who may
+ * only look (FactoryScreen `readOnly`). The list's words (displayValue), a
+ * date as "14 Dec 2026" rather than the stored 2026-12-14, a list of chips
+ * joined, and "—" for nothing — an empty box would look like a question.
+ */
+export const READ_EMPTY = '—'
+// The value fields a read-only screen shows as words (web ControlView, native NativeScreen).
+export const READ_AS_TEXT = ['text', 'textarea', 'autocomplete', 'number', 'id', 'date', 'datetime', 'checkbox', 'dropdown', 'radio', 'multiselect']
+/** Read-only: a field with nothing in it, left off the screen — "—" tells nobody anything. */
+export function readEmpty(node, value) {
+  if (!node || node.type === 'checkbox') return false
+  if (node.type === 'file') return !(Array.isArray(value) ? value.length : value)
+  if (!READ_AS_TEXT.includes(node.type)) return false
+  return value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
+}
+
+export function readText(node, value, options) {
+  if (node && node.type === 'checkbox') return value ? 'Yes' : 'No'
+  if (node && node.type === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const d = new Date(value.slice(0, 10) + 'T00:00:00Z')
+    if (!isNaN(d)) return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  }
+  const shown = displayValue(node, value, options)
+  const text = Array.isArray(shown) ? shown.map((v) => (v && typeof v === 'object' ? v.label || v.value || '' : v)).filter(Boolean).join(', ')
+    : shown && typeof shown === 'object' ? (shown.label || shown.name || JSON.stringify(shown)) : String(shown ?? '')
+  return text.trim() ? text : READ_EMPTY
+}
+
 function optionName(node, value, options) {
   const opts = node.props.data?.source === 'static' ? node.props.data.options : options
   const hit = (opts || []).find((o) => sameId(o.id, value))

@@ -29,6 +29,8 @@ export { useFlowBuilder, FLOW_AUTOSAVE_DELAY } from './useFlowBuilder.js'
 export { useScreenEvents } from './useScreenEvents.js'
 export { useFunctionCatalog } from './useFunctionCatalog.js'
 export { useUrlTab } from './useUrlPlaces.js'
+// A stored picture or PDF opened in the app; anything else downloaded.
+export { useFileViewer, saveBlob } from './useFileViewer.js'
 // The app's forms and their fields — what "Fill in from" offers.
 export { useFormFields } from './useFormFields.js'
 // A recorded session's controller — the recorder control's, for an app's own design.
@@ -36,7 +38,7 @@ export { useRecorder, readEnvironment } from './useRecorder.js'
 
 // Designs
 export { useSuggestText } from './useSuggestText.js'
-export { SuggestTextBox, BuilderSample, ScreenSample, ListView, ScreenModal, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, FLOW_DESIGNER_TABS, ScreenEditorSample, ControlView, VIEWS, Palette, DRAG_TYPE, PropertyPanel, EDITORS, EmailBuilderSample, SlackBuilderSample, SlackPreview, Mrkdwn, TextBuilderSample, DesignBar, SampleBox } from './designs/index.js'
+export { SuggestTextBox, BuilderSample, ScreenSample, ListView, ScreenModal, ScreenSide, FileViewer, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, FLOW_DESIGNER_TABS, ScreenEditorSample, ControlView, VIEWS, Palette, DRAG_TYPE, PropertyPanel, EDITORS, EmailBuilderSample, SlackBuilderSample, SlackPreview, Mrkdwn, TextBuilderSample, DesignBar, SampleBox } from './designs/index.js'
 
 // Front-end hooks — extend FactoryHooks, override what you need, call super
 export { FactoryHooks } from './hooks.js'

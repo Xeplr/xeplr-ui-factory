@@ -15,7 +15,12 @@
 //     text,                          what was said, or what happened ("Status → Packed")
 //     author?: { name, badge? },     who — a comment's writer, an event's doer
 //     at?:     'Today, 4:00 pm',     when, as shown
-//     files?:  [{ path, name? }],    a comment's attachments (stored paths)
+//     files?:  [{ path, name?, badge?, quiet? }],  a comment's attachments (stored
+//                                    paths); badge "✓ Final" marks one, quiet dims
+//                                    one that no longer counts
+//     card?:   { title?, tone?, ticks?: [{ label, done }] },  drawn as a card —
+//                                    a decision or an approval inside the
+//                                    discussion; tone wait | ok | no | old
 //     sub?:    'on task Call the customer',    a quieter second line
 //     convert?:   { name: 'Call her', … },     it can still become a record of
 //                                               another form, starting with these values
@@ -35,12 +40,26 @@
 // `openScreen` when there is one). The form's own save does the rest: the
 // app's rules there say whether that comment may still be converted.
 //
+// A CARD is a comment drawn as a box: a heading ("Decision · Agreed"), the
+// text, its files (the final ones badged), ✓/○ ticks (who agreed) and the
+// entry's buttons (Agree / Not yet — entryButtons, run by registered
+// functions like any other button). The function decides what each says.
+//
+// FILES OPEN IN THE APP: a picture or a PDF opens in a viewer over the page
+// (`fileViewKind`); anything else downloads. A comment may carry SEVERAL
+// files when the compose form's file field takes several (`multiple`).
+//
 // An EVENT is never written here: it is the record's history, said by the
 // function. With `eventsSwitch`, a "Comments only" switch hides events.
 
 export const FEED_EVENT = 'feedEntries'
 export const FEED_KINDS = ['comment', 'event']
 export const FEED_ORDERS = ['newest', 'oldest']
+/** A card's look: waiting for someone, agreed, not agreed, replaced by a newer one. */
+export const CARD_TONES = ['wait', 'ok', 'no', 'old']
+/** Most ticks on one card, and most files on one entry. */
+export const MAX_CARD_TICKS = 20
+export const MAX_ENTRY_FILES = 20
 
 /** Most entries one answer may hold; the rest are dropped. */
 export const MAX_FEED_ENTRIES = 500
@@ -71,9 +90,10 @@ export function entriesOf(out) {
     if (!id || seen.has(id)) continue
     const body = text(e.text).slice(0, MAX_ENTRY_TEXT)
     const files = Array.isArray(e.files)
-      ? e.files.filter((f) => f && typeof f.path === 'string' && f.path).map((f) => ({ path: f.path, name: text(f.name) || null }))
+      ? e.files.filter((f) => f && typeof f.path === 'string' && f.path).slice(0, MAX_ENTRY_FILES).map(fileOf)
       : []
-    if (!body && !files.length) continue
+    const card = cardOf(e.card)
+    if (!body && !files.length && !card) continue
     seen.add(id)
     const author = e.author && typeof e.author === 'object' && text(e.author.name)
       ? { name: text(e.author.name), badge: text(e.author.badge) || null }
@@ -86,6 +106,7 @@ export function entriesOf(out) {
       at: text(e.at) || null,
       files,
       sub: text(e.sub) || null,
+      card,
       // The feed's entryButtons this entry offers, by id — the function decides, per entry.
       buttons: Array.isArray(e.buttons) ? e.buttons.filter((b) => typeof b === 'string' && b).slice(0, MAX_ENTRY_BUTTONS) : [],
       convert: convertOf(e.convert),
@@ -96,6 +117,32 @@ export function entriesOf(out) {
     if (entries.length >= MAX_FEED_ENTRIES) break
   }
   return entries
+}
+
+// An attachment: its path and name, and — only when said — a badge ("✓ Final")
+// and quiet (dimmed: an older version that no longer counts).
+function fileOf(f) {
+  const out = { path: f.path, name: text(f.name) || null }
+  if (text(f.badge)) out.badge = text(f.badge).slice(0, 40)
+  if (f.quiet === true) out.quiet = true
+  return out
+}
+
+// A card: its heading, tone and ticks; null when the entry is not one.
+function cardOf(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null
+  const ticks = Array.isArray(c.ticks)
+    ? c.ticks.filter((t) => t && text(t.label)).slice(0, MAX_CARD_TICKS).map((t) => ({ label: text(t.label), done: t.done === true }))
+    : []
+  return { title: text(c.title) || null, tone: CARD_TONES.includes(c.tone) ? c.tone : null, ticks }
+}
+
+/** How a file opens in the app: 'image', 'pdf', or null (it downloads). */
+export function fileViewKind(path) {
+  const s = String(path || '').toLowerCase().split('?')[0]
+  if (/\.(png|jpe?g|gif|webp|bmp|svg|heic|avif)$/.test(s)) return 'image'
+  if (/\.pdf$/.test(s)) return 'pdf'
+  return null
 }
 
 // The values an entry's conversion starts with: field names to plain values
@@ -135,18 +182,23 @@ export function initials(name) {
 
 /**
  * The values a comment is saved with, through the compose form: the link back
- * to the record, the text, and the file when one was attached.
+ * to the record, the text, and the file(s) when attached. `files` is one path
+ * or a list; `several` says the form's file field takes a list (then the list
+ * is saved, at most `maxFiles`), otherwise only one file may be attached.
  * @returns {{ values?: object, error?: string }}
  */
-export function composeValues(compose, recordId, typed, filePath) {
+export function composeValues(compose, recordId, typed, files, { several = false, maxFiles = null } = {}) {
   if (!compose) return { error: 'This feed takes no comments' }
   if (recordId === null || recordId === undefined || recordId === '') return { error: 'Save the record first — a comment belongs to it' }
+  const paths = (Array.isArray(files) ? files : [files]).filter((f) => typeof f === 'string' && f)
   const body = text(typed).trim()
-  if (!body && !filePath) return { error: 'Write something first' }
+  if (!body && !paths.length) return { error: 'Write something first' }
   if (body.length > MAX_ENTRY_TEXT) return { error: `A comment can be at most ${MAX_ENTRY_TEXT} characters` }
-  if (filePath && !compose.fileField) return { error: 'This feed takes no files' }
+  if (paths.length && !compose.fileField) return { error: 'This feed takes no files' }
+  if (paths.length > 1 && !several) return { error: 'Only one file can go with a comment here' }
+  if (several && maxFiles && paths.length > maxFiles) return { error: `At most ${maxFiles} files with one comment` }
   const values = { [compose.linkField]: recordId, [compose.textField]: body }
-  if (filePath) values[compose.fileField] = filePath
+  if (paths.length) values[compose.fileField] = several ? paths : paths[0]
   return { values }
 }
 

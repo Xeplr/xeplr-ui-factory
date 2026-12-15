@@ -203,6 +203,14 @@ A **List** control shows the records of the table the screen saves to (or anothe
   onDone={() => navigate('/tasks')} />
 ``` **Delete** removes a row after a confirmation. Dropdown columns show names, not ids — read from the edit screen's fields.
 
+**Opens in: beside the list** (`"openIn": "side"`) is a list and a reader: a row opens its `editScreen` (a task's own view, with its feed; an enquiry's brief or meeting) in a panel on the right — `clamp(420px, 38vw, 640px)` wide, with its own scroll and its head kept in view — while the list stays usable on the left, the open row marked (`xeplr-factory-row-open`; on cards `is-open`). Another row switches the panel (unsaved changes in it are asked about first); **Esc** or **×** closes it. The open row is in the URL as the popup's is (`<urlKey>Open`), so a refresh or a link lands on it. Below 640px the panel is the full screen with its × as the way back; on a phone app (`./native`) it is the full-screen sheet a popup already is. Needs `editScreen`. A host with a fixed header sets `--xeplr-factory-side-top` (its height) so the panel stops under it. Drawn by `ScreenSide` (exported, for your own design); the controller marks the popup `side: true` and gives `openRowFor(node)` — the id of that list's open row, or null.
+
+```json
+{ "type": "list", "props": { "title": "Tasks", "rowsFrom": "projectTasks", "actions": [], "rowOpen": true,
+  "editScreen": "task_view", "openIn": "side",
+  "columns": [{ "field": "title", "label": "Task" }, { "field": "progress", "label": "Done", "display": "progress", "sortable": false }] } }
+```
+
 The edit screen comes from `screens` (`{ id → document }`) or your `loadScreen(id)`. A list on a form with no **Edit in** opens rows in that form's own fields instead.
 
 `@xeplr/ui-table` reads the xeplr theme tokens (`--xeplr-bg-*`, `--xeplr-text-*`, `--xeplr-border-*`) and defaults to a dark look; define them for a light app.
@@ -358,6 +366,33 @@ what you want is *tags* — several values picked from a fixed set — that is a
 **Multi-select** pointing at a master, and the chosen ids live in one column
 of the record. Making it a sub-table means a two-table design for what is
 really one column.
+
+## Only looking — `readOnly`
+
+Someone who may look but not change: a studio's client reading their project,
+an auditor. Give the screen `readOnly` — the host decides who that is, from
+their roles:
+
+```jsx
+<FactoryScreen document={projectEdit} record={project} readOnly={isClient} {...api.screenProps} />
+<NativeScreen  document={projectEdit} record={project} readOnly={isClient} {...api.screenProps} />
+```
+
+- **Values are words under their labels**, not boxes: a dropdown's name, a
+  date as "1 Dec 2026", Yes/No, a textarea's lines, "—" for nothing
+  (`readText(node, value, options)` in the model). A field with nothing in it
+  is left out (`readEmpty`). Files are listed to open, with nothing to add or remove.
+- **Nothing that changes the record is drawn**: no Save, no panels of buttons,
+  no `+ New`, delete or row functions on its lists. The screen flows (its rows
+  kept, each as tall as its words), so the room the boxes took is not left as gaps.
+- **A row opened from it is read-only too** — a popup, the side panel, a form
+  inside the form.
+- **A feed stays as it is.** Its comment box posts through its own screen, and
+  a card's buttons are offered per entry by the server's `feedEntries`
+  function, so a client can still comment and press Approve on a card.
+- **The server still refuses.** `readOnly` stops offering changes; it does not
+  stop a request. Give each form a `beforeSave` event that refuses the people
+  who only look.
 
 ## A form inside a form
 
@@ -764,11 +799,11 @@ actions.register({ name: 'orderActivity', event: 'rowDetails', execute: async (c
 | `text` | the field holding what is **shown** — written by the function, in the app's words and time zone. Blank → the value |
 | `sub` | a second line, smaller |
 | `badges` | `[{ field, label, tone }]` after the text, where `field` is true. Tones: `accent`, `success`, `warning`, `danger`, `muted` |
-| `display` | `text` (default), `images` (`[{ src, name }]`, plus `more`: how many others), `activity` (a line with a hover box), `items` (`[{ src, name, detail, qty }]` — each thing with its picture, name, a detail line such as the variant, and how many), `chip` (the text as a rounded pill in the column's `tone`, or the cell's `toneFrom`; a neutral grey one when the value is 0 or empty — counts by stage; `sub` goes under the pill), `steps` (a journey: `[{ label, at, done, tone? }]` as a stepper — a dot per step, filled with a check when done, joined by a line, the label and its time under it; tone `success` when done unless the step says `danger` (late) or another, `muted` when not; on a narrow screen it scrolls sideways inside its cell) |
+| `display` | `text` (default), `images` (`[{ src, name }]`, plus `more`: how many others), `activity` (a line with a hover box), `items` (`[{ src, name, detail, qty }]` — each thing with its picture, name, a detail line such as the variant, and how many), `chip` (the text as a rounded pill in the column's `tone`, or the cell's `toneFrom`; a neutral grey one when the value is 0 or empty — counts by stage; `sub` goes under the pill), `steps` (a journey: `[{ label, at, done, tone? }]` as a stepper — a dot per step, filled with a check when done, joined by a line, the label and its time under it; tone `success` when done unless the step says `danger` (late) or another, `muted` when not; on a narrow screen it scrolls sideways inside its cell), `progress` (how far along: `{ done: 3, of: 5, label: "tasks" }` → "3 of 5 tasks" over a thin bar in the column's `tone` (or the cell's `toneFrom`), green once all are done; `label` optional; the column's `text` field, when set, says it instead; a value that is not one draws "—") |
 | `details` | for `activity`: the function (event `rowDetails`) whose entries the hover box lists; an entry with `open` opens the row at that place (passed to `onOpenRecord` as `params`) |
 | `detailsAs` | with `details`: how the hover box draws its entries — `"list"` (default: one under another, `{ text, sub, at, open }`) or `"steps"`: a journey across, joined by a line, as a `steps` column draws it — each entry `{ label, at, sub, done, tone }`; a step not reached says "Not yet" |
 | `icon` | an icon before the header's label: `file`, `clock`, `box`, `layers`, `truck`, `check-circle`, `return`, `warehouse`, `x-circle`, `rupee`, `calendar`, `user` |
-| `tone` | the column's colour, for `display: "chip"` (and its badges' default): `accent`, `success`, `warning`, `danger`, `muted`, `info`, `violet` |
+| `tone` | the column's colour, for `display: "chip"` and `"progress"` (and its badges' default): `accent`, `success`, `warning`, `danger`, `muted`, `info`, `violet` |
 | `bold` | `true`: the cell's text in bold (a total) |
 | `iconFrom` | for `display: "chip"`: the row field naming an icon (from `icon`'s set) drawn in the chip — a status with its picture |
 | `toneFrom` | the row field naming this cell's tone — `accent`, `success`, `warning`, `danger` or `muted` (blank: none). The function decides, per row: a step done late is `"danger"` |
@@ -977,6 +1012,37 @@ title to write a comment. Palette: **Data → Comments & history**.
   — apply exactly as anywhere else. The file is stored when it is chosen, with
   the compose form's own rules. Ctrl/⌘ + Enter posts. Without `compose` the
   feed only reads.
+- **Several files with one comment**: when the compose form's file field takes
+  several (`multiple`, `maxFiles`), the box's Attach takes several, each shows
+  with its ×, and the comment is saved with the list. A form whose file field
+  takes one keeps one file per comment. The rules are read from the compose
+  form (`loadScreen`); the server checks them again on save.
+- **Files open in the app**: a picture or a PDF on an entry opens in a viewer
+  over the page (‹ › between the entry's pictures and PDFs, Download, Esc or ×
+  closes); any other file downloads. The bytes come through `readFile` (the
+  signed fetch). The viewer is also on its own: `useFileViewer(readFile)` and
+  `<FileViewer viewer={…} />`. On a phone a picture opens full screen, and
+  other files go to the app's `openFile` (`NativeHostProvider openFile={…}`)
+  when it gives one.
+- **A file can be marked**: `files: [{ path, name?, badge?, quiet? }]` —
+  `badge: '✓ Final'` puts a small badge on it, `quiet: true` dims one that no
+  longer counts (an older version).
+- **A card** — a decision or an approval inside the discussion: an entry with
+  `card: { title, tone, ticks }` is drawn as a box — its heading ("Decision ·
+  Agreed"), who and when, the text, its files, who has agreed (`ticks: [{
+  label: 'Mr. Mehra', done: true }]`, ✓ / ○) and its buttons (the feed's
+  `entryButtons` the entry offers — Agree / Not yet, run by registered
+  functions, `ask` first like any button). `tone` is `wait`, `ok`, `no` or
+  `old` (replaced by a newer one; dimmed). A card needs no text or files. The
+  function decides what each says and which buttons it offers, so a card's
+  buttons go once it is answered:
+  ```js
+  { id: 'dec-7', kind: 'comment', text: 'Verandah: plan B, with the wider steps',
+    author: { name: 'Asha Rao', badge: 'Studio' }, at: 'Tue, 9:00 am',
+    files: [{ path: d.planB, badge: '✓ Final' }, { path: d.planA, quiet: true }],
+    card: { title: 'Decision · Waiting for the client', tone: 'wait', ticks: [{ label: 'Mr. Mehra', done: false }] },
+    buttons: ['agree', 'notYet'] }
+  ```
 - **A VIEW opened in the popup** — a screen with no fields and no buttons,
   only a record's details and comments (a task's own screen) — is not read
   through a form: its details and feed read the record by id themselves.
@@ -1019,8 +1085,9 @@ title to write a comment. Palette: **Data → Comments & history**.
   handed to `FactoryScreen` in `screenProps`.
 - The controller part is `useFeeds` inside `useFactoryScreen` — `ctrl.feedFor(node)`
   returns `{ entries, hasEvents, loading, error, waiting, commentsOnly,
-  setCommentsOnly, reload, compose: { text, setText, file, upload, removeFile,
-  post, posting, error, placeholder, button, fileRules } | null,
+  setCommentsOnly, reload, compose: { text, setText, files, file (the first),
+  several, maxFiles, full, upload, removeFile(path?), post, posting, error,
+  placeholder, button, fileRules } | null,
   convert: { label, can(entry), start(entry), canOpen(entry), open(entry) } | null }` — so a phone
   renderer draws the same feed from the same calls.
 
@@ -1625,7 +1692,7 @@ Both walk someone through something, and they answer different questions:
 | `file` | the stored file's path — or, with `multiple`, an array of them | `accept` (extensions), `maxSize` (MB), `multiple`, `maxFiles`, `source` (`any` / `camera`); see [Files: gallery, camera, several](#files-gallery-camera-several) |
 | `stepper` | — | a journey across the top; every other control says which step it is on — or, with `display: "tabs"`, a row of tabs with no Back / Next |
 | `label` | — | text with a heading, subheading or text preset |
-| `list` | — | saved records, with New / Edit / Delete — or rows a function works out (`rowsFrom`), with search, filter chips and counts; see above |
+| `list` | — | saved records, with New / Edit / Delete — or rows a function works out (`rowsFrom`), with search, filter chips and counts; a row opens its `editScreen` in a popup, a page (`openIn: "page"`) or beside the list (`openIn: "side"`, a list and a reader); see above |
 | `buttons` | — | a panel of buttons, each a registered function and its parameters — see above (palette: **Actions → Buttons**) |
 | `details` | — | read-only sections about the record from a function (`detailsFrom`, event `recordDetails`), with an optional "More" — see [What is known about a record](#what-is-known-about-a-record--details) |
 | `feed` | — | a record's comments and history from a function (`entriesFrom`, event `feedEntries`), with a box that saves a comment through another form (`compose`) — see [Comments and history](#comments-and-history--feed) |
@@ -2204,7 +2271,7 @@ The control whose properties are open, the step a stepper is open at, and the fl
 | `useFactoryBuilder` / `<FactoryBuilder>` | `<urlKey>Selected` | the id of the one selected control | opening or closing its properties adds an entry (Back closes them); moving to another control replaces it |
 | `useFactoryBuilder` / `<FactoryBuilder>` | `<urlKey>Steps` | the step each stepper is open at: `stepperId:index`, comma-separated, step 0 left out | replaces |
 | `useFactoryScreen` / `<FactoryScreen>`, `<FlowRunner>` | `<urlKey>Steps` | as above | replaces |
-| `useFactoryScreen` / `<FactoryScreen>` | `<urlKey>Open` | the record open in the screen's popup: `screen:id` (both URI-encoded) — a task opened from its card, the task a comment became. Only a screen this document opens records in (a list's `editScreen` / `newScreen`, a feed's `convert.openScreen`) is honoured; a NEW record's form is not a place | opening adds an entry (Back closes it); a link or a refresh opens it |
+| `useFactoryScreen` / `<FactoryScreen>` | `<urlKey>Open` | the record open in the screen's popup (or beside a list with `openIn: "side"`): `screen:id` (both URI-encoded) — a task opened from its card, the task a comment became. Only a screen this document opens records in (a list's `editScreen` / `newScreen`, a feed's `convert.openScreen`) is honoured; a NEW record's form is not a place | opening adds an entry (Back closes it); a link or a refresh opens it |
 | `useFlowBuilder` / `<FlowBuilder>` | `<urlKey>Selected` | the key of the selected flow step | as for a control |
 | `useFactoryScreen` / `<FactoryScreen>` | `<urlKey>Q`, `<urlKey>Filter` | a function-fed list's search and chip (the first chip is left out) | replaces |
 
@@ -2300,6 +2367,8 @@ npm run test:phone
 ```
 
 `test/phone.check.js` opens the dev app (`dev/`) in a real browser at 360, 390 and 430px wide and holds every screen to the phone rules: the page never scrolls sideways; fields are one per row, full width, in reading order, none overlapping; inputs are 16px or larger and 44px tall; the footer's buttons are 44px and on screen; a list's row buttons are on screen without scrolling the table; a popup fills the screen. At 1280px it checks that the designed layout is untouched. On the Orders page it checks the function-fed list and buttons at phone sizes (16px / 44px search, chips on screen, an "ask first" that fills the screen) and, at 1280px, that they work: search and chips narrow the rows and the counts, the hover box lists entries, a row opens, a press with a note changes the order and greys its button out, and Confirm COD gives way to Undo. It checks the dashboard (KPI cards two to a row on a phone, a card showing its rows and letting go, a range narrowing the counts) and Packed asking for the parcel's size (nothing sent without it, numbers reaching the function). On the Photos page it checks the pickers (several images; the back camera for camera only), the thumbnails, Remove, and a button whose press takes a photo end to end. It is not part of `npm test` — it needs a browser and starts a dev server — so run it before releasing anything that changes how a screen is drawn. The list checks use the `@xeplr/ui-table` installed here.
+
+`test/sideList.check.js` opens `dev/side.html` (a project's tasks, `openIn: "side"`, a `progress` column): a row opens its screen at the right (about 38% wide) with the list still visible and the row marked, the row is in the URL and a reload opens it again, the panel scrolls on its own, Esc and × close it, the bar says "3 of 5 steps" at 60%, and at 390px the row opens full screen with nothing scrolling sideways — with no console errors. `test/sideList.test.js` (in `npm test`) checks what such a screen may say, `progressOf`, and the controller's side popup.
 
 ## License
 

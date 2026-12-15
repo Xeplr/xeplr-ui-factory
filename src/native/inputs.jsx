@@ -13,15 +13,19 @@ import { useEffect, useRef, useState } from 'react'
 import { Image, Pressable, Switch, Text, TextInput, View } from 'react-native'
 import { Btn, Field, PickList, styles, GAP } from './parts.jsx'
 import { useNativeTheme } from './theme.js'
-import { fileLabel, isMultiFile } from '../values.js'
+import { fileLabel, isMultiFile, readText, READ_AS_TEXT, READ_EMPTY } from '../values.js'
 import { isImageFile } from '../controls.js'
 import { addTag, removeTag, setTagQty, tagLimit, suggestionForCode, missMessage } from '../suggest.js'
 
 const KEYBOARD = { email: 'email-address', tel: 'phone-pad', url: 'url' }
 
-export function NativeInput({ node, value, error, onChange, onBlur, options, upload, readFile, host, suggest, onPick, addNew }) {
+export function NativeInput({ node, value, error, onChange, onBlur, options, upload, readFile, host, suggest, onPick, addNew, readOnly }) {
   const t = useNativeTheme()
   const p = node.props || {}
+  // READ-ONLY (the screen's readOnly): the value as words under its label — no box.
+  if (readOnly && READ_AS_TEXT.includes(node.type)) {
+    return <Field label={p.label}><Text style={{ color: t.ink, fontSize: 16, lineHeight: 22 }}>{readText(node, value, options && options.items)}</Text></Field>
+  }
   // "＋ New…" (addNew.js) under a choice: add one in a sheet; once saved it is picked.
   const adds = addNew && addNew.items && addNew.items.length
     ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{addNew.items.map((a) => <Btn key={a.key} label={a.label} small variant="plain" onPress={() => addNew.onAdd(a)} />)}</View>
@@ -69,7 +73,8 @@ export function NativeInput({ node, value, error, onChange, onBlur, options, upl
       return field(<When node={node} value={value} onChange={onChange} onBlur={onBlur} host={host} invalid={Boolean(error)} />,
         host && host.pickDate ? null : node.type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm')
     case 'file':
-      return field(<Files node={node} value={value} onChange={onChange} onBlur={onBlur} upload={upload} readFile={readFile} host={host} />)
+      return (readOnly ? <Field label={p.label}><Files node={node} value={value} readFile={readFile} readOnly /></Field>
+        : field(<Files node={node} value={value} onChange={onChange} onBlur={onBlur} upload={upload} readFile={readFile} host={host} />))
     case 'label':
       return <Label node={node} />
     default:
@@ -187,7 +192,7 @@ function StoredFile({ path, readFile, onRemove }) {
 }
 
 /** A file field: what it holds, and Camera / Choose to add (uploaded as soon as picked). */
-function Files({ node, value, onChange, onBlur, upload, readFile, host }) {
+function Files({ node, value, onChange, onBlur, upload, readFile, host, readOnly }) {
   const t = useNativeTheme()
   const p = node.props || {}
   const several = isMultiFile(node)
@@ -217,6 +222,14 @@ function Files({ node, value, onChange, onBlur, upload, readFile, host }) {
     }
   }
   const remove = (path) => { const rest = list.filter((x) => x !== path); onChange(several ? rest : ''); if (onBlur) onBlur() }
+  // Read-only: the files, opened with a tap — no Remove, no picker.
+  if (readOnly) {
+    return (
+      <View>
+        {list.length ? list.map((path) => <StoredFile key={path} path={path} readFile={readFile} />) : <Text style={{ color: t.ink, fontSize: 16 }}>{READ_EMPTY}</Text>}
+      </View>
+    )
+  }
   return (
     <View>
       {list.map((path) => <StoredFile key={path} path={path} readFile={readFile} onRemove={() => remove(path)} />)}

@@ -8,7 +8,7 @@ import { BADGE_TONES } from '../buttons.js'
 import { Icon } from './icons.jsx'
 import { Steps, RowMenu } from './listExtras.jsx'
 import { RunButton } from './ButtonsView.jsx'
-import { pickOf, rowMenuButton } from '../listRows.js'
+import { pickOf, rowMenuButton, progressOf } from '../listRows.js'
 import { COLUMN_ICONS } from '../buttons.js'
 
 // A LIST WHOSE ROWS A FUNCTION WORKS OUT (rowsFrom) — live, in @xeplr/ui-table.
@@ -36,7 +36,8 @@ const STEPS_BOX_WIDTH = 760
 const BOX_MAX_HEIGHT = 360
 const MIN_BELOW = 200
 
-export default function FedList({ node, list, query, onOpen, onNew, rowDetails, recordKey = 'id', extraActions = [], rowPanel }) {
+// openId: the row open beside the list (openIn 'side'), marked as open.
+export default function FedList({ node, list, query, onOpen, onNew, rowDetails, recordKey = 'id', extraActions = [], rowPanel, openId = null }) {
   // A row's "…" entry that runs a function: the row and the button, while it is asked or pressed.
   const [running, setRunning] = useState(null)
   const p = node.props || {}
@@ -176,7 +177,7 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
       {rows.length === 0
         ? !list.loading && !list.error && <div className="xeplr-factory-list-empty">{query.q || query.kpi || (range && range.from) ? 'Nothing matches.' : p.empty || 'Nothing here yet.'}</div>
         : p.layout === 'cards'
-          ? <Cards rows={rows} columns={columns} pageSize={pageSize} open={open} highlight={p.highlight} dim={p.dim} />
+          ? <Cards rows={rows} columns={columns} pageSize={pageSize} open={open} highlight={p.highlight} dim={p.dim} isOpen={(row) => openId !== null && String(row[recordKey]) === openId} />
           : (
           <div className={'xeplr-factory-fed-table' + (open ? ' is-openable' : '')} onClick={openFromRow}>
             <XeplrTable
@@ -187,7 +188,8 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
               pageSize={pageSize}
               enablePagination={rows.length > pageSize}
               rowActions={rowActions.length ? rowActions : undefined}
-              rowClassName={(row) => [p.highlight && row && row[p.highlight] ? 'xeplr-factory-row-marked' : '', p.dim && row && row[p.dim] ? 'xeplr-factory-row-dim' : ''].filter(Boolean).join(' ') || null}
+              rowClassName={(row) => [p.highlight && row && row[p.highlight] ? 'xeplr-factory-row-marked' : '', p.dim && row && row[p.dim] ? 'xeplr-factory-row-dim' : '',
+                openId !== null && row && String(row[recordKey]) === openId ? 'xeplr-factory-row-open' : ''].filter(Boolean).join(' ') || null}
             />
           </div>
         )}
@@ -254,6 +256,12 @@ function Cell({ column: c, row, index, first, open, details, onOpenAt }) {
 
   if (c.display === 'steps') return <Steps value={value} marker={marker} />
 
+  if (c.display === 'progress') {
+    const bar = <Progress value={value} words={c.text ? text(row[c.text]) : null} tone={cellTone || c.tone} />
+    if (first && open) return <button type="button" className="xeplr-factory-cell xeplr-factory-cell-open" onClick={(e) => { e.stopPropagation(); open(row) }} {...marker}>{bar}</button>
+    return <span className="xeplr-factory-cell" {...marker}>{bar}</span>
+  }
+
   if (c.display === 'chip') {
     const zero = isNothing(value) && isNothing(shown)
     const t = zero ? 'zero' : (cellTone || c.tone || 'accent')
@@ -308,6 +316,26 @@ function Cell({ column: c, row, index, first, open, details, onOpenAt }) {
   return <span className={'xeplr-factory-cell' + tone + bold} {...marker}>{body}</span>
 }
 
+/**
+ * HOW FAR ALONG (display "progress"): "3 of 5 tasks" over a thin bar — the
+ * column's tone, success once all are done. `words`: the row's own text for
+ * it (the column's `text`), else the count as said by progressOf.
+ */
+function Progress({ value, words, tone }) {
+  const pr = progressOf(value)
+  if (!pr) return <span className="xeplr-factory-progress">{words || '—'}</span>
+  const t = pr.complete ? 'success' : (BADGE_TONES.includes(tone) ? tone : 'accent')
+  const said = words || pr.words
+  return (
+    <span className={'xeplr-factory-progress xeplr-factory-progress--' + t}>
+      <span className="xeplr-factory-progress-words">{said}</span>
+      <span className="xeplr-factory-progress-bar" role="progressbar" aria-label={said} aria-valuemin={0} aria-valuemax={pr.of} aria-valuenow={Math.min(pr.done, pr.of)}>
+        <span className="xeplr-factory-progress-fill" style={{ width: `${Math.round(pr.ratio * 100)}%` }} />
+      </span>
+    </span>
+  )
+}
+
 /** 0, empty or nothing: a chip with no tone. */
 function isNothing(v) {
   return v === null || v === undefined || v === '' || v === 0 || v === '0'
@@ -326,7 +354,7 @@ function itemsOf(value) {
  * detail and how many; the other columns are lines under their labels. The
  * first `pageSize` cards, then "Show more".
  */
-function Cards({ rows, columns, pageSize, open, highlight, dim }) {
+function Cards({ rows, columns, pageSize, open, highlight, dim, isOpen }) {
   const [shown, setShown] = useState(pageSize)
   const [head, ...rest] = columns
   const onCard = (e, row) => {
@@ -341,7 +369,7 @@ function Cards({ rows, columns, pageSize, open, highlight, dim }) {
         return (
           <article
             key={row.id || i}
-            className={'xeplr-factory-card' + (open ? ' is-openable' : '') + (highlight && row[highlight] ? ' is-marked' : '') + (dim && row[dim] ? ' is-dim' : '')}
+            className={'xeplr-factory-card' + (open ? ' is-openable' : '') + (highlight && row[highlight] ? ' is-marked' : '') + (dim && row[dim] ? ' is-dim' : '') + (isOpen && isOpen(row) ? ' is-open' : '')}
             onClick={(e) => onCard(e, row)}
           >
             <header className="xeplr-factory-card-head">
@@ -384,6 +412,15 @@ function CardPart({ column: c, row }) {
           </li>
         ))}
       </ul>
+    )
+  }
+  if (c.display === 'progress') {
+    if (!progressOf(value) && !(c.text && row[c.text])) return null
+    return (
+      <div className="xeplr-factory-card-line">
+        {c.label && <span className="xeplr-factory-card-label">{c.label}</span>}
+        <Progress value={value} words={c.text ? text(row[c.text]) : null} tone={c.tone} />
+      </div>
     )
   }
   if (c.display === 'images') {

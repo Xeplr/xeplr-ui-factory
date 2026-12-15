@@ -3,6 +3,7 @@ import ControlView from './ControlView.jsx'
 import { contentBottom, inputNodes, readingOrder, MARGIN } from '../document.js'
 import { screenStyle } from './styles.js'
 import { CHOICE_TYPES, isTabs } from '../controls.js'
+import { readEmpty } from '../values.js'
 import ButtonsView from './ButtonsView.jsx'
 
 // A saved screen, drawn. Presentation only — everything comes from
@@ -28,6 +29,12 @@ import ButtonsView from './ButtonsView.jsx'
 // margin so its edges line up with theirs. A panel of buttons placed there
 // (`place: 'footer'`) sits in it too, at its start — the record's own
 // buttons beside Save, not somewhere up among the fields.
+//
+// READ-ONLY (ctrl.readOnly — FactoryScreen `readOnly`): for someone who may
+// only look. Fields read as words, and nothing that changes the record is
+// drawn: no Save, no panels of buttons, no + New, delete or row functions on
+// its lists. A field with nothing in it is left out (readEmpty). A feed stays — its comments and card buttons are the server's to
+// offer, per person — and so do Back/Next between steps.
 
 const STATUS = {
   idle: '',
@@ -191,7 +198,7 @@ function SaveButtons({ ctrl }) {
   )
 }
 
-export default function ScreenSample({ ctrl, className, style, renderPopup, renderSubform, renderCreator }) {
+export default function ScreenSample({ ctrl, className, style, renderPopup, renderSubform, renderCreator, canLeavePopup }) {
   const { document: doc } = ctrl
 
   if (ctrl.documentErrors.length) {
@@ -214,20 +221,26 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
   // inside another form, they stay where they were placed.
   const plainFooter = !ctrl.embedded && !ctrl.steps.nodes.some((n) => !isTabs(n))
   const inFooter = (n) => plainFooter && n.type === 'buttons' && n.props && n.props.place === 'footer'
-  const footerPanels = visible.filter(inFooter)
-  const shown = visible.filter((n) => !inFooter(n))
+  const readOnly = Boolean(ctrl.readOnly)
+  const footerPanels = readOnly ? [] : visible.filter(inFooter)
+  // Read-only: no panels of buttons, and no field with nothing in it.
+  const shown = visible.filter((n) => !inFooter(n) && !(readOnly && (n.type === 'buttons' || readEmpty(n, n.props && n.props.name ? ctrl.values[n.props.name] : undefined))))
   const pageHeight = (contentBottom(doc, shown) + MARGIN) * aspect * 100
   // Where each control comes when the screen stacks (phones): read top to
   // bottom, left to right across a row — the order the design is read in.
   const reading = readingOrder(shown)
   const order = new Map(reading.map((n, i) => [n.id, i]))
-  const flowGaps = doc.layout === 'flow' ? flowRows(reading) : null
+  // A read-only screen flows: with no boxes, the designed heights would be
+  // gaps — its rows stay, each as tall as its words.
+  const flows = doc.layout === 'flow' || readOnly
+  const flowGaps = flows ? flowRows(reading) : null
   const fieldNodes = inputNodes(doc)
   // A screen with no fields of its own (a list screen) has nothing to save —
   // and no sheet: its list is the card (factory.css, --bare).
   const hasFields = fieldNodes.length > 0
   // A form inside another has no footer of its own: the host's Save saves it.
-  const footer = !ctrl.embedded
+  // Nor has a read-only one: there is nothing to save.
+  const footer = !ctrl.embedded && !readOnly
   const status = hasFields && footer ? <SaveStatus ctrl={ctrl} /> : null
   // Nor a <form> of its own — one form inside another is not valid HTML.
   const Page = ctrl.embedded ? 'div' : 'form'
@@ -239,14 +252,25 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
   // rather than it scrolling or spilling out of a fixed box.
   const only = shown.length === 1 ? shown[0] : null
   const grows = Boolean(only && ((only.type === 'list' && only.props && only.props.grow) || only.type === 'buttons' || only.type === 'feed' || only.type === 'details'))
+  // A LIST THAT READS ITS ROWS BESIDE IT (openIn 'side'): the screen and the
+  // open row's screen side by side. Decided by the document, not by whether a
+  // row is open — the screen never remounts (and loses its scroll) on a click.
+  const splits = doc.nodes.some((n) => n.type === 'list' && n.props && n.props.openIn === 'side')
+  const sidePopup = ctrl.popup && ctrl.popup.side ? ctrl.popup : null
+  // Another row clicked while one is open beside the list: unsaved changes
+  // in it are asked about first (the host knows; FactoryScreen in pages.jsx).
+  const leaving = (node, then) => () => {
+    if (sidePopup && node.props.openIn === 'side' && canLeavePopup && !canLeavePopup()) return undefined
+    return then()
+  }
 
-  return (
+  const screen = (
     <div
-      className={'xeplr-factory-screen' + (hasFields ? '' : ' xeplr-factory-screen--bare') + (ctrl.embedded ? ' xeplr-factory-screen--embedded' : '') + (className ? ' ' + className : '')}
+      className={'xeplr-factory-screen' + (hasFields ? '' : ' xeplr-factory-screen--bare') + (readOnly ? ' xeplr-factory-screen--read' : '') + (ctrl.embedded ? ' xeplr-factory-screen--embedded' : '') + (className ? ' ' + className : '')}
       style={{ maxWidth: doc.width, '--xf-margin': `${MARGIN * 100}%`, ...screenStyle(doc), ...style }}
     >
       <Page
-        className={'xeplr-factory-page' + (grows ? ' xeplr-factory-page--grows' : '') + (doc.layout === 'flow' ? ' xeplr-factory-page--flow' : '')}
+        className={'xeplr-factory-page' + (grows ? ' xeplr-factory-page--grows' : '') + (flows ? ' xeplr-factory-page--flow' : '')}
         style={{ '--xf-page-h': `${pageHeight}cqw` }}
         // Never a submit: Enter posts nothing and saves nothing. Save is a button.
         {...(ctrl.embedded ? { role: 'group' } : { onSubmit: (e) => e.preventDefault(), noValidate: true })}
@@ -268,6 +292,8 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
             <ControlView
               node={node}
               mode="live"
+              readOnly={readOnly}
+              disabled={readOnly}
               value={node.props?.name ? ctrl.values[node.props.name] : undefined}
               error={node.props?.name ? ctrl.errors[node.props.name] : undefined}
               options={CHOICE_TYPES.includes(node.type) ? (ctrl.choicesFor || ctrl.optionsFor)(node) : undefined}
@@ -292,24 +318,27 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
                 currentId: ctrl.recordId,
                 recordKey: ctrl.recordKey,
                 canDelete: ctrl.canDelete,
+                readOnly,
                 extraActions: ctrl.actionsFor ? ctrl.actionsFor(node) : [],
                 // Rows a function works out: what they are narrowed to, a
                 // cell's hover box, and a row opened at one part of it.
                 query: ctrl.listQuery,
                 rowDetails: ctrl.rowDetails,
                 // A row's "…" entries that run a function, pressed on that row.
-                rowPanel: ctrl.rowButtonsFor ? (row) => ctrl.rowButtonsFor(node, row) : null,
-                onOpen: (rec, where) => ctrl.openEditor(node, rec, where),
+                rowPanel: ctrl.rowButtonsFor && !readOnly ? (row) => ctrl.rowButtonsFor(node, row) : null,
+                onOpen: (rec, where) => leaving(node, () => ctrl.openEditor(node, rec, where))(),
+                // The row open beside the list (openIn 'side'), marked in it.
+                openId: ctrl.openRowFor ? ctrl.openRowFor(node) : null,
                 // A list with an edit screen opens it in a popup; one on a form
                 // opens the row in the form's own fields.
                 // A list on the form itself swaps the record in the fields — so
                 // unsaved changes to the one showing are asked about first.
-                onEdit: (rec) => (node.props.editScreen ? ctrl.openEditor(node, rec) : (ctrl.confirmDiscard() && ctrl.openRecord(rec))),
+                onEdit: (rec) => (node.props.editScreen ? leaving(node, () => ctrl.openEditor(node, rec))() : (ctrl.confirmDiscard() && ctrl.openRecord(rec))),
                 // eslint-disable-next-line no-alert
                 onDelete: (rec) => ctrl.deleteRecord(node, rec).catch((err) => window.alert(err.message || 'Could not delete')),
-                onNew: () => (node.props.editScreen ? ctrl.openEditor(node, null) : (ctrl.confirmDiscard() && ctrl.newRecord())),
+                onNew: readOnly ? null : () => (node.props.editScreen ? ctrl.openEditor(node, null) : (ctrl.confirmDiscard() && ctrl.newRecord())),
                 // Add several: the edit screen's fields as a grid (bulkAdd).
-                bulk: node.props.bulkAdd && ctrl.bulkFor ? ctrl.bulkFor(node) : undefined
+                bulk: node.props.bulkAdd && ctrl.bulkFor && !readOnly ? ctrl.bulkFor(node) : undefined
               } : undefined}
               // A form inside this one: the page draws it (renderSubform).
               subform={node.type === 'subform' ? { sub: ctrl.subformFor(node), render: renderSubform } : undefined}
@@ -326,7 +355,7 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
         const last = i === steppers.length - 1
         return (
           // An embedded form keeps its Back and Next; only Save is the host's.
-          <StepNav key={node.id} ctrl={ctrl} node={node} status={last ? status : null}>
+          <StepNav key={node.id} ctrl={ctrl} node={node} status={last && !readOnly ? status : null}>
             {last && footer && (hasFields || ctrl.doneLabel) && <SaveButtons ctrl={ctrl} />}
           </StepNav>
         )
@@ -342,8 +371,15 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
           {(hasFields || ctrl.doneLabel) && <SaveButtons ctrl={ctrl} />}
         </div>
       )}
-      {ctrl.popup && renderPopup && renderPopup(ctrl.popup, ctrl)}
+      {ctrl.popup && !ctrl.popup.side && renderPopup && renderPopup(ctrl.popup, ctrl)}
       {ctrl.adding && renderCreator && renderCreator(ctrl.adding, ctrl)}
+    </div>
+  )
+  if (!splits) return screen
+  return (
+    <div className={'xeplr-factory-split' + (sidePopup ? ' is-open' : '')}>
+      <div className="xeplr-factory-split-main">{screen}</div>
+      {sidePopup && renderPopup && renderPopup(sidePopup, ctrl)}
     </div>
   )
 }

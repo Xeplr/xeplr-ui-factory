@@ -16,13 +16,16 @@
 //   menu, onNavigate  the app's places for a tiles control (tiles.js), and going to one
 //   header  an element drawn above the screen, inside its scroll (a page title)
 //   scroll  false when the app scrolls the screen itself
+//   readOnly  for someone who may only look — as the web's FactoryScreen: values as
+//           words, no Save, panels of buttons, + New or row functions; passed on
+//           to the sheets it opens
 import { useRef, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import { useFactoryScreen } from '../useFactoryScreen.js'
 import { readingOrder, inputNodes } from '../document.js'
 import { CHOICE_TYPES, isTabs } from '../controls.js'
 import { NativeInput, Label, readableWhen } from './inputs.jsx'
-import { displayValue } from '../values.js'
+import { displayValue, readEmpty } from '../values.js'
 import NativeList from './NativeList.jsx'
 import NativeButtons from './NativeButtons.jsx'
 import NativeDetails from './NativeDetails.jsx'
@@ -66,10 +69,11 @@ export function NativeScreenView({ ctrl, props }) {
 
   const visible = readingOrder(ctrl.visibleNodes && ctrl.visibleNodes.length ? ctrl.visibleNodes : doc.nodes)
   const hasFields = inputNodes(doc).length > 0
-  const footer = !ctrl.embedded && (hasFields || ctrl.doneLabel)
+  const readOnly = Boolean(ctrl.readOnly)
+  const footer = !ctrl.embedded && !readOnly && (hasFields || ctrl.doneLabel)
   // Buttons placed beside Save (`place: 'footer'`) are drawn with it.
   const inFooter = (n) => footer && n.type === 'buttons' && n.props && n.props.place === 'footer'
-  const shown = visible.filter((n) => !inFooter(n))
+  const shown = visible.filter((n) => !inFooter(n) && !(readOnly && (n.type === 'buttons' || readEmpty(n, n.props && n.props.name ? ctrl.values[n.props.name] : undefined))))
   const footerPanels = visible.filter(inFooter)
   const saving = ctrl.status === 'saving'
 
@@ -116,6 +120,8 @@ export function NativeScreenView({ ctrl, props }) {
           </ScrollView>
         )}
       {popup ? (
+        // A list's row opened beside it on the web (openIn 'side') is, on a
+        // phone, the full screen with its × — what this sheet already is.
         <Sheet visible title={popup.document ? [popup.document.name, popup.label].filter(Boolean).join(' · ') : popup.error ? 'Could not open' : 'Loading…'} onClose={closePopup}>
           {popup.error ? <Text style={{ color: t.danger }}>{popup.error}</Text> : null}
           {popup.loading ? <Text style={{ color: t.muted }}>Loading…</Text> : null}
@@ -151,7 +157,7 @@ export function NativeScreenView({ ctrl, props }) {
 /** What the popup's screen is given: the host's API, never its own record, page or URL. */
 function popupProps(props) {
   const keep = ['recordKey', 'fetchOptions', 'fetchRecord', 'fetchRecords', 'onDelete', 'uploadFile', 'fileUrl', 'readFile', 'pressButton', 'uploadButtonFile',
-    'buttonOptions', 'fetchRows', 'suggest', 'fetchRowDetails', 'fetchFeed', 'fetchDetails', 'screens', 'loadScreen', 'controls', 'hooks', 'creators']
+    'buttonOptions', 'fetchRows', 'suggest', 'fetchRowDetails', 'fetchFeed', 'fetchDetails', 'screens', 'loadScreen', 'controls', 'hooks', 'creators', 'readOnly']
   return Object.fromEntries(keep.filter((k) => props[k] !== undefined).map((k) => [k, props[k]]))
 }
 
@@ -185,9 +191,9 @@ function Control({ node, ctrl, host, props }) {
     case 'list': {
       const list = ctrl.listFor(node)
       return <NativeList node={node} list={node.props && node.props.rowsFrom ? list : { ...list, rows: tableRows(node, list.rows, ctrl) }} query={ctrl.listQuery} host={host}
-                         rowPanel={ctrl.rowButtonsFor ? (row) => ctrl.rowButtonsFor(node, row) : null}
+                         rowPanel={ctrl.rowButtonsFor && !ctrl.readOnly ? (row) => ctrl.rowButtonsFor(node, row) : null}
                          onOpen={(rec, where) => ctrl.openEditor(node, rec && rec.__record ? rec.__record : rec, where)}
-                         onNew={() => ctrl.openEditor(node, null)} />
+                         onNew={ctrl.readOnly ? null : () => ctrl.openEditor(node, null)} />
     }
     case 'buttons':
       return <NativeButtons node={node} panel={ctrl.buttonsFor ? ctrl.buttonsFor(node) : null} host={host} />
@@ -248,6 +254,7 @@ function Control({ node, ctrl, host, props }) {
           onChange={(raw) => ctrl.setValue(node, raw)}
           onBlur={() => ctrl.touch(node)}
           host={host}
+          readOnly={ctrl.readOnly}
         />
       )
   }

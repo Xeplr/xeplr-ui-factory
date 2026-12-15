@@ -587,6 +587,8 @@ console.log('\nthe stylesheet')
     // ONE LIST, TWO VIEWS: a table's records (ListView) and rows a function
     // works out (FedList) are the same card, with the same title and states.
     'xeplr-factory-list', 'xeplr-factory-list-title', 'xeplr-factory-list-empty', 'xeplr-factory-error-inline', 'xeplr-factory-list-new',
+    // …and the row open (in the form's fields, or beside the list) is marked the same in both.
+    'xeplr-factory-row-open',
     // A FED LIST'S CELL, drawn by FedList and by its extra column kinds
     // (listExtras: the journey, the row menu) — one cell, two files.
     'xeplr-factory-cell',

@@ -6,6 +6,10 @@ export { default as SuggestTextBox } from './SuggestTextBox.jsx'
 export { default as ScreenSample } from './ScreenSample.jsx'
 export { default as ListView } from './ListView.jsx'
 export { default as ScreenModal } from './ScreenModal.jsx'
+// The panel beside a list (openIn 'side'): the open row's screen, the list still usable.
+export { default as ScreenSide } from './ScreenSide.jsx'
+// A picture or PDF opened over the page (useFileViewer's answer, drawn).
+export { default as FileViewer } from './FileViewer.jsx'
 export { default as FlowRunnerSample } from './FlowRunnerSample.jsx'
 export { default as FlowBuilderSample } from './FlowBuilderSample.jsx'
 // The flow designer as a list of screens, with each one's events and navigation.

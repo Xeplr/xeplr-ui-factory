@@ -15,7 +15,7 @@ import { rangePresets } from '../listRange.js'
 import { BADGE_TONES } from '../tones.js'
 import { readableWhen } from './inputs.jsx'
 import { NativeRunButton } from './NativeButtons.jsx'
-import { menuItemsFor, pickOf, rowMenuButton } from '../listRows.js'
+import { menuItemsFor, pickOf, rowMenuButton, progressOf } from '../listRows.js'
 
 /** A row's "…" entries that run a function, as its `when` allows. */
 function runEntries(p, row) {
@@ -220,6 +220,24 @@ function CardPart({ column: c, row, host }) {
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
         {pics.map((img, n) => <Image key={n} source={{ uri: picture(img.src, host) }} style={{ width: 40, height: 40, borderRadius: 6, backgroundColor: t.raised }} accessibilityLabel={img.name || ''} />)}
         {more > 0 ? <Text style={{ color: t.muted }}>+{more}</Text> : null}
+      </View>
+    )
+  }
+  if (c.display === 'progress') {
+    // How far along: "3 of 5 tasks" over a thin bar — the column's tone, success once all are done.
+    const pr = progressOf(value)
+    const words = c.text && row[c.text] ? text(row[c.text]) : pr ? pr.words : ''
+    if (!words) return null
+    const fill = toneOf(t, pr && pr.complete ? 'success' : (cellTone || c.tone || 'accent')).fg
+    return labelled(
+      <View style={{ gap: 4 }} accessibilityRole="progressbar" accessibilityLabel={words}
+            accessibilityValue={pr ? { min: 0, max: pr.of, now: Math.min(pr.done, pr.of) } : undefined}>
+        <Text style={{ color: t.ink }}>{words}</Text>
+        {pr ? (
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: t.border, overflow: 'hidden', maxWidth: 220 }}>
+            <View style={{ height: 4, width: `${Math.round(pr.ratio * 100)}%`, backgroundColor: fill }} />
+          </View>
+        ) : null}
       </View>
     )
   }

@@ -12,13 +12,13 @@ import { useState } from 'react'
 // Edit and New open the list's edit screen in a popup (`editScreen`), or, for a
 // list on a form, load the row into the form's own fields. Delete removes it.
 
-export default function ListView({ node, doc, design, list, onEdit, onDelete, onNew, currentId, recordKey = 'id', canDelete, fieldNodes, optionsFor, extraActions = [], query, rowDetails, onOpen, bulk, rowPanel }) {
+export default function ListView({ readOnly, node, doc, design, list, onEdit, onDelete, onNew, currentId, recordKey = 'id', canDelete, fieldNodes, optionsFor, extraActions = [], query, rowDetails, onOpen, bulk, rowPanel, openId = null }) {
   const p = node.props || {}
   // Add several (bulkAdd): a grid of the edit screen's fields, saved in one go.
   const [bulkOpen, setBulkOpen] = useState(false)
   // Rows a function works out: their own view — search, chips, the server's text.
   if (!design && p.rowsFrom && list) {
-    return <FedList node={node} list={list} query={query || { q: '', filter: '', setQ: () => {}, setFilter: () => {} }} onOpen={onOpen || onEdit} onNew={onNew} rowDetails={rowDetails} recordKey={recordKey} extraActions={extraActions} rowPanel={rowPanel} />
+    return <FedList node={node} list={list} query={query || { q: '', filter: '', setQ: () => {}, setFilter: () => {} }} onOpen={onOpen || onEdit} onNew={onNew} rowDetails={rowDetails} recordKey={recordKey} extraActions={extraActions} rowPanel={rowPanel} openId={openId} />
   }
   // The rows are passed in because a list of ANOTHER table has no other
   // description of itself — see listColumns.
@@ -65,7 +65,8 @@ export default function ListView({ node, doc, design, list, onEdit, onDelete, on
 
   const rowActions = []
   if (actions.includes('edit')) {
-    rowActions.push({ key: 'edit', label: 'Edit', onClick: (row) => onEdit(row.__record) })
+    // Read-only: the row opens to be read, so the button says so.
+    rowActions.push({ key: 'edit', label: readOnly ? 'View' : 'Edit', onClick: (row) => onEdit(row.__record) })
   }
   if (actions.includes('delete') && canDelete) {
     rowActions.push({
@@ -115,8 +116,9 @@ export default function ListView({ node, doc, design, list, onEdit, onDelete, on
       {list.error && <span className="xeplr-factory-error-inline" role="alert">{list.error}</span>}
     </>
   )
-  const canBulk = Boolean(p.bulkAdd && p.editScreen && actions.includes('new') && bulk)
-  const newButton = actions.includes('new') && (
+  const canBulk = Boolean(p.bulkAdd && p.editScreen && actions.includes('new') && bulk && onNew)
+  // No onNew: the screen is read-only (or the host offers no adding) — no + New.
+  const newButton = actions.includes('new') && Boolean(onNew) && (
     <>
       {canBulk && <button type="button" className="xeplr-factory-list-more" onClick={() => setBulkOpen(true)}>Add several</button>}
       <button type="button" className="xeplr-factory-list-new" onClick={onNew}>+ New</button>
@@ -149,7 +151,8 @@ export default function ListView({ node, doc, design, list, onEdit, onDelete, on
         pageSize={pageSize}
         enablePagination={rows.length > pageSize}
         rowActions={rowActions.length ? rowActions : undefined}
-        rowClassName={(row) => (currentId !== null && currentId !== undefined && row.__record && row.__record[recordKey] === currentId ? 'xeplr-factory-row-open' : null)}
+        // The row open: in the form's fields (currentId), or beside the list (openId, openIn 'side').
+        rowClassName={(row) => (row.__record && ((currentId !== null && currentId !== undefined && row.__record[recordKey] === currentId) || (openId !== null && String(row.__record[recordKey]) === openId)) ? 'xeplr-factory-row-open' : null)}
         enableFiltering={rows.length > 5}
         toolbarLeading={() => <>{title}{notes}</>}
         toolbarActions={() => newButton || null}

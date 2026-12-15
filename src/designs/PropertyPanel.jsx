@@ -1044,7 +1044,7 @@ function FedColumnsEditor({ value, onChange, functions }) {
   )
 }
 
-const DISPLAY_LABELS = { text: 'Text', images: 'Pictures', activity: 'Latest activity (with hover box)', items: 'Items — picture, name, detail, how many' }
+const DISPLAY_LABELS = { text: 'Text', images: 'Pictures', activity: 'Latest activity (with hover box)', items: 'Items — picture, name, detail, how many', chip: 'Chip — a rounded pill', steps: 'Steps — a journey', progress: 'Progress — 3 of 5, with a bar' }
 
 /**
  * A COLUMN'S BADGES, TYPED AS A LINE. What is stored is a list and what is
