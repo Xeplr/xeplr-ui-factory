@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { boxStyle, fieldStyle } from './styles.js'
 import { Steps } from './listExtras.jsx'
 
@@ -47,16 +48,17 @@ export default function DetailsView({ node, design, details }) {
   )
 }
 
-// The record's own line and its journey go across the top; the other
+// The record's own line, its journey and its videos go across the top; the other
 // sections pack into columns under them, each as tall as it is, so a short
 // one never leaves a hole beside a long one.
 function Sections({ sections, columns = 2 }) {
   if (!sections.length) return null
-  const wide = sections.filter((s) => s.kind === 'header' || s.kind === 'journey')
-  const boxes = sections.filter((s) => s.kind !== 'header' && s.kind !== 'journey')
+  const WIDE = ['header', 'journey', 'video']
+  const wide = sections.filter((s) => WIDE.includes(s.kind))
+  const boxes = sections.filter((s) => !WIDE.includes(s.kind))
   return (
     <>
-      {wide.map((s, i) => (s.kind === 'header' ? <Header key={'w' + i} section={s} /> : (
+      {wide.map((s, i) => (s.kind === 'header' ? <Header key={'w' + i} section={s} /> : s.kind === 'video' ? <Video key={'w' + i + s.src} section={s} /> : (
         <section key={'w' + i} className="xeplr-factory-details-journey">
           {s.title && <h4 className="xeplr-factory-details-section-title">{s.title}</h4>}
           <Steps value={s.steps} notYet="Not yet" />
@@ -64,6 +66,45 @@ function Sections({ sections, columns = 2 }) {
       )))}
       {boxes.length > 0 && <Boxes sections={boxes} columns={columns} />}
     </>
+  )
+}
+
+/** Seconds as the player shows them: 1:05, or 1:02:05 past an hour. */
+export function clockOf(seconds) {
+  const t = Math.max(0, Math.floor(Number(seconds) || 0))
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+// A RECORDED VIDEO, PLAYED IN THE PAGE — the browser's own player (play,
+// pause, seek, volume, full screen; seeking needs a server that answers
+// Range requests), and under it a button per mark that jumps there and plays.
+function Video({ section: s }) {
+  const ref = useRef(null)
+  const jump = (at) => {
+    const v = ref.current
+    if (!v) return
+    v.currentTime = at
+    const played = v.play()
+    if (played && played.catch) played.catch(() => {})
+  }
+  return (
+    <section className="xeplr-factory-details-video">
+      {s.title && <h4 className="xeplr-factory-details-section-title">{s.title}</h4>}
+      <video ref={ref} className="xeplr-factory-details-video-player" controls preload="metadata" playsInline poster={s.poster || undefined}>
+        <source src={s.src} type={s.type || undefined} />
+        This browser cannot play this video.
+      </video>
+      {s.marks.length > 0 && (
+        <div className="xeplr-factory-details-video-marks" role="group" aria-label={(s.title || 'Video') + ': jump to'}>
+          {s.marks.map((m, i) => (
+            <button key={i} type="button" className="xeplr-factory-details-video-mark" onClick={() => jump(m.at)}>
+              <span className="xeplr-factory-details-video-at">{clockOf(m.at)}</span> {m.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 

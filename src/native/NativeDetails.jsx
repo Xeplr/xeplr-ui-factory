@@ -1,7 +1,8 @@
 // WHAT IS KNOWN ABOUT A RECORD, ON A PHONE — the record's own line (title,
 // pills, a second line), its journey, then each section as a box: its items
 // with their pictures, its label / value rows (a phone number calls, a link
-// opens). "More" asks for what the function keeps for when it is asked.
+// opens), a recorded video (opened in the phone's own player). "More" asks
+// for what the function keeps for when it is asked.
 // Presentation only (useRecordDetails).
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native'
 import { Btn, Pill, toneColor, GAP, RADIUS } from './parts.jsx'
@@ -34,7 +35,7 @@ export default function NativeDetails({ node, details, host }) {
 }
 
 function Sections({ sections, host }) {
-  return sections.map((s, i) => (s.kind === 'header' ? <Header key={i} section={s} /> : s.kind === 'journey' ? <Journey key={i} section={s} /> : <Box key={i} section={s} host={host} />))
+  return sections.map((s, i) => (s.kind === 'header' ? <Header key={i} section={s} /> : s.kind === 'journey' ? <Journey key={i} section={s} /> : s.kind === 'video' ? <Video key={i} section={s} host={host} /> : <Box key={i} section={s} host={host} />))
 }
 
 function Header({ section: s }) {
@@ -70,6 +71,36 @@ function Journey({ section: s }) {
           )
         })}
       </ScrollView>
+    </View>
+  )
+}
+
+/** Seconds as a player shows them: 1:05, or 1:02:05 past an hour. */
+function clock(seconds) {
+  const t = Math.max(0, Math.floor(Number(seconds) || 0))
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+// A RECORDED VIDEO, ON A PHONE — React Native has no player of its own and
+// this package imports none, so the video opens in the phone's own player
+// (or browser); its marks are listed, as the moments to look for.
+function Video({ section: s, host }) {
+  const t = useNativeTheme()
+  const url = /^\//.test(s.src) && host && host.baseUrl ? host.baseUrl + s.src : s.src
+  const playable = /^https?:\/\//i.test(url)
+  return (
+    <View style={{ marginBottom: GAP, backgroundColor: t.surface, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, padding: 12 }}>
+      {s.title ? <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', marginBottom: 8 }}>{String(s.title).toUpperCase()}</Text> : null}
+      {playable
+        ? <Btn label="Play the video" onPress={() => Linking.openURL(url)} style={{ alignSelf: 'flex-start' }} />
+        : <Text style={{ color: t.muted }}>Open this on a computer to watch the video.</Text>}
+      {(s.marks || []).map((m, j) => (
+        <View key={j} style={{ flexDirection: 'row', gap: 10, paddingVertical: 4 }}>
+          <Text style={{ color: t.accent, width: 64, fontSize: 14, fontWeight: '600' }}>{clock(m.at)}</Text>
+          <Text style={{ flex: 1, color: t.ink, fontSize: 15 }}>{m.label}</Text>
+        </View>
+      ))}
     </View>
   )
 }

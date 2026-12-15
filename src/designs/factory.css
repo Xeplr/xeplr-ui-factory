@@ -1381,6 +1381,14 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-details-pill--violet { color: var(--xf-violet); background: color-mix(in srgb, var(--xf-violet) 14%, transparent); }
 /* Where it is: the journey across the width. */
 .xeplr-factory-details-journey { padding: 12px 14px 8px; border: 1px solid var(--xf-border); border-radius: 10px; background: var(--xf-surface); }
+/* A recorded video (a details section of kind "video"): the browser's player, as wide as the panel, never taller than most of the screen. */
+.xeplr-factory-details-video { padding: 12px 14px; border: 1px solid var(--xf-border); border-radius: 10px; background: var(--xf-surface); min-width: 0; }
+.xeplr-factory-details-video-player { display: block; width: 100%; max-height: 70vh; border-radius: 8px; background: #000; }
+.xeplr-factory-details-video-marks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.xeplr-factory-details-video-mark { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--xf-border); border-radius: 999px; background: var(--xf-surface); color: var(--xf-ink); font: inherit; font-size: .9em; cursor: pointer; }
+.xeplr-factory-details-video-mark:hover { border-color: var(--xf-accent); color: var(--xf-accent); }
+.xeplr-factory-details-video-mark:focus-visible { outline: 2px solid var(--xf-accent); outline-offset: 2px; }
+.xeplr-factory-details-video-at { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--xf-accent); }
 /* "More": one strip across the width, each value under its label. */
 .xeplr-factory-details-extra .xeplr-factory-details-grid { columns: 1; }
 .xeplr-factory-details-extra .xeplr-factory-details-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 20px; }
@@ -1415,6 +1423,8 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
   .xeplr-factory-details { height: auto; overflow: visible; }
   .xeplr-factory-details-grid { columns: 1; }
   .xeplr-factory-details-more { min-height: 44px; }
+  .xeplr-factory-details-video { padding: 10px; }
+  .xeplr-factory-details-video-mark { min-height: 44px; }
 }
 
 /* ── a screen whose controls flow (layout "flow") ──────────────────────────

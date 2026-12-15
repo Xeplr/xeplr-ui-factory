@@ -2,7 +2,7 @@
 // screen may say and what an answer becomes.
 //
 // Plain script: prints its checks, exits non-zero on failure. No framework.
-import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, MAX_ROWS, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
+import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, safeVideoSrc, videoMarksOf, MAX_ROWS, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
 
 const results = []
 const check = (name, cond, detail) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (!cond && detail ? ' — ' + detail : '')) }
@@ -78,6 +78,32 @@ console.log('a header line, a journey, and a screen that flows')
   const doc = screenFromSpec({ name: 'Order', source: 'orders', layout: 'flow', fields: [{ label: 'Name' }] })
   check('a spec\'s layout reaches the screen, and flow is valid', doc.layout === 'flow' && errs(doc).length === 0, errs(doc).join('; '))
   check('another layout: refused', errs({ ...doc, layout: 'grid' }).some((e) => e.startsWith('layout:')) && SCREEN_LAYOUTS.join() === 'fixed,flow')
+}
+
+console.log('a recorded video')
+{
+  const out = detailsOf({ sections: [
+    { kind: 'header', title: 'Anuradha Singh' },
+    { kind: 'video', title: 'Interview video', src: '/api/recording-play/abc.def', type: 'video/webm;codecs=vp9,opus', poster: 'https://cdn/still.jpg',
+      marks: [{ at: 95.55, label: 'Question 2' }, { at: 0, label: 'Question 1' }, { at: 0, label: 'Question 1' }, { at: -3, label: 'before it began' }, { at: 'x', label: 'no time' }, { at: 12 }, { at: null, label: 'null' }] },
+    { kind: 'video', src: 'javascript:alert(1)' },
+    { kind: 'video', src: '//evil.example/v.mp4' },
+    { kind: 'video', src: 'https://videos.example/v.mp4', type: 'text/html', poster: '/still.jpg' },
+    { title: 'Result', rows: [{ label: 'Result', text: 'Pending' }] }
+  ] })
+  check('a video is kept in its place; one with no playable address is dropped', same(out.sections.map((s) => s.kind), ['header', 'video', 'video', 'facts']), JSON.stringify(out.sections.map((s) => s.kind)))
+  const v = out.sections[1]
+  check('a video: its title, address, type and picture', v.title === 'Interview video' && v.src === '/api/recording-play/abc.def' && v.type === 'video/webm;codecs=vp9,opus' && v.poster === 'https://cdn/still.jpg', JSON.stringify(v))
+  check('its marks: in time order, each once, a tenth of a second; none without a time or a label, none before the start',
+    same(v.marks, [{ at: 0, label: 'Question 1' }, { at: 95.6, label: 'Question 2' }]), JSON.stringify(v.marks))
+  const w = out.sections[2]
+  check('a type that is not a video\'s, and a picture not on the web: left out', w.type === null && w.poster === null && w.title === null && same(w.marks, []), JSON.stringify(w))
+  check('safeVideoSrc: the web and the app\'s own paths, nothing else',
+    safeVideoSrc('https://x/v.mp4') && safeVideoSrc('HTTP://x/v') && safeVideoSrc('/api/p/1') && !safeVideoSrc('//x/v') && !safeVideoSrc('/\\x') &&
+    !safeVideoSrc('data:video/mp4;base64,AA') && !safeVideoSrc('blob:https://x/1') && !safeVideoSrc('api/p') && !safeVideoSrc('') && !safeVideoSrc(null) &&
+    !safeVideoSrc('/' + 'a'.repeat(MAX_VIDEO_SRC)))
+  check('at most ' + MAX_VIDEO_MARKS + ' marks', videoMarksOf(Array.from({ length: 150 }, (_, i) => ({ at: i, label: 'm' + i }))).length === MAX_VIDEO_MARKS)
+  check('marks that are not a list: none', same(videoMarksOf('x'), []) && same(videoMarksOf(null), []))
 }
 
 const failed = results.filter(([, ok]) => !ok)
