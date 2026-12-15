@@ -1,4 +1,5 @@
-import { FLOW_END, describeWhen } from '../flow.js'
+import { useState } from 'react'
+import { FLOW_END, describeWhen, buttonsOf, buttonKey, buttonKeyProblem } from '../flow.js'
 import { DECIDE_EVENT } from '../events.js'
 
 // THE FLOW DESIGNER, AS A LIST — the screens of a journey down the left; for
@@ -9,6 +10,8 @@ import { DECIDE_EVENT } from '../events.js'
 //   tabs    Form design — the screen's builder (renderFormDesign)
 //           Events & navigation — what runs around its records, and what
 //           comes after it
+//           Buttons — the step's own ways on (Approve / Send back) instead
+//           of Next; navigation can then go by the button pressed
 //
 // EVENTS ARE THE SCREEN'S, NAVIGATION IS THE FLOW'S. A screen's records behave
 // the same in every flow that shows it, so its events are saved to the
@@ -32,6 +35,7 @@ const FLOW_STATUS = {
 
 export const FLOW_DESIGNER_TABS = [
   { key: 'settings', label: 'Events & navigation' },
+  { key: 'buttons', label: 'Buttons' },
   { key: 'design', label: 'Form design' }
 ]
 
@@ -103,6 +107,10 @@ export default function FlowDesignerSample({ ctrl, step, events, catalog, tab, o
               </div>
               {tab === 'design' ? (
                 <div className="xeplr-factory-fd-design">{renderFormDesign ? renderFormDesign(step, events) : null}</div>
+              ) : tab === 'buttons' ? (
+                <div className="xeplr-factory-fd-settings xeplr-factory-fd-settings--one">
+                  <ButtonsPanel key={step.stepKey} step={step} ctrl={ctrl} onTab={onTab} />
+                </div>
               ) : (
                 <div className="xeplr-factory-fd-settings">
                   <RecordPanel step={step} ctrl={ctrl} />
@@ -262,7 +270,138 @@ function EventsPanel({ step, events, catalog }) {
   )
 }
 
-/** Where this step goes once its screen is saved: a screen, a function's choice, or the end. */
+const TONE_CHOICES = [
+  { value: '', label: 'Usual (the first is the main one)' },
+  { value: 'primary', label: 'Main' },
+  { value: 'neutral', label: 'Plain' },
+  { value: 'danger', label: 'Red — for Reject, Revoke' }
+]
+const NOTE_CHOICES = [
+  { value: '', label: 'Ask for a note: no' },
+  { value: 'optional', label: 'Ask for a note: optional' },
+  { value: 'required', label: 'Ask for a note: required' }
+]
+
+/**
+ * THE STEP'S OWN BUTTONS — Approve, Send back — shown instead of Next. The
+ * one pressed is what "By the button pressed" in navigation goes by. Each:
+ * what it reads, its key (made from the label, what its arrow tests), how it
+ * looks, whether it asks for a note. None is the usual Next.
+ */
+function ButtonsPanel({ step, ctrl, onTab }) {
+  const [label, setLabel] = useState('')
+  const buttons = buttonsOf(step)
+  // The list itself is wrong (not a list) — each button's own problems are under it.
+  const problems = (ctrl.errorsByStep[step.stepKey] || []).filter((p) => /\.buttons$/.test(p.path || ''))
+  const add = () => {
+    const text = label.trim()
+    if (!text) return
+    ctrl.addButton(step.stepKey, { label: text })
+    setLabel('')
+  }
+  return (
+    <section className="xeplr-factory-fd-card" aria-labelledby="xf-fd-buttons">
+      <div className="xeplr-factory-fd-card-head">
+        <h3 id="xf-fd-buttons">Buttons</h3>
+        <p>
+          The buttons <strong>{step.label || step.stepKey}</strong> shows instead of Next — Approve, Send back.
+          The first is the main one. With none, the screen has the usual Next.
+        </p>
+      </div>
+      {buttons.length === 0
+        ? <p className="xeplr-factory-hint">No buttons — this screen has the usual Next.</p>
+        : (
+          <ol className="xeplr-factory-fd-buttons">
+            {buttons.map((b, i) => (
+              <ButtonRow key={b.key} step={step} ctrl={ctrl} button={b} index={i} count={buttons.length}
+                problems={(ctrl.errorsByStep[step.stepKey] || []).filter((p) => (p.path || '').indexOf(`.buttons[${i}]`) > -1)} />
+            ))}
+          </ol>
+        )}
+      <form className="xeplr-factory-fd-button-add" onSubmit={(e) => { e.preventDefault(); add() }}>
+        <input className="xeplr-factory-fd-input" value={label} onChange={(e) => setLabel(e.target.value)}
+          placeholder="What the new button reads, e.g. Send back" aria-label="New button's label" />
+        <button type="submit" className="xeplr-factory-secondary" disabled={!label.trim()}>Add a button</button>
+      </form>
+      {buttons.length > 0 && (
+        <p className="xeplr-factory-hint">
+          Where each one leads is in{' '}
+          <button type="button" className="xeplr-factory-fd-link" onClick={() => onTab && onTab('settings')}>Events &amp; navigation</button>
+          {' '}→ By the button pressed.
+        </p>
+      )}
+      {problems.length > 0 && (
+        <div className="xeplr-factory-invalid" role="alert">
+          {problems.map((p, i) => <div key={i}>{p.message}</div>)}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** One button of the step: label, key, look, note, up / down / remove, and what is wrong with it. */
+function ButtonRow({ step, ctrl, button: b, index, count, problems }) {
+  // The key is typed here and taken when it is left (or Enter): renaming it
+  // renames its arrow, so a half-typed key that clashes is never applied.
+  const [typedKey, setTypedKey] = useState(null)
+  const keyText = typedKey === null ? b.key : typedKey
+  const keyProblem = typedKey === null ? null : buttonKeyProblem(step, typedKey, b.key)
+  const takeKey = () => {
+    if (typedKey === null) return
+    if (!keyProblem && typedKey !== b.key) ctrl.setButton(step.stepKey, b.key, { key: typedKey })
+    if (!keyProblem) setTypedKey(null)
+  }
+  const id = `xf-fd-button-${step.stepKey}-${index}`
+  const name = b.label || b.key
+  return (
+    <li className={'xeplr-factory-fd-button' + (problems.length || keyProblem ? ' has-error' : '')}>
+      <div className="xeplr-factory-fd-button-fields">
+        <label className="xeplr-factory-fd-field" htmlFor={id + '-label'}>
+          <span>Reads</span>
+          <input id={id + '-label'} className="xeplr-factory-fd-input" value={b.label || ''}
+            onChange={(e) => ctrl.setButton(step.stepKey, b.key, { label: e.target.value })} />
+        </label>
+        <label className="xeplr-factory-fd-field" htmlFor={id + '-key'}>
+          <span>Key — what its arrow tests</span>
+          <input id={id + '-key'} className="xeplr-factory-fd-input" value={keyText} spellCheck={false} autoCapitalize="none"
+            aria-invalid={keyProblem ? true : undefined}
+            onChange={(e) => setTypedKey(e.target.value)}
+            onBlur={takeKey}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); takeKey() } if (e.key === 'Escape') setTypedKey(null) }} />
+        </label>
+        <label className="xeplr-factory-fd-field" htmlFor={id + '-tone'}>
+          <span>Looks</span>
+          <select id={id + '-tone'} value={b.tone || ''} onChange={(e) => ctrl.setButton(step.stepKey, b.key, { tone: e.target.value })}>
+            {TONE_CHOICES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {b.tone && !TONE_CHOICES.some((t) => t.value === b.tone) && <option value={b.tone}>{b.tone}</option>}
+          </select>
+        </label>
+        <label className="xeplr-factory-fd-field" htmlFor={id + '-note'}>
+          <span>When pressed</span>
+          <select id={id + '-note'} value={b.note || ''} onChange={(e) => ctrl.setButton(step.stepKey, b.key, { note: e.target.value })}>
+            {NOTE_CHOICES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="xeplr-factory-fd-button-tools">
+        <button type="button" className="xeplr-factory-secondary" disabled={index === 0}
+          onClick={() => ctrl.moveButton(step.stepKey, b.key, -1)} aria-label={`Move ${name} up`}>↑ Up</button>
+        <button type="button" className="xeplr-factory-secondary" disabled={index === count - 1}
+          onClick={() => ctrl.moveButton(step.stepKey, b.key, 1)} aria-label={`Move ${name} down`}>↓ Down</button>
+        <button type="button" className="xeplr-factory-fd-remove" onClick={() => ctrl.removeButton(step.stepKey, b.key)}
+          aria-label={`Remove ${name}`}>Remove</button>
+      </div>
+      {(keyProblem || problems.length > 0) && (
+        <div className="xeplr-factory-invalid" role="alert">
+          {keyProblem && <div>Key: {keyProblem}</div>}
+          {problems.map((p, i) => <div key={i}>{p.message}</div>)}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** Where this step goes once its screen is saved: a screen, a function's choice, the button pressed, or the end. */
 function NavigationPanel({ step, ctrl, catalog }) {
   const nav = ctrl.navigationOf(step)
   const others = ctrl.flow.steps.filter((s) => s.stepKey !== step.stepKey)
@@ -270,7 +409,14 @@ function NavigationPanel({ step, ctrl, catalog }) {
   const set = (patch) => ctrl.setNavigation(step.stepKey, { ...nav, ...patch })
   const name = `xf-fd-nav-${step.stepKey}`
   const picked = nav.mode === 'decide' && nav.decide ? catalog.byName(nav.decide) : null
-  const problems = ctrl.errorsByStep[step.stepKey] || []
+  // A button's own problems are shown on the Buttons tab, by the button.
+  const problems = (ctrl.errorsByStep[step.stepKey] || []).filter((p) => !/\.buttons\[\d+\]\./.test(p.path || ''))
+  const buttons = buttonsOf(step)
+  // Choosing "by the button pressed" starts every button where the step goes now.
+  const byButton = () => {
+    const now = nav.mode === 'screen' ? nav.target : nav.mode === 'end' ? FLOW_END : (others[0] ? others[0].stepKey : '')
+    ctrl.setNavigation(step.stepKey, { mode: 'buttons', routes: Object.fromEntries(buttons.map((b) => [b.key, now || ''])) })
+  }
 
   return (
     <section className="xeplr-factory-fd-card" aria-labelledby="xf-fd-nav">
@@ -296,7 +442,7 @@ function NavigationPanel({ step, ctrl, catalog }) {
           <div className={'xeplr-factory-fd-choice' + (nav.mode === 'screen' ? ' is-on' : '')}>
             <label className="xeplr-factory-fd-choice-pick">
               <input type="radio" name={name} checked={nav.mode === 'screen'} onChange={() => ctrl.setNavigation(step.stepKey, { mode: 'screen', target: others[0] ? others[0].stepKey : '' })} />
-              <span>Go to a screen</span>
+              <span>{buttons.length ? 'Go to a screen, whichever button is pressed' : 'Go to a screen'}</span>
             </label>
             {nav.mode === 'screen' && (
               <select value={nav.target || ''} onChange={(e) => set({ target: e.target.value })} aria-label="Go to">
@@ -345,6 +491,36 @@ function NavigationPanel({ step, ctrl, catalog }) {
             )}
           </div>
 
+          {(buttons.length > 0 || nav.mode === 'buttons') && (
+            <div className={'xeplr-factory-fd-choice' + (nav.mode === 'buttons' ? ' is-on' : '')}>
+              <label className="xeplr-factory-fd-choice-pick">
+                <input type="radio" name={name} checked={nav.mode === 'buttons'} onChange={byButton} />
+                <span>By the button pressed</span>
+              </label>
+              {nav.mode === 'buttons' && (
+                <ul className="xeplr-factory-fd-routes">
+                  {buttons.map((b) => {
+                    const id = `xf-fd-route-${step.stepKey}-${b.key}`
+                    return (
+                      <li key={b.key} className="xeplr-factory-fd-route">
+                        <label htmlFor={id}>{b.label || b.key}</label>
+                        <span aria-hidden="true">→</span>
+                        <select id={id} value={nav.routes[b.key] || ''} aria-label={`${b.label || b.key} goes to`}
+                          onChange={(e) => ctrl.setNavigation(step.stepKey, { mode: 'buttons', routes: { ...nav.routes, [b.key]: e.target.value } })}>
+                          {!nav.routes[b.key] && <option value="">Choose where it leads…</option>}
+                          {others.map((s) => <option key={s.stepKey} value={s.stepKey}>{s.label || s.stepKey}</option>)}
+                          <option value={FLOW_END}>Finish the journey</option>
+                          {nav.routes[b.key] && nav.routes[b.key] !== FLOW_END && !others.some((s) => s.stepKey === nav.routes[b.key]) &&
+                            <option value={nav.routes[b.key]}>{nav.routes[b.key]}</option>}
+                        </select>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+
           <div className={'xeplr-factory-fd-choice' + (nav.mode === 'end' ? ' is-on' : '')}>
             <label className="xeplr-factory-fd-choice-pick">
               <input type="radio" name={name} checked={nav.mode === 'end'} onChange={() => ctrl.setNavigation(step.stepKey, { mode: 'end' })} />
@@ -352,6 +528,10 @@ function NavigationPanel({ step, ctrl, catalog }) {
             </label>
           </div>
         </div>
+      )}
+
+      {buttons.length > 0 && nav.mode === 'decide' && (
+        <p className="xeplr-factory-hint">The button pressed is handed to the function as <code>output.action</code>.</p>
       )}
 
       {problems.length > 0 && (
@@ -368,6 +548,7 @@ function nextInWords(ctrl, step) {
   const nav = ctrl.navigationOf(step)
   if (nav.mode === 'screen') return '→ ' + targetName(ctrl, nav.target)
   if (nav.mode === 'decide') return nav.decide ? `→ ${nav.decide} decides` : '→ a function decides'
+  if (nav.mode === 'buttons') return `→ by the button pressed (${Object.keys(nav.routes).length})`
   if (nav.mode === 'branches') return `→ ${step.transitions.length} branches`
   if (nav.mode === 'end') return 'Finishes the journey'
   // No arrows on the LAST step is the engine's own end of the journey.

@@ -126,7 +126,7 @@ function StepButtons({ ctrl, saving }) {
         </label>
         <div className="xeplr-factory-step-note-buttons">
           <button type="button" className="xeplr-factory-secondary" disabled={busy} onClick={() => { setAsking(null); setTyped('') }}>Cancel</button>
-          <button type="button" className="xeplr-factory-primary" disabled={busy || (required && !note)} onClick={() => go(asking, note)}>{asking.label}</button>
+          <button type="button" className={asking.tone === 'danger' ? 'xeplr-factory-danger' : 'xeplr-factory-primary'} disabled={busy || (required && !note)} onClick={() => go(asking, note)}>{asking.label}</button>
         </div>
       </div>
     )
@@ -135,7 +135,7 @@ function StepButtons({ ctrl, saving }) {
     <>
       {ctrl.doneButtons.slice().reverse().map((b, i, list) => (
         <button key={b.key} type="button" disabled={busy}
-          className={i === list.length - 1 ? 'xeplr-factory-primary' : 'xeplr-factory-secondary'}
+          className={STEP_TONE_CLASS[b.tone] || (i === list.length - 1 ? 'xeplr-factory-primary' : 'xeplr-factory-secondary')}
           onClick={() => (b.note ? setAsking(b) : go(b))}>
           {b.label}
         </button>
@@ -143,6 +143,9 @@ function StepButtons({ ctrl, saving }) {
     </>
   )
 }
+
+/** A step button's tone (flow.js FLOW_BUTTON_TONES) → its look; none is by place, the first the main one. */
+const STEP_TONE_CLASS = { primary: 'xeplr-factory-primary', neutral: 'xeplr-factory-secondary', danger: 'xeplr-factory-danger' }
 
 /** The longest note a step's button takes — the engine's own limit. */
 const NOTE_MAX = 2000

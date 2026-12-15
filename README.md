@@ -1305,7 +1305,8 @@ worked example of a hand-made one.
 
 Your screens as a journey: the steps down the left; for the one picked, its
 **Form design** (the screen's builder), the **events** the app's functions run
-on, and **where it goes next**. The selected step and tab live in the URL
+on, its **Buttons** (Approve / Send back instead of Next), and **where it goes
+next**. The selected step and tab live in the URL
 (`<urlKey>Selected`, `<urlKey>Tab`).
 
 ```jsx
@@ -1327,10 +1328,24 @@ const flows = createFlowsApi({ fetch: authFetch, base: '/api/workflow' })
   in every journey that shows the screen. Each picker offers only the functions
   the app registered for that event, with what each is handed and returns —
   the code itself is never in the designer.
+- **Buttons** (a tab of their own): the step's own buttons — Approve, Send
+  back — shown instead of Next. Add one by its label (its key is made from it,
+  and can be changed: lowercase letters, digits and `_`, unique in the step);
+  change what it reads, how it looks (Usual / Main / Plain / Red: `tone`
+  `primary`, `neutral`, `danger`) and whether it asks for a note (no /
+  optional / required); move it up or down; remove it. No buttons is the usual
+  Next. A key that clashes or breaks the rule is shown under it and not taken.
 - **Navigation is the flow's:** go to a screen, **let a function decide** (a
-  registered `decide` function, and the steps it may choose), or finish the
-  journey. A step whose arrows test its fields shows them, and can be replaced
-  with one of the three.
+  registered `decide` function, and the steps it may choose — it is handed the
+  button pressed as `output.action`), **by the button pressed** (when the step
+  has buttons: a row per button, the step it leads to or Finish), or finish the
+  journey. By the button pressed writes one arrow per button testing
+  `{ field: 'action', op: '=', value: <key> }`, the last button's being the
+  "otherwise"; a flow whose arrows already test its buttons opens in this mode
+  and saves exactly as it came. Renaming a button's key renames its arrow;
+  removing a button removes its arrow (with none left, the step goes where
+  "otherwise" went). A step whose arrows test its fields shows them, and can
+  be replaced with one of the choices.
 - **Nothing runs in the browser.** Before load, Before save, After save,
   Before delete and On error run on the server; On load / On change / On exit
   are not offered, because nothing would run them.
@@ -1345,10 +1360,14 @@ loaded for it:
 ```
 
 Controllers, for a design of your own: `useFlowBuilder` (the flow, plus
-`navigationOf` / `setNavigation`), `useScreenEvents` (one screen's events,
+`navigationOf` / `setNavigation`, `addButton` / `setButton` / `moveButton` /
+`removeButton`), `useScreenEvents` (one screen's events,
 `adopt` to share its draft with a builder), `useFunctionCatalog` (the app's
 functions, `forEvent`). Model: `navigationOf`, `setNavigation`, `arrowTargets`,
-`setEvent`, `functionsFor`.
+`setEvent`, `functionsFor`; a step's buttons: `buttonsOf`, `buttonKey`,
+`buttonKeyProblem`, `addButton`, `setButton` (a new `key` renames its arrows),
+`moveButton`, `removeButton`, `isButtonTest`, `FLOW_BUTTON_TONES`,
+`FLOW_BUTTON_NOTES`.
 
 ## Filled in from a screen before — `{previous.<screen>.values.<field>}`
 
@@ -1546,7 +1565,7 @@ each a way on that its arrows test (`output.action`):
 
 ```json
 { "stepKey": "pca", "screen": "complaint_pca", "opensRecord": true,
-  "buttons": [{ "key": "approve", "label": "Approve", "tone": "success" },
+  "buttons": [{ "key": "approve", "label": "Approve", "tone": "primary" },
               { "key": "send_back", "label": "Send back", "note": "required" },
               { "key": "revoke", "label": "Revoke", "tone": "danger", "note": "optional" }],
   "transitions": [{ "when": { "field": "action", "op": "=", "value": "send_back" }, "target": "d5" },
@@ -1557,8 +1576,10 @@ each a way on that its arrows test (`output.action`):
 A button with a `note` opens a note box before it goes (web and phone): `required` keeps the
 button off until something is typed ("say why"), `optional` may be left empty. The note goes to
 the run with the button (`submitRun(runId, values, recordId, action, note)`), and the engine
-tells the people of the step it leads to. The flow designer keeps `buttons` through every load
-and save, like the step's other case settings.
+tells the people of the step it leads to. `tone` is how it looks — `primary` (the main one),
+`neutral` (plain) or `danger` (red, also its note box's button); without one the first button
+is the main one. The flow designer edits them in its **Buttons** tab and keeps them through
+every load and save, like the step's other case settings.
 
 ### A review screen inside a workflow
 

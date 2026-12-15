@@ -310,11 +310,14 @@ export function NativeStepButtons({ ctrl, busy }) {
           style={{ minHeight: 88, borderWidth: 1, borderColor: t.border, borderRadius: 8, padding: 10, fontSize: 16, color: t.ink, textAlignVertical: 'top' }} />
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
           <Btn label="Cancel" disabled={busy} onPress={() => { setAsking(null); setTyped('') }} />
-          <Btn label={asking.label} variant="primary" busy={busy} disabled={required && !note} onPress={() => go(asking, note)} />
+          <Btn label={asking.label} variant={asking.tone === 'danger' ? 'danger' : 'primary'} busy={busy} disabled={required && !note} onPress={() => go(asking, note)} />
         </View>
       </View>
     )
   }
-  return ctrl.doneButtons.map((b, i) => <Btn key={b.key} label={b.label} variant={i === 0 ? 'primary' : undefined} busy={busy}
+  // A tone (flow.js FLOW_BUTTON_TONES) says how it looks; none is by place, the first the main one.
+  return ctrl.doneButtons.map((b, i) => <Btn key={b.key} label={b.label} variant={STEP_TONE_VARIANT[b.tone] || (i === 0 ? 'primary' : undefined)} busy={busy}
     onPress={() => (b.note ? setAsking(b) : go(b))} />)
 }
+
+const STEP_TONE_VARIANT = { primary: 'primary', neutral: 'secondary', danger: 'danger' }
