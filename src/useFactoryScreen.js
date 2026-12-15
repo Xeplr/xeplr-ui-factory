@@ -58,7 +58,7 @@ import { addNewItems, madeValue, suggestionFor } from './addNew.js'
  * @param recordKey     the id field on a record (default 'id')
  * @param onSave        async (values, { id, source, document }) → saved record | void
  * @param fetchOptions  async ({ table, node }) → [{ id, name }]
- * @param onOpenRecord  ({ screen, id, record, source }) → void — where a list whose "Opens in" is a page sends Edit / New
+ * @param onOpenRecord  ({ screen, id, record, source, link? }) → void — where a list whose "Opens in" is a page sends Edit / New; `link` is a row's address when the list's openLink names one
  * @param onDone        () → void — a page's "Done": back to wherever the person came from
  * @param uploadFile    async (file, { screen, field, node }) → { path } — what a file field saves
  * @param fileUrl       (path) → the address an attached file is read back from
@@ -904,6 +904,15 @@ export function useFactoryScreen({
     // and never has to know which material they are adding a line to.
     const link = node.props.belongsTo
     const given = link && live.current.recordId ? { [link]: live.current.recordId } : null
+
+    // A ROW THAT OPENS A PLACE: the address its function wrote in the row
+    // (openLink) — the app goes there; the factory has no router.
+    if (node.props.openLink && rec) {
+      const address = rec[node.props.openLink]
+      if (typeof address !== 'string' || !address) throw new Error('This row has no address in "' + node.props.openLink + '" to open')
+      if (!openRecordRef.current) throw new Error('This list opens an address, but no onOpenRecord was provided to go there')
+      return openRecordRef.current({ link: address, screen: null, id: rec[live.current.recordKey], record: rec, source: null, node, params: null })
+    }
 
     if (node.props.openIn === 'page') {
       if (!openRecordRef.current) throw new Error('This list opens records on a page, but no onOpenRecord was provided to go there')

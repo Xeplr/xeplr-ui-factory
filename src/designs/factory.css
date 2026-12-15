@@ -559,6 +559,20 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
   color: var(--xf-ink); background: var(--xf-field-bg); border: 1px solid var(--xf-field-border);
 }
 .xeplr-factory-ask-note { resize: vertical; min-height: 80px; }
+/* A flow step's button asking for a note (Send back: say why), in the footer. */
+.xeplr-factory-step-note { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.xeplr-factory-step-note-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.xeplr-factory-step-note-field { display: flex; flex-direction: column; gap: 4px; }
+.xeplr-factory-step-note-label { font-weight: 600; font-size: .92em; }
+.xeplr-factory-step-note-input {
+  box-sizing: border-box; width: 100%; font: inherit; padding: 7px 10px; border-radius: 6px; resize: vertical; min-height: 80px;
+  color: var(--xf-ink); background: var(--xf-field-bg); border: 1px solid var(--xf-field-border);
+}
+.xeplr-factory-step-note-input:focus { outline: none; border-color: var(--xf-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--xf-accent) 25%, transparent); }
+@media (max-width: 640px) {
+  .xeplr-factory-step-note-input { font-size: max(16px, 1em); min-height: 88px; }
+  .xeplr-factory-step-note-buttons button { min-height: 44px; }
+}
 .xeplr-factory-ask-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px 12px; }
 .xeplr-factory-ask-value { display: flex; align-items: center; gap: 6px; }
 .xeplr-factory-ask-input {
@@ -976,6 +990,39 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
 .xeplr-factory-fd-branches p { margin: 0; color: var(--xf-muted); }
 .xeplr-factory-fd-branches ul { margin: 0; padding-left: 18px; }
 .xeplr-factory-fd-branches button { align-self: flex-start; }
+
+/* The Buttons tab: a step's own buttons (Approve / Send back), one card a row each. */
+.xeplr-factory-fd-settings--one { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+.xeplr-factory-fd-input {
+  box-sizing: border-box; width: 100%; font: inherit; color: var(--xf-ink); background-color: var(--xf-field-bg);
+  border: 1px solid var(--xf-field-border); border-radius: 6px; padding: 6px 8px; min-width: 0;
+}
+.xeplr-factory-fd-input:focus-visible { outline: none; border-color: var(--xf-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--xf-accent) 22%, transparent); }
+.xeplr-factory-fd-input[aria-invalid] { border-color: var(--xf-danger); }
+.xeplr-factory-fd-buttons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.xeplr-factory-fd-button { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--xf-border); border-radius: 10px; }
+.xeplr-factory-fd-button.has-error { border-color: var(--xf-danger); }
+.xeplr-factory-fd-button-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 10px; }
+.xeplr-factory-fd-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.xeplr-factory-fd-field > span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--xf-muted); }
+.xeplr-factory-fd-button-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.xeplr-factory-fd-button-tools .xeplr-factory-fd-remove { margin-left: auto; }
+.xeplr-factory-fd-button-add { display: flex; gap: 8px; align-items: center; }
+.xeplr-factory-fd-button-add .xeplr-factory-fd-input { flex: 1; }
+.xeplr-factory-fd-link { border: none; background: none; padding: 0; font: inherit; color: var(--xf-accent); cursor: pointer; text-decoration: underline; }
+/* Navigation by the button pressed: a row per button, the step it leads to. */
+.xeplr-factory-fd-routes { list-style: none; margin: 0 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.xeplr-factory-fd-route { display: grid; grid-template-columns: minmax(90px, 1fr) auto minmax(0, 2fr); align-items: center; gap: 8px; }
+.xeplr-factory-fd-route label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.xeplr-factory-fd-route span { color: var(--xf-muted); }
+@media (max-width: 640px) {
+  .xeplr-factory-fd-input, .xeplr-factory-fd select { font-size: 16px; min-height: 44px; }
+  .xeplr-factory-fd-button-tools button, .xeplr-factory-fd-button-add button { min-height: 44px; }
+  .xeplr-factory-fd-button-add { flex-direction: column; align-items: stretch; }
+  .xeplr-factory-fd-route { grid-template-columns: minmax(0, 1fr); }
+  .xeplr-factory-fd-route span { display: none; }
+  .xeplr-factory-fd-routes { margin-left: 0; }
+}
 
 /* A table of rows the workflow handed the screen, a tick per row. */
 .xeplr-factory-table-wrap { overflow: auto; max-height: 100%; border: 1px solid var(--xf-border); border-radius: 6px; }

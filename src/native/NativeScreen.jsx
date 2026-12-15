@@ -19,8 +19,8 @@
 //   readOnly  for someone who may only look — as the web's FactoryScreen: values as
 //           words, no Save, panels of buttons, + New or row functions; passed on
 //           to the sheets it opens
-import { useRef } from 'react'
-import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { useRef, useState } from 'react'
+import { Alert, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import { useFactoryScreen } from '../useFactoryScreen.js'
 import { readingOrder, inputNodes } from '../document.js'
 import { CHOICE_TYPES, isTabs } from '../controls.js'
@@ -90,8 +90,7 @@ export function NativeScreenView({ ctrl, props }) {
             {ctrl.done && !ctrl.doneLabel ? <Btn label="Cancel" disabled={saving} onPress={() => askDiscard(ctrl, () => ctrl.done())} /> : null}
             {ctrl.doneButtons
               // A journey step with its own ways on (Approve / Send back): each saves, then says which.
-              ? ctrl.doneButtons.map((b, i) => <Btn key={b.key} label={b.label} variant={i === 0 ? 'primary' : undefined} busy={saving || ctrl.sending}
-                                                     onPress={() => ctrl.flush().then((r) => { if (r && r.ok) ctrl.done(r, b.key) })} />)
+              ? <NativeStepButtons ctrl={ctrl} busy={saving || ctrl.sending} />
               : ctrl.doneLabel
               ? <Btn label={ctrl.doneLabel} variant="primary" busy={saving || ctrl.sending} onPress={() => ctrl.flush().then((r) => { if (r && r.ok) ctrl.done(r) })} />
               : <Btn label="Save" variant="primary" busy={saving} onPress={() => ctrl.save().then((r) => { if (r && r.ok && ctrl.done) ctrl.done() })} />}
@@ -296,3 +295,36 @@ function Steps({ node, ctrl }) {
     </View>
   )
 }
+
+/**
+ * A journey step's own buttons (Approve / Send back). One that asks for a
+ * note opens a note box first; a required note keeps its button off until
+ * something is typed — the web's StepButtons, on a phone.
+ */
+export function NativeStepButtons({ ctrl, busy }) {
+  const t = useNativeTheme()
+  const [asking, setAsking] = useState(null)
+  const [typed, setTyped] = useState('')
+  const go = (b, note) => ctrl.flush().then((r) => { if (r && r.ok) ctrl.done(r, b.key, note || undefined) })
+  if (asking) {
+    const required = asking.note === 'required'
+    const note = typed.trim()
+    const label = required ? 'Say why (needed for ' + asking.label + ')' : 'Note (optional)'
+    return (
+      <View style={{ flex: 1, gap: 8 }}>
+        <Text style={{ color: t.ink, fontWeight: '600' }}>{label}</Text>
+        <TextInput value={typed} onChangeText={setTyped} multiline maxLength={2000} editable={!busy} accessibilityLabel={label}
+          style={{ minHeight: 88, borderWidth: 1, borderColor: t.border, borderRadius: 8, padding: 10, fontSize: 16, color: t.ink, textAlignVertical: 'top' }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+          <Btn label="Cancel" disabled={busy} onPress={() => { setAsking(null); setTyped('') }} />
+          <Btn label={asking.label} variant={asking.tone === 'danger' ? 'danger' : 'primary'} busy={busy} disabled={required && !note} onPress={() => go(asking, note)} />
+        </View>
+      </View>
+    )
+  }
+  // A tone (flow.js FLOW_BUTTON_TONES) says how it looks; none is by place, the first the main one.
+  return ctrl.doneButtons.map((b, i) => <Btn key={b.key} label={b.label} variant={STEP_TONE_VARIANT[b.tone] || (i === 0 ? 'primary' : undefined)} busy={busy}
+    onPress={() => (b.note ? setAsking(b) : go(b))} />)
+}
+
+const STEP_TONE_VARIANT = { primary: 'primary', neutral: 'secondary', danger: 'danger' }

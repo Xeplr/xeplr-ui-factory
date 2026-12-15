@@ -664,7 +664,7 @@ CONTROLS.list = {
   // rowsFrom: rows a registered function works out (event "listRows") —
   // with its search box, filter chips and their counts — instead of one
   // table's records. See buttons.js.
-  props: ['title', 'source', 'belongsTo', 'editScreen', 'newScreen', 'openIn', 'columns', 'pageSize', 'actions', 'rowsFrom', 'search', 'filters', 'pick', 'kpis', 'dateRange', 'refreshEvery', 'rowOpen', 'rowMenu', 'highlight', 'dim', 'grow', 'layout', 'bulkAdd', 'empty', 'style'],
+  props: ['title', 'source', 'belongsTo', 'editScreen', 'newScreen', 'openIn', 'columns', 'pageSize', 'actions', 'rowsFrom', 'search', 'filters', 'pick', 'kpis', 'dateRange', 'refreshEvery', 'rowOpen', 'openLink', 'rowMenu', 'highlight', 'dim', 'grow', 'layout', 'bulkAdd', 'empty', 'style'],
   validation: [],
   styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
   properties: [
@@ -709,6 +709,8 @@ CONTROLS.list = {
           { value: 'cards', label: 'Cards — large pictures, for a phone' }
         ], help: 'Cards: the first column is each card\'s heading, an "items" column its pictures, the rest lines. Needs "Rows from".' },
         { path: 'props.rowOpen', label: 'A click on a row opens it', type: 'toggle' },
+        { path: 'props.openLink', label: 'Opens the address in', type: 'text',
+          help: 'A field of the row holding a place in the app ("/journey/…") — a click goes there (onOpenRecord gets it as link) instead of opening a screen. Needs "Rows from".' },
         { path: 'props.highlight', label: 'Mark rows where', type: 'text', help: 'A field of the row; a row where it is true is marked — "isNew".' },
         { path: 'props.grow', label: 'As tall as its rows', type: 'toggle',
           help: 'The page grows with the list instead of the list scrolling in its box. Only for a list that is the screen\'s one control.' }

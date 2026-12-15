@@ -684,7 +684,11 @@ function checkFedList(props, fed, at, err, buttonIds) {
   }
   if (props.empty !== undefined && typeof props.empty !== 'string') err(`${at}.props.empty`, 'must be a string — what shows when there are no rows')
   if (props.rowOpen !== undefined && typeof props.rowOpen !== 'boolean') err(`${at}.props.rowOpen`, 'must be true or false')
-  if (props.rowOpen && !props.editScreen) err(`${at}.props.rowOpen`, 'needs "Edit in" (editScreen) — the screen a row opens in')
+  // A row may open a place in the app instead of a screen: the address in one
+  // of its fields (a task's step, worked out by the list's function).
+  if (props.openLink !== undefined && (typeof props.openLink !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(props.openLink))) err(`${at}.props.openLink`, 'must be the name of the row\'s field holding the address it opens')
+  if (props.openLink && !props.rowsFrom) err(`${at}.props.openLink`, 'needs "Rows from" — the function that gives each row its address')
+  if (props.rowOpen && !props.editScreen && !props.openLink) err(`${at}.props.rowOpen`, 'needs "Edit in" (editScreen) — the screen a row opens in — or "Opens the address in" (openLink)')
   if (props.bulkAdd !== undefined && typeof props.bulkAdd !== 'boolean') err(`${at}.props.bulkAdd`, 'must be true or false')
   if (props.bulkAdd && !props.editScreen) err(`${at}.props.bulkAdd`, 'needs "Edit in" (editScreen) — its fields are the grid\'s columns')
   if (props.bulkAdd && props.rowsFrom) err(`${at}.props.bulkAdd`, 'is for a list of a table\'s records, not rows a function works out')

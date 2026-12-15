@@ -48,7 +48,8 @@ export function asFlow(row) {
 // rule for people, lead time, reminders, done check and the steps it needs.
 // Kept as they came through every load and save — a designer that does not
 // show one yet must not drop it, as opensRecord once was.
-export const CASE_SETTINGS = ['assign', 'leadTime', 'reminders', 'doneWhen', 'needs']
+// `buttons` (5.4): Approve / Send back instead of Next, a note asked for by some.
+export const CASE_SETTINGS = ['assign', 'leadTime', 'reminders', 'doneWhen', 'needs', 'buttons']
 
 function caseSettings(s) {
   const out = {}
@@ -120,8 +121,15 @@ export function createFlowsApi({ fetch: doFetch, base = '' } = {}) {
     // running
     startRun: async (key) => one(await call('POST', `/${enc(key)}/runs`)),
     loadRun: async (runId) => one(await call('GET', `/runs/${enc(runId)}`)),
-    /** What the person filled in. Answers with the next screen, or that it is done. */
-    submitRun: async (runId, values, recordId, action) => one(await call('POST', `/runs/${enc(runId)}/submit`, action ? { values, recordId, action } : { values, recordId })),
+    /**
+     * What the person filled in. Answers with the next screen, or that it is
+     * done. `action`: the step's button pressed; `note`: why, when it asks.
+     */
+    submitRun: async (runId, values, recordId, action, note) => {
+      const body = action ? { values, recordId, action } : { values, recordId }
+      if (action && note) body.note = note
+      return one(await call('POST', `/runs/${enc(runId)}/submit`, body))
+    },
     /** Every screen waiting for one of the signed-in person's roles, in any workflow. */
     waiting: () => call('GET', '/waiting'),
     /** Journeys of this flow that are still going — "in progress". */

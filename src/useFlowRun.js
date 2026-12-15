@@ -17,8 +17,8 @@ import { isAbortError } from './requests.js'
  * @param runId      an existing run to continue — omit to start one
  * @param startRun   async (flowKey) → { runId, status, stepKey, screen }
  * @param loadRun    async (runId) → { runId, status, stepKey, screen, values, given, previous }
- * @param submitRun  async (runId, values, recordId, action) → { status, stepKey, screen }
- *                   (action: the button pressed, when the step has buttons)
+ * @param submitRun  async (runId, values, recordId, action, note) → { status, stepKey, screen }
+ *                   (action: the button pressed, when the step has buttons; note: why, when it asks)
  * @param loadScreen async (key) → the screen document
  * @param fetchRecord async ({ screen, id, signal }) → the record — for a step
  *                   that opens one (a case's: `given.recordId`)
@@ -68,7 +68,7 @@ export function useFlowRun({ flowKey, runId, startRun, loadRun, submitRun, loadS
       // previous: what the screens before this one saved, by screen key —
       // what {previous.<screen>.values.<field>} defaults fill from.
       document: doc, values: run.values || null, record, given: run.given || null, previous: run.previous || null,
-      // The step's buttons ([{ key, label }]); none is one Next.
+      // The step's buttons ([{ key, label, tone, note }]); none is one Next.
       buttons: Array.isArray(run.buttons) && run.buttons.length ? run.buttons : null
     })
     if (live.current.onStep) live.current.onStep(run)
@@ -97,11 +97,11 @@ export function useFlowRun({ flowKey, runId, startRun, loadRun, submitRun, loadS
    * next; `recordId` is the row the screen just saved, so later steps and
    * their arrows can refer to it.
    */
-  const submit = useCallback(async (values, recordId, action) => {
+  const submit = useCallback(async (values, recordId, action, note) => {
     if (!live.current.submitRun) throw new Error('No submitRun was provided')
     setSending(true)
     try {
-      const next = await live.current.submitRun(state.runId, values || {}, recordId, action)
+      const next = await live.current.submitRun(state.runId, values || {}, recordId, action, note)
       await open({ runId: state.runId, ...next })
     } catch (err) {
       setState((s) => ({ ...s, error: err.message || 'That could not be sent' }))

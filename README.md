@@ -841,6 +841,7 @@ actions.register({ name: 'orderActivity', event: 'rowDetails', execute: async (c
 - **`grow`** (a list that is its screen's **one** control) lets the page grow with the rows on a desktop, instead of the list scrolling inside the box it was placed in — a full-page list like Orders. Phones always flow.
 - **`rowOpen`** makes a click anywhere on a row open it (the first cell is also a button, for the keyboard); **`highlight`** marks rows whose field is true (tinted, the first cell in the accent — today's row); **`rowMenu`** — `[{ label, action, field? }]` — is the "…" at the end of each row: `open` (the row, as a click on it; needs `rowOpen`), `link` (the URL in `field`, in a new tab), `copy` (the text in `field`); an entry whose field is empty on a row is not offered there. **`run`** is a button on that row's record — `{ "label": "Receive", "action": "run", "id": "receive", "run": "receiveMovementItems", "ask": {…}, "when": [{ "field": "status", "op": "eq", "value": "open" }] }` — checked, published and pressed exactly as a buttons panel's (its `when` against the row, and again on the server against the record; its id unique on the screen); its dialog opens over the list and what it says shows under it. Rows a function works out only (each row's `id` is the record). On a phone, a ⋯ on each card. **`dim`** fades them (cancelled orders: there, but not to be looked at — clearer on hover).
 - **On a screen about one record** (the screen has a `source` and a saved record is open), the function is told which: `ctx.record` and `ctx.id` — this order's tasks, as cards (`layout: "cards"`) whose click opens the task's own screen in a popup (`editScreen`). The record is read on the server, this company's and active; an id the caller cannot see is a 404. The list asks again when the record changes. Without a record (a board) there is no `ctx.record`.
+- **A row that opens a place in the app** — `"openLink": "link"` (with `rowOpen`, no `editScreen` needed): the row's own field holds an address its function wrote (`/journey/cms-8d/<run>` — the step a task is waiting on), and a click calls `onOpenRecord({ link, record, id, node, screen: null })` for the app to go there; on a phone the host's `onOpen` gets the same. A row without one says so and opens nothing. Needs `rowsFrom`.
 - **Rows that are worked out are not a table's records**: no Delete, and Edit / New only with an `editScreen`. **New** (`actions: ["new"]`) shows a + New beside the title; `newScreen` makes it open a different screen from a row's click (rows open the task's view, New opens the task form), and `belongsTo` hands that screen the record the rows belong to — `{ orderId: <this order> }` as its params.
 - Routes: `GET /factory/rows/:screen` (`?node=&q=&filter=&kpi=&from=&to=&id=`) and `/factory/rows/:screen/details` (`?node=&column=&id=`) — see `@xeplr/factory`.
 
@@ -1371,7 +1372,8 @@ worked example of a hand-made one.
 
 Your screens as a journey: the steps down the left; for the one picked, its
 **Form design** (the screen's builder), the **events** the app's functions run
-on, and **where it goes next**. The selected step and tab live in the URL
+on, its **Buttons** (Approve / Send back instead of Next), and **where it goes
+next**. The selected step and tab live in the URL
 (`<urlKey>Selected`, `<urlKey>Tab`).
 
 ```jsx
@@ -1393,10 +1395,24 @@ const flows = createFlowsApi({ fetch: authFetch, base: '/api/workflow' })
   in every journey that shows the screen. Each picker offers only the functions
   the app registered for that event, with what each is handed and returns —
   the code itself is never in the designer.
+- **Buttons** (a tab of their own): the step's own buttons — Approve, Send
+  back — shown instead of Next. Add one by its label (its key is made from it,
+  and can be changed: lowercase letters, digits and `_`, unique in the step);
+  change what it reads, how it looks (Usual / Main / Plain / Red: `tone`
+  `primary`, `neutral`, `danger`) and whether it asks for a note (no /
+  optional / required); move it up or down; remove it. No buttons is the usual
+  Next. A key that clashes or breaks the rule is shown under it and not taken.
 - **Navigation is the flow's:** go to a screen, **let a function decide** (a
-  registered `decide` function, and the steps it may choose), or finish the
-  journey. A step whose arrows test its fields shows them, and can be replaced
-  with one of the three.
+  registered `decide` function, and the steps it may choose — it is handed the
+  button pressed as `output.action`), **by the button pressed** (when the step
+  has buttons: a row per button, the step it leads to or Finish), or finish the
+  journey. By the button pressed writes one arrow per button testing
+  `{ field: 'action', op: '=', value: <key> }`, the last button's being the
+  "otherwise"; a flow whose arrows already test its buttons opens in this mode
+  and saves exactly as it came. Renaming a button's key renames its arrow;
+  removing a button removes its arrow (with none left, the step goes where
+  "otherwise" went). A step whose arrows test its fields shows them, and can
+  be replaced with one of the choices.
 - **Nothing runs in the browser.** Before load, Before save, After save,
   Before delete and On error run on the server; On load / On change / On exit
   are not offered, because nothing would run them.
@@ -1411,10 +1427,14 @@ loaded for it:
 ```
 
 Controllers, for a design of your own: `useFlowBuilder` (the flow, plus
-`navigationOf` / `setNavigation`), `useScreenEvents` (one screen's events,
+`navigationOf` / `setNavigation`, `addButton` / `setButton` / `moveButton` /
+`removeButton`), `useScreenEvents` (one screen's events,
 `adopt` to share its draft with a builder), `useFunctionCatalog` (the app's
 functions, `forEvent`). Model: `navigationOf`, `setNavigation`, `arrowTargets`,
-`setEvent`, `functionsFor`.
+`setEvent`, `functionsFor`; a step's buttons: `buttonsOf`, `buttonKey`,
+`buttonKeyProblem`, `addButton`, `setButton` (a new `key` renames its arrows),
+`moveButton`, `removeButton`, `isButtonTest`, `FLOW_BUTTON_TONES`,
+`FLOW_BUTTON_NOTES`.
 
 ## Filled in from a screen before — `{previous.<screen>.values.<field>}`
 
@@ -1604,6 +1624,29 @@ screen `given.recordId`; `FlowRunner` and `NativeFlowRunner` read that record
 with `fetchRecord` (in `factory.screenProps`) — again at every step, since the
 one before may have saved it — and **Next** saves it in place. Without a
 `fetchRecord` the form starts empty but still saves to that row.
+
+### Approve, Send back — a step's own buttons
+
+A step of a flow can carry buttons that replace Next (workflow-engine 5.4),
+each a way on that its arrows test (`output.action`):
+
+```json
+{ "stepKey": "pca", "screen": "complaint_pca", "opensRecord": true,
+  "buttons": [{ "key": "approve", "label": "Approve", "tone": "primary" },
+              { "key": "send_back", "label": "Send back", "note": "required" },
+              { "key": "revoke", "label": "Revoke", "tone": "danger", "note": "optional" }],
+  "transitions": [{ "when": { "field": "action", "op": "=", "value": "send_back" }, "target": "d5" },
+                  { "when": { "field": "action", "op": "=", "value": "revoke" }, "target": "end_failed" },
+                  { "when": null, "target": "end_success" }] }
+```
+
+A button with a `note` opens a note box before it goes (web and phone): `required` keeps the
+button off until something is typed ("say why"), `optional` may be left empty. The note goes to
+the run with the button (`submitRun(runId, values, recordId, action, note)`), and the engine
+tells the people of the step it leads to. `tone` is how it looks — `primary` (the main one),
+`neutral` (plain) or `danger` (red, also its note box's button); without one the first button
+is the main one. The flow designer edits them in its **Buttons** tab and keeps them through
+every load and save, like the step's other case settings.
 
 ### A review screen inside a workflow
 

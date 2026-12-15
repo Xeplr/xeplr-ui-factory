@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   createFlow, addStep, moveStep, setStep, removeStep,
   addTransition, setTransition, removeTransition, validateFlow, firstStep, layoutFlow, FLOW_END,
-  navigationOf, setNavigation
+  navigationOf, setNavigation, addButton, setButton, moveButton, removeButton
 } from './flow.js'
 import { inputNodes } from './document.js'
 import { useUrlSelection } from './useUrlPlaces.js'
@@ -118,6 +118,16 @@ export function useFlowBuilder({ flow: given, name, screens = [], loadScreen, on
   const disconnect = useCallback((fromKey, index) => update((f) => removeTransition(f, fromKey, index)), [update])
   /** Where a step goes once its screen is saved — a screen, a function's choice, or the end (flow.js). */
   const changeNavigation = useCallback((stepKey, nav) => update((f) => setNavigation(f, stepKey, nav)), [update])
+  // A step's own buttons (Approve / Send back) — renaming or removing one
+  // takes its arrow with it (flow.js).
+  const addStepButton = useCallback((stepKey, button) => {
+    let added = null
+    update((f) => { const r = addButton(f, stepKey, button); added = r.button; return r.flow })
+    return added
+  }, [update])
+  const setStepButton = useCallback((stepKey, key, patch) => update((f) => setButton(f, stepKey, key, patch)), [update])
+  const moveStepButton = useCallback((stepKey, key, by) => update((f) => moveButton(f, stepKey, key, by)), [update])
+  const removeStepButton = useCallback((stepKey, key) => update((f) => removeButton(f, stepKey, key)), [update])
   /** Lays every step out by where it falls in the journey. */
   const tidy = useCallback(() => update((f) => layoutFlow(f)), [update])
 
@@ -179,6 +189,10 @@ export function useFlowBuilder({ flow: given, name, screens = [], loadScreen, on
     disconnect,
     navigationOf,
     setNavigation: changeNavigation,
+    addButton: addStepButton,
+    setButton: setStepButton,
+    moveButton: moveStepButton,
+    removeButton: removeStepButton,
     tidy,
     end: FLOW_END,
     status,
