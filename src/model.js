@@ -84,8 +84,8 @@ export { DATE_PRESETS, DATE_PRESET_VALUES, resolveRange, customRange, isDay, day
 export { MAX_TILES, MAX_TILE_ACTIONS, tilesOf, tileGroups } from './tiles.js'
 // A recorded session (video interview, exam): settings, checks, the steps, sending the video in order.
 export {
-  RECORDER_DEFAULTS, LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, VIDEO_HEIGHT, VIDEO_BITS, THINK_SECONDS, ANSWER_SECONDS, MAX_QUESTIONS, RECORDER_EVENTS, ENDED_BY, MIME_TYPES,
-  recorderSettings, questionsOf, sessionSeconds, environmentProblems, cameraProblem, pickMimeType, cameraConstraints, recordingOptions,
+  RECORDER_DEFAULTS, LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, VIDEO_HEIGHT, VIDEO_BITS, THINK_SECONDS, ANSWER_SECONDS, MAX_QUESTIONS, RECORDER_EVENTS, ENDED_BY, MIME_TYPES, UPLOAD_LINK_EVENT,
+  recorderSettings, questionsOf, sessionSeconds, environmentProblems, cameraProblem, pickMimeType, cameraConstraints, recordingOptions, uploadLinkOf, sendsWhole,
   initialSession, sessionStep, secondsLeft, createChunkQueue, RETRY_DELAYS
 } from './recorder.js'
 export { addNewItems, checkAddNew, madeValue, suggestionFor, ADD_NEW_VALUE } from './addNew.js'

@@ -7,7 +7,8 @@
 //       "title": "Your interview", "intro": "Answer each question out loud.",
 //       "singleScreen": true, "fullScreen": true, "onLeave": "log",
 //       "chunkSeconds": 5, "maxMinutes": 90,
-//       "maxHeight": 720, "videoBitsPerSecond": 700000 } }
+//       "maxHeight": 720, "videoBitsPerSecond": 700000,
+//       "uploadFrom": "interviewUploadLink" } }
 //
 // WHAT is asked, and WHERE the video goes, are the APP's, never the
 // document's — the questions are data the app keeps, and the person
@@ -19,8 +20,20 @@
 //     start:     async ({ mimeType, settings, environment, signal }) → { resumeAt? } | void,
 //     sendChunk: async (blob, { seq, signal }) → void   // seq counts from 0; resend the same seq on retry
 //     log:       async ({ kind, at, detail? }) → void   // what happened, `at` ms since recording began
-//     finish:    async ({ chunks, durationMs, endedBy }) → void
+//     finish:    async ({ chunks, durationMs, endedBy, uploaded? }) → void
+//     uploadLink?: async ({ contentType, bytes, signal }) → { url, method?, headers?, key? }
 //   }} />
+//
+// STRAIGHT TO STORAGE (`uploadFrom`): the pieces stay in the browser and,
+// when the session ends, the whole video is sent in ONE request to a signed
+// link — e.g. an S3 bucket's, made by @xeplr/actions `s3-upload-link` — so
+// the video never passes through the app's server. `uploadFrom` names the
+// app's function (event "uploadLink") that makes the link; on a factory
+// screen the host's `uploadLink` (createFactoryApi) asks @xeplr/factory to
+// run it, and a host may also hand `uploadLink` in itself. `finish` is then
+// told `uploaded: { key, bytes }`. Only there: if the link or the storage
+// refuses, it is logged (`upload-failed`), `finish` is told without
+// `uploaded`, and the session ends saying the video could not be sent.
 //
 // The document only says what is enforced and how the session reads.
 //
@@ -50,6 +63,8 @@
 // designs/RecorderView.jsx (web) and native/NativeScreen.jsx (a phone says
 // to open the link on a computer).
 
+import { FUNCTION_NAME } from './events.js'
+
 /** What a recorder does when its document says nothing. */
 export const RECORDER_DEFAULTS = Object.freeze({
   title: '',
@@ -64,6 +79,9 @@ export const RECORDER_DEFAULTS = Object.freeze({
   // browser chooses — about 2–3 Mbit/s, roughly 1 GB an hour.
   maxHeight: null,
   videoBitsPerSecond: null,
+  // The app's function (event "uploadLink") whose signed link the whole video
+  // is sent to at the end. Unset (null): every piece through sendChunk.
+  uploadFrom: null,
   startLabel: 'Start',
   doneText: 'Thank you — your answers have been sent.'
 })
@@ -82,6 +100,8 @@ export const THINK_SECONDS = { min: 0, max: 600, default: 30 }
 export const ANSWER_SECONDS = { min: 10, max: 1800, default: 120 }
 /** Most questions one session asks. */
 export const MAX_QUESTIONS = 100
+/** What a recorder's uploadFrom names: an app function registered for this event. */
+export const UPLOAD_LINK_EVENT = 'uploadLink'
 
 /** Every kind of entry `log` is called with. */
 export const RECORDER_EVENTS = Object.freeze({
@@ -95,7 +115,8 @@ export const RECORDER_EVENTS = Object.freeze({
   SECOND_SCREEN: 'second-screen',     // a screen was plugged in mid-way — ends the session
   CAMERA_LOST: 'camera-lost',         // a track ended — ends the session
   TIME_UP: 'time-up',                 // maxMinutes reached — ends the session
-  ENDED: 'ended'                      // detail: { endedBy }
+  ENDED: 'ended',                     // detail: { endedBy }
+  UPLOAD_FAILED: 'upload-failed'      // straight to storage refused; the video was not sent. detail: { reason }
 })
 
 /** Why a session ended: `completed` — every question answered — or the event that ended it. */
@@ -125,6 +146,7 @@ export function recorderSettings(props) {
     maxMinutes: wholeIn(p.maxMinutes, MAX_MINUTES) ? p.maxMinutes : d.maxMinutes,
     maxHeight: wholeIn(p.maxHeight, VIDEO_HEIGHT) ? p.maxHeight : d.maxHeight,
     videoBitsPerSecond: wholeIn(p.videoBitsPerSecond, VIDEO_BITS) ? p.videoBitsPerSecond : d.videoBitsPerSecond,
+    uploadFrom: typeof p.uploadFrom === 'string' && FUNCTION_NAME.test(p.uploadFrom) ? p.uploadFrom : d.uploadFrom,
     startLabel: str(p.startLabel, d.startLabel),
     doneText: str(p.doneText, d.doneText)
   }
@@ -150,6 +172,30 @@ export function recordingOptions(mimeType, settings) {
   if (mimeType) o.mimeType = mimeType
   if (settings && settings.videoBitsPerSecond) o.videoBitsPerSecond = settings.videoBitsPerSecond
   return Object.keys(o).length ? o : undefined
+}
+
+/**
+ * A signed link as the app's uploadLink function answered it, made safe to
+ * send to: { url, method, headers, key } — or null when it cannot be used.
+ * The url must be http(s); the method PUT (the default) or POST; headers
+ * plain text values; key, what the storage calls the file, or null.
+ */
+export function uploadLinkOf(out) {
+  const o = out && typeof out === 'object' ? out : {}
+  const url = typeof o.url === 'string' ? o.url.trim() : ''
+  if (!/^https?:\/\/\S+$/i.test(url)) return null
+  const method = o.method === undefined || o.method === null || o.method === '' ? 'PUT' : String(o.method).toUpperCase()
+  if (method !== 'PUT' && method !== 'POST') return null
+  const headers = {}
+  if (o.headers && typeof o.headers === 'object') {
+    Object.keys(o.headers).forEach((k) => { if (typeof o.headers[k] === 'string' || typeof o.headers[k] === 'number') headers[k] = String(o.headers[k]) })
+  }
+  return { url, method, headers, key: typeof o.key === 'string' && o.key ? o.key : null }
+}
+
+/** Whether this session sends the whole video to a signed link at the end: uploadFrom set, and a host that can ask for the link. */
+export function sendsWhole(settings, host) {
+  return Boolean(settings && settings.uploadFrom && host && typeof host.uploadLink === 'function')
 }
 
 /**

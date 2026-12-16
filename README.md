@@ -1193,6 +1193,36 @@ interview, a spoken exam. Palette: **Data → Recorder**.
 
   Unset, both are the browser's own, as before. `cameraConstraints(settings)`
   and `recordingOptions(mimeType, settings)` (`recorder.js`) say what is asked.
+- **Straight to storage** (`uploadFrom`), so the video never passes through
+  the app's server. The document names an app function registered for the
+  event **`uploadLink`**; while recording, the pieces stay in the browser, and
+  at the end the whole video goes in ONE request to the signed link that
+  function makes — an S3 bucket's, from `@xeplr/actions` `s3-upload-link`:
+
+  ```json
+  { "type": "recorder", "props": { "videoBitsPerSecond": 700000, "uploadFrom": "interviewUploadLink" } }
+  ```
+
+  ```js
+  // the app's function (server): the link, for this person's video only
+  { name: 'interviewUploadLink', event: 'uploadLink', execute: async (ctx) => {
+      const run = await actions.runAction(actions.builtins.s3UploadLink, {
+        connection, folder: 'interviews', name: `${ctx.user.id}.webm`, contentType: ctx.query.contentType })
+      return run.output   // { url, method: 'PUT', headers, key }
+  } }
+  ```
+
+  On a factory screen the host's `uploadLink` (`createFactoryApi` →
+  `POST /factory/upload-link/:screen`, @xeplr/factory) asks the server to run
+  the function the PUBLISHED screen names — the browser only sends the video's
+  type and size. A host may also hand `uploadLink({ contentType, bytes })` in
+  with `recording` itself. `finish` is then told `uploaded: { key, bytes }`.
+  The video goes only there: if the link cannot be had or the storage refuses,
+  it is logged (`upload-failed`), `finish` is told without `uploaded`, and the
+  session ends saying the video could not be sent — it is not sent anywhere
+  else. The bucket's CORS must allow a PUT from the app's address.
+  Pair it with `videoBitsPerSecond`: the video is then small and in one piece
+  where it is kept.
 
   A phone (`NativeScreen`, or a touch-only browser) is told to open the link on
   a computer. None of this stops a phone held beside the screen: it makes the

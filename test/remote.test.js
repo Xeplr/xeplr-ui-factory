@@ -15,6 +15,7 @@ const REPLIES = {
   'GET /factory/rows/orders_board/details?node=list1&column=lastActivityAt&id=o1': [200, { dataArray: [{ text: 'Packed' }] }],
   'POST /factory/buttons/order_actions/packed': [200, { dataArray: [{ button: 'packed', message: 'Order GA1 is now packed' }] }],
   'GET /factory/rows/orders_board?node=list1&kpi=open&from=2026-10-07&to=2026-11-05': [200, { dataArray: [{ rows: [{ id: 'o2' }], counts: {}, kpis: { open: 1 } }] }],
+  'POST /factory/upload-link/interview_session': [200, { dataArray: [{ url: 'https://bucket.s3.amazonaws.com/iv/a.webm?X-Amz-Signature=x', method: 'PUT', headers: { 'content-type': 'video/webm' }, key: 'iv/a.webm' }] }],
   'POST /factory/buttons/order_actions/proof/files': [200, { dataArray: [{ path: 'orders/_buttons/proof/u1/k3__door.jpg', name: 'door.jpg', size: 3 }] }]
 }
 const sent = []
@@ -38,6 +39,9 @@ for (const [label, doFetch] of [['a Response fetch', responseFetch], ['authFetch
   check('a new form comes back with its screen ids', (await api.createEntity({ entity: 'crop' })).edit === 'crop_edit')
   const fed = await api.fetchRows({ screen: 'orders_board', node: 'list1', q: 'GA 10', filter: 'packed' })
   check('a function-fed list: rows and counts, with only the search and chip sent', fed.rows[0].id === 'o1' && fed.counts.all === 1)
+  const link = await api.uploadLink({ screen: 'interview_session', node: 'rec1', contentType: 'video/webm', bytes: 327 })
+  check('a recorder\'s signed link: the node, type and size sent, the link back', link.key === 'iv/a.webm' && /^https:/.test(link.url) && sent[sent.length - 1] === JSON.stringify({ node: 'rec1', contentType: 'video/webm', bytes: 327 }))
+  check('...and it is among the screen\'s props', api.screenProps.uploadLink === api.uploadLink)
   check('a hover box\'s entries', (await api.fetchRowDetails({ screen: 'orders_board', node: 'list1', column: 'lastActivityAt', id: 'o1' }))[0].text === 'Packed')
   const pressed = await api.pressButton({ screen: 'order_actions', button: 'packed', id: 'o1', note: 'late' })
   check('a press: the message, and only the id and the note sent', pressed.message === 'Order GA1 is now packed' && sent[sent.length - 1] === JSON.stringify({ id: 'o1', note: 'late' }))

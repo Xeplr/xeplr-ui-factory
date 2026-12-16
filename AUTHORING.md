@@ -324,7 +324,7 @@ Rules you give merge over the ready-made ones (`"validation": { "max": 120 }`).
 | a photo taken now, at the door / on site | `file` with `source: "camera"` and images in `accept` — the phone opens its camera |
 | comments on a record, its history | a `feed` — see Comments and history |
 | a record's facts shown read only — contact, address, products | a `details` panel |
-| a recorded answer, a video interview, a spoken exam — questions one at a time on camera | a `recorder` (README, "A recorded session"): the document says what is enforced; the questions and the upload are the app's (`recording`). One to a screen, web only. `maxHeight` and `videoBitsPerSecond` record it small from the start |
+| a recorded answer, a video interview, a spoken exam — questions one at a time on camera | a `recorder` (README, "A recorded session"): the document says what is enforced; the questions and the upload are the app's (`recording`). One to a screen, web only. `maxHeight` and `videoBitsPerSecond` record it small from the start; `uploadFrom` (an `uploadLink` function) sends it straight to storage from the browser |
 | a section title between groups | `{ "type": "label", "text": "…", "variant": "subheading" }` |
 | a long form people work through in stages | a `stepper`, then `step` on each field |
 | parts of one screen side by side, opened in any order (Comments / Tasks) | a `stepper` with `"display": "tabs"`, then `step` on each control |
