@@ -435,7 +435,7 @@ function checkValidation(node, def, at, err) {
  */
 function checkDataSource(data, at, err, multi) {
   if (!data || typeof data !== 'object') {
-    err(at, 'is required — { "source": "static", "options": [{ "id", "name" }] } or { "source": "table", "table": "<name>" }')
+    err(at, 'is required — { "source": "static", "options": [{ "id", "name" }] }, { "source": "table", "table": "<name>" } or { "source": "function", "function": "<name>" }')
     return
   }
   if (data.source === 'static') {
@@ -458,8 +458,12 @@ function checkDataSource(data, at, err, multi) {
     const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'table' && k !== 'filterBy')
     if (extra.length) err(at, `a table source takes only "table" and "filterBy" — remove: ${extra.join(', ')}`)
     if (data.filterBy !== undefined) checkFilterBy(data.filterBy, `${at}.filterBy`, err, multi)
+  } else if (data.source === 'function') {
+    if (!(nonEmptyString(data.function) && FUNCTION_NAME.test(data.function))) err(`${at}.function`, 'must name the function (event "fieldOptions") that answers the options, e.g. "emailTemplateOptions"')
+    const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'function')
+    if (extra.length) err(at, `a function source takes only "function" — remove: ${extra.join(', ')}`)
   } else {
-    err(`${at}.source`, 'must be "static" or "table"')
+    err(`${at}.source`, 'must be "static", "table" or "function"')
   }
 }
 

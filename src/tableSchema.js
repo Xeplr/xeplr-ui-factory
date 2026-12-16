@@ -54,6 +54,7 @@ export const RESERVED_COLUMNS = STANDARD_COLUMNS.map((c) => c.name)
 export const MAX_IDENTIFIER = 63
 
 const TEXT_DEFAULT_LENGTH = 255
+const FUNCTION_OPTION_LENGTH = 200
 const OPTION_MIN_LENGTH = 50
 // prefix (8) + separator + six characters, with room to spare.
 const ID_CODE_LENGTH = 24
@@ -108,6 +109,8 @@ export function columnForField(node) {
         // A real foreign key to the other entity's id.
         return { ...base, type: 'varchar', length: 25, references: data.table }
       }
+      // A function's options are not known here: room for an id or a name.
+      if (data.source === 'function') return { ...base, type: 'varchar', length: FUNCTION_OPTION_LENGTH }
       const longest = (data.options || []).reduce((m, o) => Math.max(m, String(o.id).length), 0)
       return { ...base, type: 'varchar', length: Math.max(OPTION_MIN_LENGTH, longest) }
     }

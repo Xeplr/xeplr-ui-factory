@@ -1899,14 +1899,23 @@ On a phone the row scrolls sideways rather than wrapping.
 
 ### Options: dropdown, radio group, multi-select
 
-All three **save an `id` and show a `name`**, from either source:
+All three **save an `id` and show a `name`**, from one of three sources:
 
 ```json
-{ "source": "static", "options": [{ "id": "ft", "name": "Full time" }, { "id": "pt", "name": "Part time" }] }
-{ "source": "table",  "table": "departments" }
+{ "source": "static",   "options": [{ "id": "ft", "name": "Full time" }, { "id": "pt", "name": "Part time" }] }
+{ "source": "table",    "table": "departments" }
+{ "source": "function", "function": "emailTemplateOptions" }
 ```
 
 For a table, your `fetchOptions({ table })` returns `[{ id, name }]` — in SQL terms, `select id, name from departments`. The factory never builds or runs a query.
+
+**From a function** — for what is NOT in one of the app's tables (another store's email templates, a service's list): a server function registered for the event **`fieldOptions`** answers the options, `[{ id, name }]` (a name alone, or a bare string, is its own id; at most 500). The browser asks `fetchFieldOptions({ screen, field, signal })` → `GET /factory/fields/<screen>/<field>/options` (`createFactoryApi` gives it in `screenProps`) — by screen and field only; the server reads which function from the PUBLISHED screen, never the request. Publishing refuses a screen whose function nobody registered for `fieldOptions`. The column is text (200). In the designer: Options come from → **From a function**.
+
+```js
+actions.register({ name: 'emailTemplateOptions', event: 'fieldOptions',
+  description: 'The company\'s email templates.',
+  execute: async (ctx) => (await templates.list(ctx.tenant.mtId1)).map((t) => ({ id: t.name, name: t.name })) })
+```
 
 #### One that depends on another — `filterBy`
 

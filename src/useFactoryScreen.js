@@ -6,7 +6,7 @@ import { initialValues, parseInput, saveState, fieldError, optionValue, recordVa
 import { hookMethod } from './hooks.js'
 import { useUrlSteps, useUrlListQuery, useUrlOpen } from './useUrlPlaces.js'
 import { openableScreens } from './urlState.js'
-import { buttonShown, buttonDisabled, buttonPressed } from './buttons.js'
+import { buttonShown, buttonDisabled, buttonPressed, fieldOptionsOf } from './buttons.js'
 import { rowMenuButtons } from './listRows.js'
 import { entryButtonsOf } from './feed.js'
 import { tilesOf } from './tiles.js'
@@ -36,6 +36,7 @@ import { addNewItems, madeValue, suggestionFor } from './addNew.js'
 //   fetchRecords({ source, screen, node })             → rows, for a list
 //   onDelete({ id, source, screen, record })
 //   fetchOptions({ table, node })              → [{ id, name }], for a table dropdown
+//   fetchFieldOptions({ screen, field, node }) → [{ id, name }], for a choice whose data.source is "function"
 //   uploadFile(file, { screen, field, node })  → { path } — a file field's upload
 //
 // ── LIST → EDIT IN A POPUP ───────────────────────────────────────────────
@@ -58,6 +59,7 @@ import { addNewItems, madeValue, suggestionFor } from './addNew.js'
  * @param recordKey     the id field on a record (default 'id')
  * @param onSave        async (values, { id, source, document }) → saved record | void
  * @param fetchOptions  async ({ table, node }) → [{ id, name }]
+ * @param fetchFieldOptions  async ({ screen, field, node, signal }) → [{ id, name }] — a choice fed by a function (data.source "function")
  * @param onOpenRecord  ({ screen, id, record, source, link? }) → void — where a list whose "Opens in" is a page sends Edit / New; `link` is a row's address when the list's openLink names one
  * @param onDone        () → void — a page's "Done": back to wherever the person came from
  * @param uploadFile    async (file, { screen, field, node }) → { path } — what a file field saves
@@ -100,7 +102,7 @@ import { addNewItems, madeValue, suggestionFor } from './addNew.js'
 const SEARCH_PAUSE_MS = 250
 
 export function useFactoryScreen({
-  document: doc, record, recordKey = 'id', onSave, fetchOptions, fetchRecords, fetchRecord, onDelete, onChange, screens, loadScreen, hooks, uploadFile, fileUrl, readFile,
+  document: doc, record, recordKey = 'id', onSave, fetchOptions, fetchFieldOptions, fetchRecords, fetchRecord, onDelete, onChange, screens, loadScreen, hooks, uploadFile, fileUrl, readFile,
   onOpenRecord, onDone, onDirtyChange, params, urlKey, previous,
   fetchRows, fetchRowDetails, pressButton, uploadButtonFile, buttonOptions, onButtonDone, reloadKey,
   suggest, link, onReady, fetchFeed, fetchDetails,
@@ -218,6 +220,7 @@ export function useFactoryScreen({
   // Bumped when "＋ New" has added a row: the options are read again with it.
   const [optionsVersion, setOptionsVersion] = useState(0)
   const fetchOptionsRef = useRef(fetchOptions); fetchOptionsRef.current = fetchOptions
+  const fetchFieldOptionsRef = useRef(fetchFieldOptions); fetchFieldOptionsRef.current = fetchFieldOptions
   // Requests that live in one place (an autocomplete, a hover box, a
   // checklist): a newer one aborts the one before; leaving aborts them all.
   const requests = useRequestSlots()
@@ -226,8 +229,21 @@ export function useFactoryScreen({
     // Aborted when the options asked for change, or the screen goes away.
     const asking = new AbortController()
     const tableNodes = optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && n.props.data?.source === 'table')
-    if (!tableNodes.length) { setOptions({}); return undefined }
-    setOptions(Object.fromEntries(tableNodes.map((n) => [n.id, { loading: true, items: [], error: null }])))
+    // A choice whose options a server function works out (data.source
+    // "function"), asked once per field: the screen's key and the field's
+    // name, never the function — the server reads that from the screen.
+    const fedNodes = optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && n.props.data?.source === 'function')
+    if (!tableNodes.length && !fedNodes.length) { setOptions({}); return undefined }
+    setOptions(Object.fromEntries(tableNodes.concat(fedNodes).map((n) => [n.id, { loading: true, items: [], error: null }])))
+    fedNodes.forEach((n) => {
+      const ask = fetchFieldOptionsRef.current
+      const run = ask
+        ? Promise.resolve().then(() => ask({ screen: doc.id, field: n.props.name, node: n, signal: asking.signal }))
+        : Promise.reject(new Error(`No fetchFieldOptions was provided to read the options of "${n.props.name}"`))
+      run
+        .then((rows) => { if (!cancelled) setOptions((o) => ({ ...o, [n.id]: { loading: false, items: fieldOptionsOf(rows), error: null } })) })
+        .catch((err) => { if (!cancelled) setOptions((o) => ({ ...o, [n.id]: { loading: false, items: [], error: err.message || 'Could not load options' } })) })
+    })
     // Once per table — and per column a dependent dropdown narrows it by
     // (filterBy), which comes with the rows: `{ table, with: 'failure_type_id' }`.
     const byTable = new Map()

@@ -44,6 +44,38 @@ export const LIST_ROWS_EVENT = 'listRows'
 export const ROW_DETAILS_EVENT = 'rowDetails'
 export const BUTTON_OPTIONS_EVENT = 'buttonOptions'
 
+// A CHOICE FIELD'S OPTIONS FROM A FUNCTION — a dropdown, radio or multi-select
+// with `data: { source: 'function', function: '<name>' }`: what it offers is
+// worked out on the server by a function registered for "fieldOptions"
+// (things kept outside the app's tables — another store's templates, a
+// service's list). The function is named in the screen, never the request.
+export const FIELD_OPTIONS_EVENT = 'fieldOptions'
+/** Most options one such field offers. */
+export const MAX_FIELD_OPTIONS = 500
+
+/**
+ * What a fieldOptions function answered, as a choice's options: [{ id, name }]
+ * — ids as text (a name when only that was given), each once, at most
+ * MAX_FIELD_OPTIONS. Anything else in an answer is dropped.
+ */
+export function fieldOptionsOf(out) {
+  const list = Array.isArray(out) ? out : (out && Array.isArray(out.options) ? out.options : [])
+  const seen = new Set()
+  const items = []
+  for (const o of list) {
+    if (items.length >= MAX_FIELD_OPTIONS) break
+    const raw = o && typeof o === 'object' ? o : { id: o }
+    const id = raw.id === undefined || raw.id === null || raw.id === '' ? raw.name : raw.id
+    if (id === undefined || id === null || id === '' || typeof id === 'object') continue
+    const key = String(id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const name = raw.name === undefined || raw.name === null || raw.name === '' ? key : String(raw.name)
+    items.push({ id: key, name })
+  }
+  return items
+}
+
 /** Most entries a checklist offers. */
 export const MAX_CHECKLIST_OPTIONS = 200
 export { SUGGEST_EVENT } from './suggest.js'
@@ -516,6 +548,9 @@ export function nodeFunctions(doc) {
     }
     if (node.type === 'feed' && typeof p.entriesFrom === 'string' && p.entriesFrom) {
       out.push({ event: FEED_EVENT, name: p.entriesFrom, at: `nodes[${i}].props.entriesFrom` })
+    }
+    if ((node.type === 'dropdown' || node.type === 'radio' || node.type === 'multiselect') && p.data && p.data.source === 'function' && typeof p.data.function === 'string' && p.data.function) {
+      out.push({ event: FIELD_OPTIONS_EVENT, name: p.data.function, at: `nodes[${i}].props.data.function` })
     }
     if (node.type === 'autocomplete' && typeof p.suggestFrom === 'string' && p.suggestFrom) {
       out.push({ event: SUGGEST, name: p.suggestFrom, at: `nodes[${i}].props.suggestFrom` })
