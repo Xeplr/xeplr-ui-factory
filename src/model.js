@@ -81,7 +81,7 @@ export {
 // A function-fed list's date range: presets → days, and what a day is.
 export { DATE_PRESETS, DATE_PRESET_VALUES, resolveRange, customRange, isDay, dayOf } from './listRange.js'
 
-export { MAX_TILES, MAX_TILE_ACTIONS, tilesOf } from './tiles.js'
+export { MAX_TILES, MAX_TILE_ACTIONS, tilesOf, tileGroups } from './tiles.js'
 // A recorded session (video interview, exam): settings, checks, the steps, sending the video in order.
 export {
   RECORDER_DEFAULTS, LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, THINK_SECONDS, ANSWER_SECONDS, MAX_QUESTIONS, RECORDER_EVENTS, ENDED_BY, MIME_TYPES,

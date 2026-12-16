@@ -1111,6 +1111,7 @@ everything. Palette: **Data → Menu tiles**.
   document: who may open what is decided per person. Each `{ key, label, icon?,
   path?, description? }`, in the menu's order; `exclude` leaves keys out (the
   page itself).
+- **Groups:** a menu item's `group` ("Hiring", "Settings") puts it with the others of that group, under a small heading — groups in the order their first tile comes, the ungrouped first (`tileGroups`). One group, or none: no heading. Phones the same.
 - A tile with a `path` is a real link (⌘/ctrl-click opens a tab); a press is
   `onNavigate(item)`. No menu handed in: nothing is drawn.
 - On a phone (`NativeScreen`, the same `menu` / `onNavigate`): two to a row; an

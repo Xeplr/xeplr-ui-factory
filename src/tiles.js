@@ -5,7 +5,8 @@
 //
 // WHAT the tiles are is the APP's, never the document's: who may open what is
 // decided by the app's menu (per person), so the host hands it in —
-//   <FactoryScreen menu={[{ key, label, icon?, path?, description?, actions?, next? }]} onNavigate={(item) => …} />
+//   <FactoryScreen menu={[{ key, label, icon?, path?, description?, group?, actions?, next? }]} onNavigate={(item) => …} />
+// Tiles with a `group` are drawn together under its heading (tileGroups).
 // A tile may also carry the app's quick ways in — `actions: [{ label, path }]`
 // ("＋ New webhook" → the form for one) — and `next: true`, outlined as the
 // step to do next on a setup page.
@@ -45,7 +46,26 @@ export function tilesOf(menu, exclude) {
       .map((a, i) => ({ key: key + ':' + i, label: text(a.label).trim(), path: text(a.path).trim() }))
     if (actions.length) tile.actions = actions
     if (m.next === true) tile.next = true
+    if (text(m.group).trim()) tile.group = text(m.group).trim()
     out.push(tile)
   })
   return out
+}
+
+/**
+ * The tiles in their GROUPS — a menu item's `group` ("Hiring", "Settings"):
+ * [{ group, tiles }], groups in the order their first tile comes, each
+ * group's tiles in the menu's order, the ungrouped first (group ''). One
+ * group of all of them when no tile has one — drawn with no heading.
+ */
+export function tileGroups(tiles) {
+  const order = []
+  const by = new Map()
+  ;(Array.isArray(tiles) ? tiles : []).forEach((t) => {
+    const g = t.group || ''
+    if (!by.has(g)) { by.set(g, []); order.push(g) }
+    by.get(g).push(t)
+  })
+  order.sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0))
+  return order.map((g) => ({ group: g, tiles: by.get(g) }))
 }
