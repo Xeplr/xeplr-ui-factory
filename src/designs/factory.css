@@ -332,6 +332,16 @@
 /* The table IS the card here: the list's frame is enough, so the table's own
    border and corners go, and its toolbar becomes the list's header. */
 .xeplr-factory-list--table { overflow: hidden; }
+/* A LIST IN A BOX OF ITS OWN (placed on the canvas, not `grow`): the rows
+   scroll INSIDE the box. The table's scroll area is the part that gives —
+   flex fills the box, min-height: 0 lets it be shorter than its rows — so
+   the toolbar, the pager and the sideways scrollbar stay in view. Without
+   it the scroll area grew to all its rows and the box cut them off: no way
+   down, and the sideways bar and the pager hidden below. */
+.xeplr-factory-list--table, .xeplr-factory-list--fed { display: flex; flex-direction: column; min-height: 0; }
+.xeplr-factory-list--table > .xeplr-table-container, .xeplr-factory-list--fed > .xeplr-factory-fed-table,
+.xeplr-factory-list--fed > .xeplr-factory-fed-table > .xeplr-table-container { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.xeplr-factory-list .xeplr-table-container > .xeplr-table-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .xeplr-factory-list--table .xeplr-table-container { border: none; border-radius: 0; background: transparent; }
 .xeplr-factory-list--table .xeplr-table-toolbar { padding: 12px 14px; background: transparent; gap: 10px; }
 .xeplr-factory-list--design { height: 100%; }
