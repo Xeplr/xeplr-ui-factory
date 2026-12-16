@@ -6,7 +6,8 @@
 //   { "type": "recorder", "props": {
 //       "title": "Your interview", "intro": "Answer each question out loud.",
 //       "singleScreen": true, "fullScreen": true, "onLeave": "log",
-//       "chunkSeconds": 5, "maxMinutes": 90 } }
+//       "chunkSeconds": 5, "maxMinutes": 90,
+//       "maxHeight": 720, "videoBitsPerSecond": 700000 } }
 //
 // WHAT is asked, and WHERE the video goes, are the APP's, never the
 // document's — the questions are data the app keeps, and the person
@@ -59,6 +60,10 @@ export const RECORDER_DEFAULTS = Object.freeze({
   onLeave: 'log',
   chunkSeconds: 5,
   maxMinutes: 90,
+  // The video's size and quality while it records. Unset (null): what the
+  // browser chooses — about 2–3 Mbit/s, roughly 1 GB an hour.
+  maxHeight: null,
+  videoBitsPerSecond: null,
   startLabel: 'Start',
   doneText: 'Thank you — your answers have been sent.'
 })
@@ -68,6 +73,10 @@ export const LEAVE_RULES = ['log', 'end']
 
 export const CHUNK_SECONDS = { min: 2, max: 30 }
 export const MAX_MINUTES = { min: 1, max: 240 }
+/** The camera picture's height asked for, in lines (480, 720…). */
+export const VIDEO_HEIGHT = { min: 144, max: 2160 }
+/** The video's bitrate asked of the browser's recorder, in bits per second. */
+export const VIDEO_BITS = { min: 100000, max: 8000000 }
 /** A question's own times, in seconds. */
 export const THINK_SECONDS = { min: 0, max: 600, default: 30 }
 export const ANSWER_SECONDS = { min: 10, max: 1800, default: 120 }
@@ -114,9 +123,33 @@ export function recorderSettings(props) {
     onLeave: LEAVE_RULES.includes(p.onLeave) ? p.onLeave : d.onLeave,
     chunkSeconds: wholeIn(p.chunkSeconds, CHUNK_SECONDS) ? p.chunkSeconds : d.chunkSeconds,
     maxMinutes: wholeIn(p.maxMinutes, MAX_MINUTES) ? p.maxMinutes : d.maxMinutes,
+    maxHeight: wholeIn(p.maxHeight, VIDEO_HEIGHT) ? p.maxHeight : d.maxHeight,
+    videoBitsPerSecond: wholeIn(p.videoBitsPerSecond, VIDEO_BITS) ? p.videoBitsPerSecond : d.videoBitsPerSecond,
     startLabel: str(p.startLabel, d.startLabel),
     doneText: str(p.doneText, d.doneText)
   }
+}
+
+/**
+ * What the camera is opened with (getUserMedia): with `maxHeight`, a picture
+ * of about that height — `ideal`, so a camera without that size still opens
+ * (the browser scales the nearest one); without it, whatever the camera gives.
+ */
+export function cameraConstraints(settings) {
+  const s = settings || RECORDER_DEFAULTS
+  return { video: s.maxHeight ? { height: { ideal: s.maxHeight } } : true, audio: s.microphone !== false }
+}
+
+/**
+ * What the browser's MediaRecorder is made with: the container, and with
+ * `videoBitsPerSecond` the quality it records at — so the video is already
+ * small as it is recorded, before any piece is sent. Nothing to say: undefined.
+ */
+export function recordingOptions(mimeType, settings) {
+  const o = {}
+  if (mimeType) o.mimeType = mimeType
+  if (settings && settings.videoBitsPerSecond) o.videoBitsPerSecond = settings.videoBitsPerSecond
+  return Object.keys(o).length ? o : undefined
 }
 
 /**

@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
-  recorderSettings, questionsOf, environmentProblems, cameraProblem, pickMimeType,
+  recorderSettings, questionsOf, environmentProblems, cameraProblem, pickMimeType, cameraConstraints, recordingOptions,
   initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_EVENTS, RUNNING
 } from './recorder.js'
 
@@ -97,7 +97,7 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
     const problems = environmentProblems(readEnvironment(env), settings)
     if (problems.length) { dispatch({ type: 'checked', problems }); return undefined }
     if (streamRef.current) { dispatch({ type: 'checked', problems: [] }); return undefined }
-    env.navigator.mediaDevices.getUserMedia({ video: true, audio: settings.microphone })
+    env.navigator.mediaDevices.getUserMedia(cameraConstraints(settings))
       .then((s) => {
         if (!live) { s.getTracks().forEach((t) => t.stop()); return }
         streamRef.current = s
@@ -140,7 +140,7 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
         onChange: setUpload
       })
       queueRef.current = queue
-      const rec = new env.MediaRecorder(streamRef.current, mimeType ? { mimeType } : undefined)
+      const rec = new env.MediaRecorder(streamRef.current, recordingOptions(mimeType, s))
       rec.ondataavailable = (e) => { if (e && e.data && e.data.size) queue.push(e.data) }
       recorderRef.current = rec
       rec.start(s.chunkSeconds * 1000)
