@@ -539,7 +539,9 @@ function OptionsHint({ data }) {
   const n = (data.options || []).length
   return (
     <div className="xeplr-factory-hint">
-      {data.source === 'table'
+      {data.source === 'function'
+        ? (data.function ? `from function ${data.function}` : 'no function chosen')
+        : data.source === 'table'
         ? (data.table ? `from table ${data.table}${data.filterBy && data.filterBy.field ? `, by ${data.filterBy.field}` : ''}` : 'no table chosen')
         : `${n} option${n === 1 ? '' : 's'}`}
     </div>

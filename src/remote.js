@@ -140,6 +140,8 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     onDelete: ({ id, screen, signal }) => call('POST', `/records/${enc(screen)}/delete`, { id }, signal),
     // `with`: a column the rows also carry — what a dependent dropdown narrows by (filterBy).
     fetchOptions: ({ table, with: column, signal }) => call('GET', `/options/${enc(table)}${query({ with: column })}`, undefined, signal),
+    // A choice whose options a server function works out (data.source "function"): by screen and field.
+    fetchFieldOptions: ({ screen, field, signal }) => call('GET', `/fields/${enc(screen)}/${enc(field)}/options`, undefined, signal),
 
     // ROWS A FUNCTION WORKS OUT, for a list with rowsFrom: { rows, counts }.
     // Only what the person typed goes with it — the function is the screen's.
@@ -190,7 +192,7 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     // An attached file's bytes (a picture's preview), when the host said how.
     readFile: typeof fetchFile === 'function' ? (path, o) => (sig(o) ? fetchFile(api.fileUrl(path), { signal: sig(o) }) : fetchFile(api.fileUrl(path))) : undefined
   }
-  api.screenProps = { loadScreen: api.loadScreen, onSave: api.onSave, fetchRecords: api.fetchRecords, fetchRecord: api.fetchRecord, onDelete: api.onDelete, fetchOptions: api.fetchOptions, uploadFile: api.uploadFile, fileUrl: api.fileUrl, readFile: api.readFile,
+  api.screenProps = { loadScreen: api.loadScreen, onSave: api.onSave, fetchRecords: api.fetchRecords, fetchRecord: api.fetchRecord, onDelete: api.onDelete, fetchOptions: api.fetchOptions, fetchFieldOptions: api.fetchFieldOptions, uploadFile: api.uploadFile, fileUrl: api.fileUrl, readFile: api.readFile,
     fetchRows: api.fetchRows, fetchRowDetails: api.fetchRowDetails, fetchFeed: api.fetchFeed, fetchDetails: api.fetchDetails, suggest: api.suggest, pressButton: api.pressButton, uploadButtonFile: api.uploadButtonFile, buttonOptions: api.buttonOptions }
   // makeChildTable: a list on a form can make the table it is about to point
   // at — rows belonging to this record — without leaving the designer. A

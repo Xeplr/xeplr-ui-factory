@@ -754,11 +754,11 @@ function SelectEditor({ id, field, value, onChange }) {
  * A dropdown's options: typed in here, or read from a table. Either way each
  * option is { id, name } — the id is saved, the name is shown.
  */
-function DataSourceEditor({ id, value, onChange, tables, errors, node, doc }) {
+function DataSourceEditor({ id, value, onChange, tables, functions, errors, node, doc }) {
   const data = value || { source: 'static', options: [] }
   const setSource = (source) => {
     if (source === data.source) return
-    onChange(source === 'table' ? { source: 'table', table: '' } : { source: 'static', options: [] })
+    onChange(source === 'table' ? { source: 'table', table: '' } : source === 'function' ? { source: 'function', function: '' } : { source: 'static', options: [] })
   }
   const errorAt = (suffix) => errors.filter((e) => e.field.endsWith(suffix)).map((e) => e.message)[0]
 
@@ -767,9 +767,16 @@ function DataSourceEditor({ id, value, onChange, tables, errors, node, doc }) {
       <div className="xeplr-factory-segment" role="radiogroup" aria-label="Options come from">
         <button type="button" role="radio" aria-checked={data.source === 'static'} className={data.source === 'static' ? 'is-on' : ''} onClick={() => setSource('static')}>Fixed list</button>
         <button type="button" role="radio" aria-checked={data.source === 'table'} className={data.source === 'table' ? 'is-on' : ''} onClick={() => setSource('table')}>From a table</button>
+        <button type="button" role="radio" aria-checked={data.source === 'function'} className={data.source === 'function' ? 'is-on' : ''} onClick={() => setSource('function')}>From a function</button>
       </div>
 
-      {data.source === 'table' ? (
+      {data.source === 'function' ? (
+        <div className="xeplr-factory-table-pick">
+          <FunctionEditor id={id + '-function'} field={{ event: 'fieldOptions' }} value={data.function} functions={functions} onChange={(v) => onChange({ source: 'function', function: v || '' })} />
+          {errorAt('.function') && <div className="xeplr-factory-prop-error">{errorAt('.function')}</div>}
+          <div className="xeplr-factory-prop-help">The app's function works out the options on the server, as <code>id</code> (saved) and <code>name</code> (shown).</div>
+        </div>
+      ) : data.source === 'table' ? (
         <div className="xeplr-factory-table-pick">
           {tables && tables.items.length > 0 ? (
             <select
