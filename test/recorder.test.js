@@ -9,7 +9,8 @@ import { create, act } from 'react-test-renderer'
 import {
   validateDocument, createScreen, addControl, setNodeProperty, CONTROLS, nodeFunctions,
   recorderSettings, questionsOf, sessionSeconds, environmentProblems, cameraProblem, pickMimeType,
-  initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_DEFAULTS, THINK_SECONDS, ANSWER_SECONDS
+  initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_DEFAULTS, THINK_SECONDS, ANSWER_SECONDS,
+  cameraConstraints, recordingOptions, VIDEO_HEIGHT, VIDEO_BITS
 } from '../src/model.js'
 import { useRecorder } from '../src/useRecorder.js'
 
@@ -166,6 +167,7 @@ function fakeBrowser({ extended = false } = {}) {
   })
   const screen = Object.assign(fakeTarget(), { isExtended: extended })
   const recorders = []
+  const asked = []
   class FakeRecorder {
     constructor(s, opts) { this.stream = s; this.opts = opts; this.state = 'inactive'; recorders.push(this) }
     static isTypeSupported(t) { return t === 'video/webm;codecs=vp8,opus' }
@@ -177,7 +179,7 @@ function fakeBrowser({ extended = false } = {}) {
     env: {
       window: Object.assign(fakeTarget(), { isSecureContext: true, matchMedia: () => ({ matches: false }) }),
       document: doc,
-      navigator: { maxTouchPoints: 0, mediaDevices: { getUserMedia: async () => stream } },
+      navigator: { maxTouchPoints: 0, mediaDevices: { getUserMedia: async (c) => { asked.push(c); return stream } } },
       screen,
       MediaRecorder: FakeRecorder,
       now: () => clock,
@@ -185,7 +187,7 @@ function fakeBrowser({ extended = false } = {}) {
       clearInterval: (t) => { timers[t - 1] = null }
     },
     advance: (ms) => { clock += ms; timers.forEach((f) => f && f()) },
-    doc, screen, tracks, recorders
+    doc, screen, tracks, recorders, asked
   }
 }
 
@@ -212,6 +214,46 @@ function fakeHost(questions) {
       finish: async (o) => { calls.finish.push(o) }
     }
   }
+}
+
+console.log('\nthe video small from the start: maxHeight and videoBitsPerSecond')
+{
+  check('both unset by default: what the browser chooses', RECORDER_DEFAULTS.maxHeight === null && RECORDER_DEFAULTS.videoBitsPerSecond === null)
+  check('a screen may say both', errs(screenWith({ maxHeight: 720, videoBitsPerSecond: 700000 })).length === 0, errs(screenWith({ maxHeight: 720, videoBitsPerSecond: 700000 })).join('; '))
+  check('null means unset, and is allowed', errs(screenWith({ maxHeight: null, videoBitsPerSecond: null })).length === 0)
+  check('maxHeight: whole lines, in range', errs(screenWith({ maxHeight: 100 })).some((e) => /maxHeight/.test(e)) && errs(screenWith({ maxHeight: 720.5 })).some((e) => /maxHeight/.test(e)) && errs(screenWith({ maxHeight: VIDEO_HEIGHT.max + 1 })).some((e) => /maxHeight/.test(e)) && errs(screenWith({ maxHeight: '720' })).some((e) => /maxHeight/.test(e)))
+  check('videoBitsPerSecond: whole bits per second, in range', errs(screenWith({ videoBitsPerSecond: 5000 })).some((e) => /videoBitsPerSecond/.test(e)) && errs(screenWith({ videoBitsPerSecond: VIDEO_BITS.max + 1 })).some((e) => /videoBitsPerSecond/.test(e)) && errs(screenWith({ videoBitsPerSecond: 7e5 + 0.5 })).some((e) => /videoBitsPerSecond/.test(e)))
+  const good = recorderSettings({ maxHeight: 480, videoBitsPerSecond: 500000 })
+  check('good values are kept', good.maxHeight === 480 && good.videoBitsPerSecond === 500000)
+  const bad = recorderSettings({ maxHeight: 99999, videoBitsPerSecond: -1 })
+  check('bad values fall back to unset', bad.maxHeight === null && bad.videoBitsPerSecond === null)
+  check('the camera, unset: as before', same(cameraConstraints(recorderSettings({})), { video: true, audio: true }))
+  check('the camera, with maxHeight: about that height, never refused', same(cameraConstraints(recorderSettings({ maxHeight: 720 })), { video: { height: { ideal: 720 } }, audio: true }))
+  check('the camera, no microphone', same(cameraConstraints(recorderSettings({ microphone: false })), { video: true, audio: false }))
+  check('the camera, no settings at all: the defaults', same(cameraConstraints(), { video: true, audio: true }))
+  check('the recorder, unset: the container only, as before', same(recordingOptions('video/webm', recorderSettings({})), { mimeType: 'video/webm' }))
+  check('the recorder, nothing at all: undefined, as before', recordingOptions('', recorderSettings({})) === undefined && recordingOptions(null) === undefined)
+  check('the recorder, with a bitrate', same(recordingOptions('video/webm', recorderSettings({ videoBitsPerSecond: 700000 })), { mimeType: 'video/webm', videoBitsPerSecond: 700000 }))
+  check('the recorder, a bitrate and no container', same(recordingOptions('', recorderSettings({ videoBitsPerSecond: 700000 })), { videoBitsPerSecond: 700000 }))
+  check('the designer offers both', ['maxHeight', 'videoBitsPerSecond'].every((k) => CONTROLS.recorder.props.includes(k)))
+}
+{
+  const b = fakeBrowser()
+  const { host } = fakeHost([{ id: 'q1', text: 'Tell us about yourself', thinkSeconds: 0, answerSeconds: 10 }])
+  const m = await mount(b, host, { maxHeight: 720, videoBitsPerSecond: 700000 })
+  check('the camera is opened at about 720 lines', same(b.asked[0], { video: { height: { ideal: 720 } }, audio: true }), JSON.stringify(b.asked[0]))
+  await act(async () => { await m.out.current.begin() })
+  check('it records at 700 kbit/s, in the container this browser has', same(b.recorders[0].opts, { mimeType: 'video/webm;codecs=vp8,opus', videoBitsPerSecond: 700000 }), JSON.stringify(b.recorders[0].opts))
+  await m.unmount()
+}
+{
+  const b = fakeBrowser()
+  const { host } = fakeHost([{ id: 'q1', text: 'Tell us about yourself', thinkSeconds: 0, answerSeconds: 10 }])
+  const m = await mount(b, host, {})
+  check('without them: the camera and the recorder as before', same(b.asked[0], { video: true, audio: true }))
+  await act(async () => { await m.out.current.begin() })
+  check('...and the container only', same(b.recorders[0].opts, { mimeType: 'video/webm;codecs=vp8,opus' }))
+  await m.unmount()
 }
 
 console.log('\nthe whole session, with a fake camera')

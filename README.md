@@ -1183,6 +1183,17 @@ interview, a spoken exam. Palette: **Data → Recorder**.
   | `onLeave` | `"log"` | another tab or window: always logged (`left-page` / `returned`); `"end"` also ends the session |
   | `maxMinutes` | 90 | the session ends by itself (`time-up`) |
 
+- **Small from the start**, when the document says so. A browser left to itself
+  records about 2–3 Mbit/s (roughly 1 GB an hour) whatever the camera sees:
+
+  | setting | default | what happens |
+  |---|---|---|
+  | `maxHeight` | unset | the camera is opened at about this many lines (`480`, `720`): `getUserMedia({ video: { height: { ideal } } })`, so a camera without that size still opens, scaled to the nearest |
+  | `videoBitsPerSecond` | unset | the browser's `MediaRecorder` records at this bitrate (`700000` = 700 kbit/s, about 300 MB an hour), so every piece sent is already small — the video can go straight to storage with nothing to shrink it on the way |
+
+  Unset, both are the browser's own, as before. `cameraConstraints(settings)`
+  and `recordingOptions(mimeType, settings)` (`recorder.js`) say what is asked.
+
   A phone (`NativeScreen`, or a touch-only browser) is told to open the link on
   a computer. None of this stops a phone held beside the screen: it makes the
   easy ways visible to the reviewer, and claims no more.

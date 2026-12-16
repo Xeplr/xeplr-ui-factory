@@ -23,7 +23,7 @@ import { feedProblems, FEED_EVENT } from './feed.js'
 import { detailsProblems, DETAILS_EVENT } from './details.js'
 import { EMAIL_KIND, validateEmail } from './email.js'
 import { BUTTON_VARIANTS, COLUMN_DISPLAYS, LIST_LAYOUTS, BADGE_TONES, COLUMN_ICONS, CONDITION_OPERATORS, ASK_FIELD_TYPES, ROW_FIELD_TYPES, MAX_ASK_ROWS, NOTE_INPUT, FILES_INPUT, isAskDayLimit } from './buttons.js'
-import { LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES } from './recorder.js'
+import { LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, VIDEO_HEIGHT, VIDEO_BITS } from './recorder.js'
 
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const TABLE_NAME = /^[A-Za-z_][A-Za-z0-9_.$-]*$/
@@ -250,6 +250,12 @@ function checkRecorder(props, doc, node, at, err) {
   }
   if (props.maxMinutes !== undefined && !(Number.isInteger(props.maxMinutes) && props.maxMinutes >= MAX_MINUTES.min && props.maxMinutes <= MAX_MINUTES.max)) {
     err(`${at}.props.maxMinutes`, `must be a whole number of minutes from ${MAX_MINUTES.min} to ${MAX_MINUTES.max}`)
+  }
+  if (props.maxHeight !== undefined && props.maxHeight !== null && !(Number.isInteger(props.maxHeight) && props.maxHeight >= VIDEO_HEIGHT.min && props.maxHeight <= VIDEO_HEIGHT.max)) {
+    err(`${at}.props.maxHeight`, `must be a whole number of lines from ${VIDEO_HEIGHT.min} to ${VIDEO_HEIGHT.max} (480, 720…)`)
+  }
+  if (props.videoBitsPerSecond !== undefined && props.videoBitsPerSecond !== null && !(Number.isInteger(props.videoBitsPerSecond) && props.videoBitsPerSecond >= VIDEO_BITS.min && props.videoBitsPerSecond <= VIDEO_BITS.max)) {
+    err(`${at}.props.videoBitsPerSecond`, `must be a whole number of bits per second from ${VIDEO_BITS.min} to ${VIDEO_BITS.max} (700000 is 700 kbit/s)`)
   }
   const first = (doc.nodes || []).findIndex((n) => n && n.type === 'recorder')
   if (first !== -1 && doc.nodes[first] !== node) err(`${at}.type`, `a screen holds one recorder — nodes[${first}] is already one`)
