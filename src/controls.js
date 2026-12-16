@@ -975,7 +975,7 @@ CONTROLS.recorder = {
   input: false,
   defaultSize: { w: 0.92, h: 0.6 },
   defaults: { title: '' },
-  props: ['title', 'intro', 'microphone', 'singleScreen', 'fullScreen', 'onLeave', 'chunkSeconds', 'maxMinutes', 'maxHeight', 'videoBitsPerSecond', 'startLabel', 'doneText', 'style'],
+  props: ['title', 'intro', 'microphone', 'singleScreen', 'fullScreen', 'onLeave', 'chunkSeconds', 'maxMinutes', 'maxHeight', 'videoBitsPerSecond', 'uploadFrom', 'startLabel', 'doneText', 'style'],
   validation: [],
   styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
   properties: [
@@ -1003,6 +1003,14 @@ CONTROLS.recorder = {
         { path: 'props.chunkSeconds', label: 'Send every (seconds)', type: 'number', min: 2, max: 30, help: 'How often a piece of the video is sent. Blank → 5' },
         { path: 'props.maxHeight', label: 'Video height (lines)', type: 'number', min: 144, max: 2160, help: 'The camera picture asked for, e.g. 720 or 480. Blank → what the camera gives' },
         { path: 'props.videoBitsPerSecond', label: 'Video quality (bits per second)', type: 'number', min: 100000, max: 8000000, help: 'Recorded small from the start, e.g. 700000 (700 kbit/s, about 300 MB an hour). Blank → the browser\'s own, about 2–3 Mbit/s' }
+      ]
+    },
+    {
+      key: 'upload',
+      title: 'Where the video goes',
+      fields: [
+        { path: 'props.uploadFrom', label: 'Send straight to storage with', type: 'function', event: 'uploadLink',
+          help: 'A function that makes a signed link (e.g. with s3-upload-link): at the end the whole video goes there from the browser, not through the server. Blank → every piece through the server' }
       ]
     },
     ...styleGroups(['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'])

@@ -35,6 +35,7 @@
 
 import { matches, OPERATORS } from '@xeplr/rules'
 import { SUGGEST_EVENT as SUGGEST, MAX_CODE, sameCode, missMessage } from './suggest.js'
+import { UPLOAD_LINK_EVENT } from './recorder.js'
 import { FEED_EVENT } from './feed.js'
 import { DETAILS_EVENT } from './details.js'
 import { rowMenuButton, rowMenuButtons } from './listRows.js'
@@ -554,6 +555,9 @@ export function nodeFunctions(doc) {
     }
     if (node.type === 'autocomplete' && typeof p.suggestFrom === 'string' && p.suggestFrom) {
       out.push({ event: SUGGEST, name: p.suggestFrom, at: `nodes[${i}].props.suggestFrom` })
+    }
+    if (node.type === 'recorder' && typeof p.uploadFrom === 'string' && p.uploadFrom) {
+      out.push({ event: UPLOAD_LINK_EVENT, name: p.uploadFrom, at: `nodes[${i}].props.uploadFrom` })
     }
     if (node.type === 'buttons' || node.type === 'list') {
       const where = node.type === 'list' ? 'rowMenu' : 'buttons'

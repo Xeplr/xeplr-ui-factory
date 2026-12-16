@@ -157,6 +157,10 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
       const out = await call('GET', `/suggest/${enc(screen)}${query({ node, q })}`, undefined, signal)
       return Array.isArray(out) ? out : []
     },
+    // A SIGNED LINK a recorder sends its whole video to (its uploadFrom):
+    // { url, method, headers, key }. The function is the screen's; only the
+    // video's type and size go with it.
+    uploadLink: async ({ screen, node, contentType, bytes, signal }) => one(await call('POST', `/upload-link/${enc(screen)}`, { node, contentType, bytes }, signal)),
     // An activity cell's hover box for one row.
     fetchRowDetails: ({ screen, node, column, id, signal }) => call('GET', `/rows/${enc(screen)}/details${query({ node, column, id })}`, undefined, signal),
     // A button's press on one record → { button, message, output }. The
@@ -193,7 +197,7 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     readFile: typeof fetchFile === 'function' ? (path, o) => (sig(o) ? fetchFile(api.fileUrl(path), { signal: sig(o) }) : fetchFile(api.fileUrl(path))) : undefined
   }
   api.screenProps = { loadScreen: api.loadScreen, onSave: api.onSave, fetchRecords: api.fetchRecords, fetchRecord: api.fetchRecord, onDelete: api.onDelete, fetchOptions: api.fetchOptions, fetchFieldOptions: api.fetchFieldOptions, uploadFile: api.uploadFile, fileUrl: api.fileUrl, readFile: api.readFile,
-    fetchRows: api.fetchRows, fetchRowDetails: api.fetchRowDetails, fetchFeed: api.fetchFeed, fetchDetails: api.fetchDetails, suggest: api.suggest, pressButton: api.pressButton, uploadButtonFile: api.uploadButtonFile, buttonOptions: api.buttonOptions }
+    fetchRows: api.fetchRows, fetchRowDetails: api.fetchRowDetails, fetchFeed: api.fetchFeed, fetchDetails: api.fetchDetails, suggest: api.suggest, pressButton: api.pressButton, uploadButtonFile: api.uploadButtonFile, buttonOptions: api.buttonOptions, uploadLink: api.uploadLink }
   // makeChildTable: a list on a form can make the table it is about to point
   // at — rows belonging to this record — without leaving the designer. A
   // server act, which is why the builder is given it rather than doing it.

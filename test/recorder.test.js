@@ -10,9 +10,10 @@ import {
   validateDocument, createScreen, addControl, setNodeProperty, CONTROLS, nodeFunctions,
   recorderSettings, questionsOf, sessionSeconds, environmentProblems, cameraProblem, pickMimeType,
   initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_DEFAULTS, THINK_SECONDS, ANSWER_SECONDS,
-  cameraConstraints, recordingOptions, VIDEO_HEIGHT, VIDEO_BITS
+  cameraConstraints, recordingOptions, VIDEO_HEIGHT, VIDEO_BITS, UPLOAD_LINK_EVENT, uploadLinkOf, sendsWhole
 } from '../src/model.js'
 import { useRecorder } from '../src/useRecorder.js'
+import { useFactoryScreen } from '../src/useFactoryScreen.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -319,6 +320,114 @@ console.log('\nrefused before the start')
   check('nothing was recorded or sent', calls.start.length === 0 && calls.chunks.length === 0)
   await m.unmount()
   check('leaving the page stops the camera', b.tracks.every((t) => t.stopped))
+}
+
+console.log('\nstraight to storage: uploadFrom')
+{
+  check('unset by default: every piece through sendChunk', RECORDER_DEFAULTS.uploadFrom === null && recorderSettings({}).uploadFrom === null)
+  check('a screen may name the function', errs(screenWith({ uploadFrom: 'interviewUploadLink' })).length === 0, errs(screenWith({ uploadFrom: 'interviewUploadLink' })).join('; '))
+  check('null and blank mean unset', errs(screenWith({ uploadFrom: null })).length === 0 && errs(screenWith({ uploadFrom: '' })).length === 0)
+  check('a name that is not a function name is refused', errs(screenWith({ uploadFrom: 'not a name!' })).some((e) => /uploadFrom/.test(e)) && errs(screenWith({ uploadFrom: 42 })).some((e) => /uploadFrom/.test(e)))
+  check('the settings keep a good name, drop a bad one', recorderSettings({ uploadFrom: 'interviewUploadLink' }).uploadFrom === 'interviewUploadLink' && recorderSettings({ uploadFrom: 'no way' }).uploadFrom === null)
+  const named = nodeFunctions(screenWith({ uploadFrom: 'interviewUploadLink' }))
+  check('the function is listed for its event, so publishing checks it is registered', named.some((f) => f.event === UPLOAD_LINK_EVENT && f.name === 'interviewUploadLink' && /props\.uploadFrom$/.test(f.at)), JSON.stringify(named))
+  check('the event is "uploadLink"', UPLOAD_LINK_EVENT === 'uploadLink')
+  check('the designer offers it, as a function of that event', CONTROLS.recorder.props.includes('uploadFrom') && CONTROLS.recorder.properties.some((g) => g.fields.some((f) => f.path === 'props.uploadFrom' && f.type === 'function' && f.event === 'uploadLink')))
+  check('a link: PUT by default, headers as text, the key kept', same(uploadLinkOf({ url: 'https://b.s3.amazonaws.com/k?X-Amz=1', headers: { 'content-type': 'video/webm', n: 3, bad: {} }, key: 'iv/a.webm' }), { url: 'https://b.s3.amazonaws.com/k?X-Amz=1', method: 'PUT', headers: { 'content-type': 'video/webm', n: '3' }, key: 'iv/a.webm' }))
+  check('a link: POST allowed, lower case read', uploadLinkOf({ url: 'http://localhost:9000/x', method: 'post' }).method === 'POST')
+  check('no usable link: null', uploadLinkOf(null) === null && uploadLinkOf({}) === null && uploadLinkOf({ url: 'javascript:alert(1)' }) === null && uploadLinkOf({ url: 'https://x', method: 'DELETE' }) === null && uploadLinkOf({ url: 'https://a b' }) === null)
+  check('sent whole only with uploadFrom AND a host that can ask for the link', sendsWhole(recorderSettings({ uploadFrom: 'f' }), { uploadLink() {} }) && !sendsWhole(recorderSettings({ uploadFrom: 'f' }), {}) && !sendsWhole(recorderSettings({}), { uploadLink() {} }) && !sendsWhole(null, null))
+}
+
+class FakeBlob {
+  constructor(parts, o) { this.parts = parts; this.type = (o && o.type) || ''; this.size = parts.reduce((n, p) => n + (p.size || 0), 0) }
+}
+function storage(status) {
+  const puts = []
+  return { puts, fetch: async (url, init) => { puts.push({ url, method: init.method, headers: init.headers, size: init.body.size, type: init.body.type, parts: init.body.parts.length }); return { ok: status < 400, status } } }
+}
+async function finishSession(m, b) {
+  await act(async () => { b.recorders[0].emit(100); b.recorders[0].emit(120) })
+  await act(async () => { m.out.current.next() })
+  for (let i = 0; i < 8 && m.out.current.phase !== 'done' && m.out.current.phase !== 'failed'; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+}
+
+{
+  const b = fakeBrowser()
+  const s3 = storage(200)
+  Object.assign(b.env, { Blob: FakeBlob, fetch: s3.fetch })
+  const { host, calls } = fakeHost([{ id: 'q1', text: 'One', thinkSeconds: 0, answerSeconds: 60 }])
+  const asked = []
+  host.uploadLink = async (o) => { asked.push(o); return { url: 'https://bucket.s3.amazonaws.com/iv/asha.webm?X-Amz-Signature=x', method: 'PUT', headers: { 'content-type': 'video/webm' }, key: 'iv/asha.webm' } }
+  const m = await mount(b, host, { uploadFrom: 'interviewUploadLink' })
+  await act(async () => { await m.out.current.begin() })
+  await act(async () => { b.recorders[0].emit(100) })
+  check('while recording, no piece goes to the server', calls.chunks.length === 0)
+  await finishSession(m, b)
+  check('at the end, the link is asked for once, with the video\'s type and size', asked.length === 1 && asked[0].contentType === 'video/webm' && asked[0].bytes === 327, JSON.stringify(asked))
+  check('ONE request to the link: the whole video, every piece in order', s3.puts.length === 1 && s3.puts[0].method === 'PUT' && s3.puts[0].size === 327 && s3.puts[0].parts === 4 && s3.puts[0].headers['content-type'] === 'video/webm', JSON.stringify(s3.puts))
+  check('still nothing through sendChunk', calls.chunks.length === 0)
+  check('the host is told where it went', calls.finish.length === 1 && same(calls.finish[0].uploaded, { key: 'iv/asha.webm', bytes: 327 }) && calls.finish[0].chunks === 4, JSON.stringify(calls.finish))
+  check('done', m.out.current.phase === 'done', m.out.current.phase + ' ' + m.out.current.error)
+  await m.unmount()
+}
+{
+  const b = fakeBrowser()
+  const s3 = storage(403)
+  Object.assign(b.env, { Blob: FakeBlob, fetch: s3.fetch })
+  const { host, calls } = fakeHost([{ id: 'q1', text: 'One', thinkSeconds: 0, answerSeconds: 60 }])
+  host.uploadLink = async () => ({ url: 'https://bucket.s3.amazonaws.com/k?sig=x', key: 'k' })
+  const m = await mount(b, host, { uploadFrom: 'interviewUploadLink' })
+  await act(async () => { await m.out.current.begin() })
+  await finishSession(m, b)
+  check('the storage refuses: nothing goes through sendChunk — the video goes only to storage', calls.chunks.length === 0, JSON.stringify(calls.chunks))
+  check('...logged as upload-failed, with the reason', calls.logs.some((e) => e.kind === 'upload-failed' && /403/.test(e.detail.reason)))
+  check('...the host still told the session ended, with nothing uploaded', calls.finish.length === 1 && calls.finish[0].uploaded === undefined)
+  check('...and the session says the video could not be sent', m.out.current.phase === 'failed' && /could not be sent/.test(m.out.current.error), m.out.current.phase + ' ' + m.out.current.error)
+  await m.unmount()
+}
+{
+  const b = fakeBrowser()
+  Object.assign(b.env, { Blob: FakeBlob, fetch: storage(200).fetch })
+  const { host, calls } = fakeHost([{ id: 'q1', text: 'One', thinkSeconds: 0, answerSeconds: 60 }])
+  host.uploadLink = async () => ({ url: 'not a link' })
+  const m = await mount(b, host, { uploadFrom: 'interviewUploadLink' })
+  await act(async () => { await m.out.current.begin() })
+  await finishSession(m, b)
+  check('a link that cannot be used: not sent anywhere, said so', calls.chunks.length === 0 && calls.logs.some((e) => e.kind === 'upload-failed') && m.out.current.phase === 'failed')
+  await m.unmount()
+}
+{
+  const b = fakeBrowser()
+  const { host, calls } = fakeHost([{ id: 'q1', text: 'One', thinkSeconds: 0, answerSeconds: 60 }])
+  const m = await mount(b, host, { uploadFrom: 'interviewUploadLink' })
+  await act(async () => { await m.out.current.begin() })
+  await act(async () => { b.recorders[0].emit(100) })
+  check('uploadFrom, but a host with no uploadLink: every piece through sendChunk, as before', calls.chunks.length === 1)
+  await m.unmount()
+}
+{
+  // On a factory screen: the recorder's host gets uploadLink for this screen and node.
+  const doc = screenWith({ uploadFrom: 'interviewUploadLink' })
+  const node = doc.nodes.find((n) => n.type === 'recorder')
+  const asked = []
+  const recording = { session: { questions: [] }, finish: async () => {} }
+  const uploadLink = async (o) => { asked.push(o); return { url: 'https://x/y' } }
+  const out = { current: null }
+  let r
+  await act(async () => { r = create(createElement(Probe, { use: () => useFactoryScreen({ document: doc, recording, uploadLink }), out })) })
+  const given = out.current.recorderFor(node)
+  await given.uploadLink({ contentType: 'video/webm', bytes: 10 })
+  check('a factory screen hands the recorder uploadLink, naming this screen and node', typeof given.uploadLink === 'function' && same(asked[0], { contentType: 'video/webm', bytes: 10, screen: doc.id, node: node.id }) && given.session === recording.session, JSON.stringify(asked))
+  const plain = screenWith({})
+  let r2
+  await act(async () => { r2 = create(createElement(Probe, { use: () => useFactoryScreen({ document: plain, recording, uploadLink }), out })) })
+  check('...not when the recorder names no uploadFrom: the host\'s recording as it is', out.current.recorderFor(plain.nodes.find((n) => n.type === 'recorder')) === recording)
+  const own = { ...recording, uploadLink: async () => ({ url: 'https://own' }) }
+  let r3
+  await act(async () => { r3 = create(createElement(Probe, { use: () => useFactoryScreen({ document: doc, recording: own, uploadLink }), out })) })
+  check('...and a host that brings its own uploadLink keeps it', out.current.recorderFor(node) === own)
+  await act(async () => { r.unmount(); r2.unmount(); r3.unmount() })
 }
 
 const failed = results.filter(([, ok]) => !ok)

@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   recorderSettings, questionsOf, environmentProblems, cameraProblem, pickMimeType, cameraConstraints, recordingOptions,
-  initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_EVENTS, RUNNING
+  initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_EVENTS, RUNNING,
+  uploadLinkOf, sendsWhole
 } from './recorder.js'
 
 const TICK_MS = 250
@@ -24,6 +25,8 @@ function browserEnv() {
     navigator: typeof navigator !== 'undefined' ? navigator : undefined,
     screen: w ? w.screen : undefined,
     MediaRecorder: typeof MediaRecorder !== 'undefined' ? MediaRecorder : undefined,
+    Blob: typeof Blob !== 'undefined' ? Blob : undefined,
+    fetch: typeof fetch !== 'undefined' ? (url, init) => fetch(url, init) : undefined,
     now: () => Date.now(),
     setInterval: (f, ms) => setInterval(f, ms),
     clearInterval: (t) => clearInterval(t)
@@ -51,7 +54,7 @@ export function readEnvironment(env) {
 /**
  * @param {object} o
  * @param {object} o.props      the node's props (recorderSettings fills the rest)
- * @param {object} o.recording  the host's { session, start, sendChunk, log, finish } — see recorder.js
+ * @param {object} o.recording  the host's { session, start, sendChunk, log, finish, uploadLink? } — see recorder.js
  * @param {object} [o.env]      browser objects, for tests
  */
 export function useRecorder({ props, recording, env: envIn } = {}) {
@@ -71,6 +74,9 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
   const queueRef = useRef(null)
   const t0Ref = useRef(null)
   const mimeRef = useRef('')
+  // Straight to storage (uploadFrom): the pieces kept here, in order, until the end.
+  const wholeRef = useRef(false)
+  const piecesRef = useRef([])
   const stateRef = useRef(state); stateRef.current = state
   const settingsRef = useRef(settings); settingsRef.current = settings
 
@@ -135,8 +141,13 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
       if (host && typeof host.start === 'function') {
         await host.start({ mimeType, settings: s, environment: readEnvironment(env) })
       }
+      // Straight to storage: each piece is kept here, not sent, until the end.
+      wholeRef.current = sendsWhole(s, host)
+      piecesRef.current = []
       const queue = createChunkQueue({
-        send: (blob, o) => hostRef.current.sendChunk(blob, o),
+        send: wholeRef.current
+          ? (blob, o) => { piecesRef.current[o.seq] = blob }
+          : (blob, o) => hostRef.current.sendChunk(blob, o),
         onChange: setUpload
       })
       queueRef.current = queue
@@ -247,6 +258,34 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
     }
   }, [env])
 
+  /**
+   * STRAIGHT TO STORAGE: the kept pieces as ONE video, sent in one request to
+   * the signed link the app's uploadLink function makes → { uploaded: { key, bytes } }.
+   * Only there: if the link or the storage refuses, it is logged and the video
+   * is not sent anywhere else → { error }.
+   */
+  const sendWhole = useCallback(async () => {
+    const host = hostRef.current
+    const pieces = piecesRef.current.filter(Boolean)
+    if (!pieces.length) return {}
+    const type = (mimeRef.current || (pieces[0] && pieces[0].type) || 'video/webm').split(';')[0]
+    const video = new env.Blob(pieces, { type })
+    try {
+      setUpload((u) => ({ ...u, sending: true }))
+      const link = uploadLinkOf(await host.uploadLink({ contentType: type, bytes: video.size }))
+      if (!link) throw new Error('No link to send the video to.')
+      const res = await env.fetch(link.url, { method: link.method, headers: link.headers, body: video })
+      if (!res || !res.ok) throw new Error('The storage refused the video (' + (res ? res.status : 'no answer') + ').')
+      setUpload((u) => ({ ...u, sent: pieces.length, bytes: video.size, sending: false }))
+      return { uploaded: { key: link.key, bytes: video.size } }
+    } catch (err) {
+      const reason = String((err && err.message) || err).slice(0, 300)
+      log(RECORDER_EVENTS.UPLOAD_FAILED, { reason })
+      setUpload((u) => ({ ...u, sending: false, lastError: reason }))
+      return { error: 'The video could not be sent: ' + reason }
+    }
+  }, [env, log])
+
   // ── finishing: the last piece, every piece sent, then the host told ──
   useEffect(() => {
     if (state.phase !== 'finishing') return undefined
@@ -271,8 +310,12 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
       const queue = queueRef.current
       try {
         if (queue) await queue.drain()
+        // Straight to storage: the whole video now, in one request.
+        const whole = wholeRef.current ? await sendWhole() : {}
         const host = hostRef.current
-        if (host && typeof host.finish === 'function') await host.finish({ chunks: queue ? queue.count : 0, durationMs, endedBy: state.endedBy })
+        // The host is told the session ended either way; uploaded only when the storage took it.
+        if (host && typeof host.finish === 'function') await host.finish({ chunks: queue ? queue.count : 0, durationMs, endedBy: state.endedBy, ...(whole.uploaded ? { uploaded: whole.uploaded } : {}) })
+        if (whole.error) throw new Error(whole.error)
         if (live) dispatch({ type: 'finished' })
       } catch (err) {
         if (live) dispatch({ type: 'failed', error: (err && err.message) || 'The recording could not be sent.' })

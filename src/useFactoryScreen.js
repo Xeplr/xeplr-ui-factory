@@ -75,6 +75,7 @@ import { addNewItems, madeValue, suggestionFor } from './addNew.js'
  * @param hooks         a FactoryHooks (or an object with some of its methods) — get / save / delete / actions
  * @param fetchRows     async ({ screen, node, q, filter, pick, kpi, from, to, id }) → { rows, counts, kpis, pick } — a list whose rows a function works out (rowsFrom)
  * @param suggest       async ({ screen, node, q }) → [{ value, label, sub?, image?, fill? }] — an autocomplete's suggestions (suggestFrom)
+ * @param uploadLink    async ({ screen, node, contentType, bytes, signal }) → { url, method?, headers?, key? } — a signed link a recorder sends its whole video to (uploadFrom)
  * @param fetchDetails  async ({ screen, node, id, more }) → { sections, more } — a details panel's sections for this record (detailsFrom)
  * @param fetchFeed     async ({ screen, node, id }) → { entries } — a feed's comments and history for this record (entriesFrom)
  * @param fetchRowDetails async ({ screen, node, column, id }) → [{ text, sub?, at?, open? }] — an activity cell's hover box
@@ -106,7 +107,7 @@ export function useFactoryScreen({
   onOpenRecord, onDone, onDirtyChange, params, urlKey, previous,
   fetchRows, fetchRowDetails, pressButton, uploadButtonFile, buttonOptions, onButtonDone, reloadKey,
   suggest, link, onReady, fetchFeed, fetchDetails,
-  menu, onNavigate, creators, recording, readOnly = false,
+  menu, onNavigate, creators, recording, uploadLink, readOnly = false,
   controls = CONTROLS
 } = {}) {
   // READ-ONLY: for someone who may only look. Nothing is typed, saved, added
@@ -1261,7 +1262,15 @@ export function useFactoryScreen({
 
   // A RECORDER (recorder.js): the session and where its video goes are the
   // app's, handed in as they are.
-  const recorderFor = useCallback(() => recording || null, [recording])
+  // A recorder whose document names uploadFrom gets the host's uploadLink for
+  // this screen and node (createFactoryApi asks @xeplr/factory to run the
+  // function), unless the host's recording already brings its own.
+  const recorderFor = useCallback((node) => {
+    if (!recording) return null
+    const from = node && node.props && node.props.uploadFrom
+    if (!from || typeof recording.uploadLink === 'function' || typeof uploadLink !== 'function' || !doc) return recording
+    return { ...recording, uploadLink: (o) => uploadLink({ ...(o || {}), screen: doc.id, node: node.id }) }
+  }, [recording, uploadLink, doc])
 
   return {
     document: doc,
