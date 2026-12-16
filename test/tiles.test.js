@@ -2,7 +2,7 @@
 // screen may say, and which tiles the host's menu makes.
 //
 // Plain script: prints its checks, exits non-zero on failure. No framework.
-import { validateDocument, createScreen, addControl, setNodeProperty, tilesOf, MAX_TILES, MAX_TILE_ACTIONS, CONTROLS, nodeFunctions } from '../src/model.js'
+import { validateDocument, createScreen, addControl, setNodeProperty, tilesOf, tileGroups, MAX_TILES, MAX_TILE_ACTIONS, CONTROLS, nodeFunctions } from '../src/model.js'
 
 const results = []
 const check = (name, cond, detail) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (!cond && detail ? ' — ' + detail : '')) }
@@ -55,6 +55,20 @@ console.log('\nquick ways in, and the next step')
   ], [])
   check('actions with a label and a path are kept, keyed, at most MAX_TILE_ACTIONS', slack.actions.length === MAX_TILE_ACTIONS && slack.actions[0].key === 'Slack:0' && slack.actions[0].path === '/settings/connections?connection=new:slack' && slack.actions[1].label === 'b')
   check('next only when true', slack.next === true && designs.next === undefined && designs.actions === undefined)
+}
+
+console.log('\ngroups')
+{
+  const tiles = tilesOf([
+    { key: 'Interviews', group: 'Hiring' }, { key: 'Connections', group: 'Settings' }, { key: 'Candidates', group: ' Hiring ' },
+    { key: 'Welcome' }, { key: 'Tasks', group: 'Records' }, { key: 'Admin', group: 'Settings' }
+  ], [])
+  check('a group is kept, trimmed; none: no group', tiles[2].group === 'Hiring' && tiles[3].group === undefined)
+  const g = tileGroups(tiles)
+  check('the ungrouped first, then groups in the order their first tile comes', same(g.map((x) => x.group), ['', 'Hiring', 'Settings', 'Records']))
+  check('each group\'s tiles in the menu\'s order', same(g.map((x) => x.tiles.map((t) => t.key)), [['Welcome'], ['Interviews', 'Candidates'], ['Connections', 'Admin'], ['Tasks']]))
+  check('no groups at all: one group of everything', same(tileGroups(tilesOf([{ key: 'A' }, { key: 'B' }], [])).map((x) => [x.group, x.tiles.length]), [['', 2]]))
+  check('nothing: no groups', same(tileGroups(undefined), []))
 }
 
 const failed = results.filter(([, ok]) => !ok)

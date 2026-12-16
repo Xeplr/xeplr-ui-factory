@@ -1499,6 +1499,10 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-tiles { display: flex; flex-direction: column; gap: 10px; }
 .xeplr-factory-tiles-title { font-weight: 700; font-size: 1.05em; color: var(--xf-ink, #111827); }
 .xeplr-factory-tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+/* Tiles in groups (a menu item's `group`): each under a small heading, a gap between. */
+.xeplr-factory-tiles-group { display: flex; flex-direction: column; gap: 10px; }
+.xeplr-factory-tiles-group + .xeplr-factory-tiles-group { margin-top: 18px; }
+.xeplr-factory-tiles-group-title { margin: 0; font-size: .8em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--xf-muted); }
 /* Tiles with "＋ New" actions are steps with buttons, not icons: wider columns, filled across. */
 .xeplr-factory-tiles-grid:has(.xeplr-factory-tile--card) { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .xeplr-factory-tile {
