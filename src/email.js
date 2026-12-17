@@ -10,6 +10,8 @@
 //     preheader?: 'A little something for coming back',   ← the grey line after the subject in an inbox
 //     style?: { width, font, fontSize, color, linkColor, background, contentBackground, padding },
 //     blocks: [ { id, type, props } ]      ← top to bottom
+//     sample?: { firstName: 'Asha', … }    ← made-up values to design against: the preview
+//                                            and "Send a test" are filled with them (never sent)
 //   }
 //
 // ── WHY BLOCKS, NOT THE CANVAS ───────────────────────────────────────────
@@ -32,6 +34,10 @@
 // like that; nothing here knows about forms.
 
 import { safeHref } from './details.js'
+import { getAtPath } from './propertyPath.js'
+
+/** The largest sample a design may keep (an email's, a Slack or text message's). */
+export const MAX_SAMPLE_BYTES = 256 * 1024
 
 export const EMAIL_KIND = 'xeplr-email'
 export const EMAIL_VERSION = 1
@@ -668,9 +674,10 @@ export function copyBlock(doc, id) {
   return { doc: mapLists(doc, (list) => (list === at.list ? [...list.slice(0, at.index + 1), copy, ...list.slice(at.index + 1)] : list)), id: copy.id }
 }
 
-/** subject, preheader, name, description, or style.<key>. */
+/** subject, preheader, name, description, sample, or style.<key>. No sample (undefined) takes it away. */
 export function setEmailProperty(doc, key, value) {
   if (key.startsWith('style.')) return { ...doc, style: { ...(doc.style || {}), [key.slice(6)]: value } }
+  if (key === 'sample' && value === undefined) { const next = { ...doc }; delete next.sample; return next }
   return { ...doc, [key]: value }
 }
 
@@ -688,6 +695,10 @@ export function validateEmail(doc, blocks = EMAIL_BLOCKS) {
   if (typeof doc.subject !== 'string' || !doc.subject.trim()) err('subject', 'cannot be empty — it is what people see in their inbox')
   else if (doc.subject.length > MAX_SUBJECT) err('subject', `must be under ${MAX_SUBJECT} characters`)
   if (doc.preheader !== undefined && doc.preheader !== null && (typeof doc.preheader !== 'string' || doc.preheader.length > MAX_PREHEADER)) err('preheader', `must be text under ${MAX_PREHEADER} characters`)
+  if (doc.sample !== undefined) {
+    if (!doc.sample || typeof doc.sample !== 'object') err('sample', 'must be made-up values to design against: an object { … }')
+    else if (JSON.stringify(doc.sample).length > MAX_SAMPLE_BYTES) err('sample', `must be under ${MAX_SAMPLE_BYTES / 1024} KB`)
+  }
 
   const s = doc.style || {}
   if (s.width !== undefined && !(Number.isInteger(s.width) && s.width >= EMAIL_WIDTH_MIN && s.width <= EMAIL_WIDTH_MAX)) err('style.width', `must be ${EMAIL_WIDTH_MIN} to ${EMAIL_WIDTH_MAX} px`)
@@ -839,6 +850,30 @@ export function emailValues(doc) {
   })
   rowsOf(doc && doc.blocks)
   return found
+}
+
+/**
+ * The values to fill an email with for its SAMPLE: { name: value } for every
+ * {{value}} it uses (emailValues). One the sample holds is its value; one it
+ * does not is left showing as {{name}}, so the person designing still sees
+ * what is missing. A table of rows gets the sample's list, or none.
+ * For the designer's preview and "Send a test" only — a real send fills with
+ * the sender's values.
+ */
+export function sampleValues(doc, sample) {
+  const out = {}
+  const rows = new Set()
+  const rowsOf = (blocks) => (blocks || []).forEach((b) => {
+    if (b && b.type === 'rows' && b.props && typeof b.props.source === 'string') rows.add(b.props.source)
+    if (b && b.type === 'columns' && b.props && Array.isArray(b.props.columns)) b.props.columns.forEach((c) => rowsOf(c && c.blocks))
+  })
+  rowsOf(doc && doc.blocks)
+  emailValues(doc).forEach((name) => {
+    const v = sample && typeof sample === 'object' ? getAtPath(sample, name) : undefined
+    if (rows.has(name)) { if (Array.isArray(v)) out[name] = v; return }
+    out[name] = v === undefined || v === null || typeof v === 'object' ? `{{${name}}}` : v
+  })
+  return out
 }
 
 const unescapeAttr = (v) => v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')

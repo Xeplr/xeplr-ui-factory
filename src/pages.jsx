@@ -414,9 +414,9 @@ export function FlowDesigner(props) {
  * @param name    the template's name — what a workflow's "Send email" picks
  * @param values  [{ name, label? }] offered as you type {{ — default: the
  *                template's own, plus unsubscribeLink
- * @param onSendTest, design, urlKey — as <EmailBuilder>
+ * @param onSendTest, testTargets, samples, design, urlKey — as <EmailBuilder> (useEmailBuilder)
  */
-export function EmailDesignerPage({ api, name, values, onSendTest, urlKey, design, className, style }) {
+export function EmailDesignerPage({ api, name, values, onSendTest, testTargets, samples, urlKey, design, className, style }) {
   const [state, setState] = useState(null)   // { id, document, values }
   const [error, setError] = useState(null)
   const idRef = useRef(null)                 // the template's id once it is saved
@@ -444,6 +444,8 @@ export function EmailDesignerPage({ api, name, values, onSendTest, urlKey, desig
         idRef.current = saved.id
       }}
       onSendTest={onSendTest}
+      testTargets={testTargets}
+      samples={samples}
       urlKey={urlKey}
       design={design}
       className={className}

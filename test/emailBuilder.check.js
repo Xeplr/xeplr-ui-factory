@@ -12,7 +12,9 @@
 //   - a click on a block in the email selects it;
 //   - Phone draws it 375px wide; Save only once it is valid, and it is kept
 //     in the template store (EmailDesignerPage over createEmailApi) and opens again;
-//   - "Send me a test" gets the finished HTML; nothing logs an error.
+//   - the shared bar (DesignBar) and sample box: sample values fill the email in
+//     the middle at once; "Send a test" gets the finished HTML, filled with
+//     them; nothing logs an error.
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
@@ -96,10 +98,22 @@ try {
   await page.getByRole('button', { name: 'Email', exact: true }).click()
   check('it opens again as it was saved', (await frame.locator('h1').textContent()) === 'Hello {{firstName}}')
 
-  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send me a test' }).click()])
+  console.log('\nsample values')
+  await page.evaluate(() => {   // a click on the email's background: nothing selected → the email's own settings
+    const d = document.querySelector('iframe[title="The email"]').contentDocument
+    d.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+  const sampleBox = page.getByLabel('Sample values (to design with — never sent)')
+  check('nothing selected: the email\'s settings offer a sample box', await sampleBox.isVisible())
+  await sampleBox.fill('{ "firstName": "Asha" }')
+  await frame.getByText('Hello Asha').waitFor({ timeout: 3000 }).catch(() => {})
+  check('the email in the middle is filled with the sample at once', (await frame.locator('h1').textContent()) === 'Hello Asha')
+
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send a test' }).click()])
   await popup.waitForLoadState()
   const sent = await popup.content()
-  check('"Send me a test" gets the finished HTML — no designer marks in it', /Hello \{\{firstName\}\}/.test(sent) && !/data-block/.test(sent))
+  check('"Send a test" gets the finished HTML, filled with the sample — no designer marks in it', /Hello Asha/.test(sent) && !/data-block/.test(sent))
+  check('...and the bar says it went', await page.getByText('Test sent', { exact: true }).isVisible())
   check('nothing logged an error', errors.length === 0, errors.join(' | '))
 } finally {
   await browser.close()

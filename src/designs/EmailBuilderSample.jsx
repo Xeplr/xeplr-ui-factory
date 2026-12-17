@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import Palette from './Palette.jsx'
+import DesignBar, { SampleBox } from './DesignBar.jsx'
 import { Fields, ValueText, getPath } from './BlockFields.jsx'
 
-// The email designer, drawn: name, subject and save on top, blocks on the
+// The email designer, drawn: the message designers' bar (DesignBar: name,
+// status, problems, Send a test, Save) and the subject on top, blocks on the
 // left, the email itself in the middle (as a mail client will draw it, at a
 // desktop width or a phone's), the selected block's settings on the right —
 // or the email's own when nothing is selected. Presentation only: everything
@@ -13,74 +15,16 @@ import { Fields, ValueText, getPath } from './BlockFields.jsx'
 // selects it; links in it do not navigate. The frame runs no scripts
 // (sandbox without allow-scripts); this page writes the email into it.
 
-const STATUS = {
-  idle: '',
-  unsaved: 'Unsaved changes',
-  saving: 'Saving…',
-  saved: 'Saved',
-  invalid: 'Fix the problems to save',
-  error: 'Not saved'
-}
-
 const PHONE_WIDTH = 375
 
 export default function EmailBuilderSample({ ctrl, className, style }) {
   const { document: doc } = ctrl
-  const problems = ctrl.validation.errors
-
-  // Closing the tab with unsaved work: the browser's own question, only then.
-  useEffect(() => {
-    if (!ctrl.dirty) return undefined
-    function ask(e) { e.preventDefault(); e.returnValue = '' }
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [ctrl.dirty])
 
   const firstProblemBlock = Object.keys(ctrl.errorsByBlock).find((k) => k !== '_email')
 
   return (
     <div className={'xeplr-factory-builder xeplr-factory-email-builder' + (className ? ' ' + className : '')} style={style}>
-      <header className="xeplr-factory-bar">
-        <input
-          className="xeplr-factory-name"
-          value={doc.name || ''}
-          onChange={(e) => ctrl.setEmail('name', e.target.value)}
-          placeholder="Email name, e.g. Win-back, first mail"
-          aria-label="Email name"
-        />
-        <div className={`xeplr-factory-bar-status xeplr-factory-bar-status--${ctrl.status}`} role="status" aria-live="polite">
-          {ctrl.status === 'error' ? `Not saved — ${ctrl.saveError}` : STATUS[ctrl.status]}
-        </div>
-        {problems.length > 0 && (
-          <button
-            type="button"
-            className="xeplr-factory-problems"
-            title={problems.map((x) => x.message).join('\n')}
-            onClick={() => ctrl.select(firstProblemBlock || null)}
-          >
-            {problems.length} problem{problems.length === 1 ? '' : 's'}
-          </button>
-        )}
-        {ctrl.testResult && (
-          <span className={ctrl.testResult.ok ? 'xeplr-factory-email-test-ok' : 'xeplr-factory-email-test-error'} role="status">{ctrl.testResult.message}</span>
-        )}
-        {ctrl.canSendTest && (
-          <button type="button" className="xeplr-factory-secondary" onClick={ctrl.sendTest} disabled={ctrl.testing || !ctrl.validation.ok} title={ctrl.validation.ok ? 'Send this email to yourself' : 'Fix the problems first'}>
-            {ctrl.testing ? 'Sending…' : 'Send me a test'}
-          </button>
-        )}
-        {(ctrl.dirty || ctrl.status === 'error') && (
-          <button
-            type="button"
-            className="xeplr-factory-primary"
-            onClick={ctrl.save}
-            disabled={ctrl.saving || !ctrl.validation.ok}
-            title={ctrl.validation.ok ? 'Save this email' : 'Fix the problems first'}
-          >
-            {ctrl.status === 'error' ? 'Try saving again' : ctrl.saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-      </header>
+      <DesignBar ctrl={ctrl} placeholder="Email name, e.g. Win-back, first mail" onProblems={() => ctrl.select(firstProblemBlock || null)} />
 
       <div className="xeplr-factory-email-lines">
         <label className="xeplr-factory-email-line">
@@ -116,6 +60,7 @@ export default function EmailBuilderSample({ ctrl, className, style }) {
             width={ctrl.view === 'phone' ? PHONE_WIDTH : null}
             onSelect={ctrl.select}
           />
+          {ctrl.preview.sampleProblem && <div className="xeplr-factory-prop-error" role="alert">The sample: {ctrl.preview.sampleProblem}</div>}
           {!doc.blocks.length && <p className="xeplr-factory-email-empty">Add a block from the left to start — a heading, some text, a button.</p>}
         </section>
 
@@ -181,7 +126,9 @@ function EmailPanel({ ctrl }) {
       <aside className="xeplr-factory-panel" aria-label="Email settings">
         <header className="xeplr-factory-panel-head"><span className="xeplr-factory-panel-type">Email</span></header>
         <p className="xeplr-factory-prop-help">Click a block in the email to change it. These apply to the whole email.</p>
-        <Fields fields={ctrl.settings} idBase="email" valueOf={(path) => getPath(ctrl.document, path)} errors={errs} values={ctrl.values} skip={['subject', 'preheader']} onChange={(path, v) => ctrl.setEmail(path, v)} />
+        <Fields fields={ctrl.settings} idBase="email" valueOf={(path) => getPath(ctrl.document, path)} errors={errs.filter((e) => e.field !== 'sample')} values={ctrl.values} skip={['subject', 'preheader']} onChange={(path, v) => ctrl.setEmail(path, v)} />
+        <SampleBox ctrl={ctrl} id="xf-email-sample" label="Sample values (to design with — never sent)" placeholder='{ "firstName": "Asha", "projectName": "Sea-view house" }' help="The email in the middle and Send a test are filled with these. Type {{ in any words to put one in." />
+        {errs.filter((e) => e.field === 'sample').map((e, i) => <div key={i} className="xeplr-factory-prop-error">Sample {e.message}</div>)}
       </aside>
     )
   }
