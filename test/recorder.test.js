@@ -10,7 +10,8 @@ import {
   validateDocument, createScreen, addControl, setNodeProperty, CONTROLS, nodeFunctions,
   recorderSettings, questionsOf, sessionSeconds, environmentProblems, cameraProblem, pickMimeType,
   initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_DEFAULTS, THINK_SECONDS, ANSWER_SECONDS,
-  cameraConstraints, recordingOptions, VIDEO_HEIGHT, VIDEO_BITS, UPLOAD_LINK_EVENT, uploadLinkOf, sendsWhole
+  cameraConstraints, recordingOptions, VIDEO_HEIGHT, VIDEO_BITS, UPLOAD_LINK_EVENT, uploadLinkOf, sendsWhole,
+  UPLOAD_RETRY_SECONDS, keepsUnsent
 } from '../src/model.js'
 import { useRecorder } from '../src/useRecorder.js'
 import { useFactoryScreen } from '../src/useFactoryScreen.js'
@@ -428,6 +429,88 @@ async function finishSession(m, b) {
   await act(async () => { r3 = create(createElement(Probe, { use: () => useFactoryScreen({ document: doc, recording: own, uploadLink }), out })) })
   check('...and a host that brings its own uploadLink keeps it', out.current.recorderFor(node) === own)
   await act(async () => { r.unmount(); r2.unmount(); r3.unmount() })
+}
+
+console.log('\nkept until sent: uploadRetrySeconds, resendLabel')
+{
+  check('off by default: one try, as before', RECORDER_DEFAULTS.uploadRetrySeconds === 0 && recorderSettings({}).uploadRetrySeconds === 0 && !keepsUnsent(recorderSettings({ uploadFrom: 'f' })))
+  check('the button reads "Save and send" unless the screen says otherwise', recorderSettings({}).resendLabel === 'Save and send' && recorderSettings({ resendLabel: 'Send again' }).resendLabel === 'Send again')
+  check('kept only with uploadFrom AND seconds', keepsUnsent(recorderSettings({ uploadFrom: 'f', uploadRetrySeconds: 180 })) && !keepsUnsent(recorderSettings({ uploadRetrySeconds: 180 })))
+  check('a screen may say 180 seconds', errs(screenWith({ uploadFrom: 'f', uploadRetrySeconds: 180, resendLabel: 'Save and send' })).length === 0, errs(screenWith({ uploadFrom: 'f', uploadRetrySeconds: 180 })).join('; '))
+  check('out of range or not whole: refused, and the settings fall back', errs(screenWith({ uploadRetrySeconds: UPLOAD_RETRY_SECONDS.max + 1 })).some((e) => /uploadRetrySeconds/.test(e)) && errs(screenWith({ uploadRetrySeconds: 1.5 })).some((e) => /uploadRetrySeconds/.test(e)) && recorderSettings({ uploadRetrySeconds: -3 }).uploadRetrySeconds === 0)
+  check('a button text that is not text: refused', errs(screenWith({ resendLabel: 5 })).some((e) => /resendLabel/.test(e)))
+  check('the designer offers both', ['props.uploadRetrySeconds', 'props.resendLabel'].every((path) => CONTROLS.recorder.properties.some((g) => g.fields.some((f) => f.path === path))) && CONTROLS.recorder.props.includes('uploadRetrySeconds') && CONTROLS.recorder.props.includes('resendLabel'))
+  const fin = { ...initialSession([{ id: 'q', text: 'Q', thinkSeconds: 0, answerSeconds: 60 }]), phase: 'finishing', endedBy: 'completed' }
+  const uns = sessionStep(fin, { type: 'unsent', error: 'The video could not be sent: 403' })
+  check('step: finishing → unsent, with why', uns.phase === 'unsent' && /403/.test(uns.error))
+  check('step: unsent → done once sent', sessionStep(uns, { type: 'finished' }).phase === 'done')
+  check('step: unsent only from finishing or unsent', sessionStep({ ...fin, phase: 'answer' }, { type: 'unsent' }).phase === 'answer')
+}
+
+/** A storage whose answers are given in turn (the last repeats). */
+function storageSaying(...statuses) {
+  const puts = []
+  let i = 0
+  const s = { puts, fetch: async (url, init) => { const status = statuses[Math.min(i++, statuses.length - 1)]; puts.push({ url, size: init.body.size, status }); return { ok: status < 400, status } } }
+  s.from = (...next) => { statuses.splice(0, statuses.length, ...next); i = 0 }
+  return s
+}
+function keptHost(b) {
+  const { host, calls } = fakeHost([{ id: 'q1', text: 'One', thinkSeconds: 0, answerSeconds: 60 }])
+  let n = 0
+  calls.links = 0
+  host.uploadLink = async () => { calls.links++; n++; return { url: 'https://bucket.s3.amazonaws.com/iv/asha.webm?try=' + n, key: 'iv/asha.webm' } }
+  b.env.sleep = async (ms) => { calls.slept = (calls.slept || 0) + ms; b.advance(ms) }
+  return { host, calls }
+}
+async function settle(m, until) {
+  for (let i = 0; i < 60 && !until(m.out.current.phase); i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+}
+{
+  // The storage refuses twice, then takes it — within the seconds.
+  const b = fakeBrowser()
+  const s3 = storageSaying(503, 500, 200)
+  Object.assign(b.env, { Blob: FakeBlob, fetch: s3.fetch })
+  const { host, calls } = keptHost(b)
+  const m = await mount(b, host, { uploadFrom: 'interviewUploadLink', uploadRetrySeconds: 180 })
+  await act(async () => { await m.out.current.begin() })
+  await act(async () => { b.recorders[0].emit(100); b.recorders[0].emit(120) })
+  await act(async () => { m.out.current.next() })
+  await settle(m, (p) => p === 'done' || p === 'unsent' || p === 'failed')
+  check('refused, then tried again by itself — a new link each time — until it went', s3.puts.length === 3 && calls.links === 3 && new Set(s3.puts.map((x) => x.url)).size === 3, JSON.stringify(s3.puts))
+  check('...the same whole video each time', s3.puts.every((x) => x.size === 227), JSON.stringify(s3.puts))
+  check('...the host told once, with where it went', calls.finish.length === 1 && calls.finish[0].uploaded && calls.finish[0].uploaded.key === 'iv/asha.webm' && calls.finish[0].endedBy === 'completed', JSON.stringify(calls.finish))
+  check('...nothing logged as failed, nothing through sendChunk, done', !calls.logs.some((e) => e.kind === 'upload-failed') && calls.chunks.length === 0 && m.out.current.phase === 'done')
+  await m.unmount()
+}
+{
+  // The storage keeps refusing: tried for the seconds, then the button; the host waits.
+  const b = fakeBrowser()
+  const s3 = storageSaying(403)
+  Object.assign(b.env, { Blob: FakeBlob, fetch: s3.fetch })
+  const { host, calls } = keptHost(b)
+  const m = await mount(b, host, { uploadFrom: 'interviewUploadLink', uploadRetrySeconds: 180, resendLabel: 'Save and send' })
+  await act(async () => { await m.out.current.begin() })
+  await act(async () => { b.recorders[0].emit(100) })
+  await act(async () => { m.out.current.next() })
+  await settle(m, (p) => p === 'unsent' || p === 'done' || p === 'failed')
+  check('after the seconds: unsent — kept on the page, not failed', m.out.current.phase === 'unsent' && /could not be sent/.test(m.out.current.error), m.out.current.phase + ' ' + m.out.current.error)
+  check('...it kept trying for those seconds, not longer', calls.slept >= 180000 && calls.slept < 200000 && s3.puts.length > 3, calls.slept + ' ms, ' + s3.puts.length + ' tries')
+  check('...the host NOT told the session ended — the app keeps it open', calls.finish.length === 0, JSON.stringify(calls.finish))
+  check('...logged once as upload-failed, with how many tries', calls.logs.filter((e) => e.kind === 'upload-failed').length === 1 && calls.logs.find((e) => e.kind === 'upload-failed').detail.tries === s3.puts.length)
+  check('...closing the page asks first', b.env.window.count('beforeunload') === 1)
+  check('...nothing went through the server', calls.chunks.length === 0)
+  const before = s3.puts.length
+  await act(async () => { await m.out.current.resend() })
+  check('Save and send, storage still refusing: one more try, still unsent, still kept', s3.puts.length === before + 1 && m.out.current.phase === 'unsent' && calls.finish.length === 0)
+  check('...the press is logged', calls.logs.some((e) => e.kind === 'resent' && e.detail.ok === false))
+  s3.from(200)
+  await act(async () => { await m.out.current.resend() })
+  await settle(m, (p) => p === 'done' || p === 'failed')
+  check('Save and send, storage taking it: sent, the host told with where it went, done', m.out.current.phase === 'done' && calls.finish.length === 1 && calls.finish[0].uploaded.key === 'iv/asha.webm', m.out.current.phase + ' ' + JSON.stringify(calls.finish))
+  check('...the page may be closed now', b.env.window.count('beforeunload') === 0)
+  check('...the press logged as ok', calls.logs.some((e) => e.kind === 'resent' && e.detail.ok === true))
+  await m.unmount()
 }
 
 const failed = results.filter(([, ok]) => !ok)

@@ -79,6 +79,41 @@ try {
   const rec = await page.evaluate(() => window.__recorded)
   check('finished: the video was sent, each question logged', rec.finished && rec.finished.endedBy === 'completed' && rec.chunks > 0 && rec.bytes > 0 && ['q1', 'q2', 'q3'].every((q) => rec.log.some((l) => l === 'question:' + q)), JSON.stringify({ finished: rec.finished, chunks: rec.chunks, log: rec.log }))
   check('nothing logged an error', errors.length === 0, errors.join(' | '))
+
+  console.log('\nstraight to storage, refused: kept, then Save and send')
+  for (const view of [{ name: 'desktop', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+    const p2 = await context.newPage()
+    await p2.setViewportSize({ width: view.width, height: view.height })
+    let storageOk = false
+    const puts = []
+    await p2.route('**/storage/**', (route) => { puts.push(route.request().method()); route.fulfill({ status: storageOk ? 200 : 403, body: '' }) })
+    await p2.goto(base + '?full=0&upload=1&retry=4', { waitUntil: 'networkidle' })
+    await p2.getByRole('button', { name: 'Start' }).click()
+    await p2.locator('.xeplr-factory-recorder-qmain').waitFor({ timeout: 10000 })
+    for (const label of ['Next question →', 'Next question →', 'Finish']) await p2.getByRole('button', { name: label }).click()
+    const button = p2.getByRole('button', { name: 'Save and send' })
+    const t0 = Date.now()
+    await button.waitFor({ timeout: 20000 }).catch(() => {})
+    const waited = (Date.now() - t0) / 1000
+    const shown = await button.count()
+    check(view.name + ': refused — tried again by itself, then "Save and send" on the same page (after about 4 s)', shown === 1 && puts.length > 1 && waited >= 3, waited + ' s, ' + puts.length + ' tries')
+    const looks = await p2.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Save and send').getBoundingClientRect()
+      return { text: document.querySelector('.xeplr-factory-recorder-unsent').textContent, h: b.height, w: b.width, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 }
+    })
+    check(view.name + ': says the video is kept and not sent yet; button 44px tall; nothing scrolls sideways', /not been sent yet/.test(looks.text) && /kept on this page/.test(looks.text) && looks.h >= 44 && !looks.sideways, JSON.stringify(looks))
+    await p2.screenshot({ path: root + 'coverage/unsent-' + view.name + '.png' })
+    const r0 = await p2.evaluate(() => window.__recorded.finished)
+    check(view.name + ': the host not told the session ended while unsent', r0 === null)
+    storageOk = true
+    await button.click()
+    await p2.waitForFunction(() => window.__recorded.finished, null, { timeout: 10000 }).catch(() => {})
+    const done = await p2.evaluate(() => ({ finished: window.__recorded.finished, text: document.querySelector('.xeplr-factory-recorder-done')?.textContent || '' }))
+    check(view.name + ': Save and send — sent, the host told where it went, the thank-you shown', done.finished && done.finished.uploaded && done.finished.uploaded.key === 'interview.webm' && /Thank you/.test(done.text), JSON.stringify(done))
+    await p2.screenshot({ path: root + 'coverage/sent-' + view.name + '.png' })
+    await p2.close()
+  }
+  check('still nothing logged an error', errors.length === 0, errors.join(' | '))
 } finally {
   await browser.close()
   await server.close()

@@ -23,7 +23,7 @@ import { feedProblems, FEED_EVENT } from './feed.js'
 import { detailsProblems, DETAILS_EVENT } from './details.js'
 import { EMAIL_KIND, validateEmail } from './email.js'
 import { BUTTON_VARIANTS, COLUMN_DISPLAYS, LIST_LAYOUTS, BADGE_TONES, COLUMN_ICONS, CONDITION_OPERATORS, ASK_FIELD_TYPES, ROW_FIELD_TYPES, MAX_ASK_ROWS, NOTE_INPUT, FILES_INPUT, isAskDayLimit } from './buttons.js'
-import { LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, VIDEO_HEIGHT, VIDEO_BITS, UPLOAD_LINK_EVENT } from './recorder.js'
+import { LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, VIDEO_HEIGHT, VIDEO_BITS, UPLOAD_LINK_EVENT, UPLOAD_RETRY_SECONDS } from './recorder.js'
 
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const TABLE_NAME = /^[A-Za-z_][A-Za-z0-9_.$-]*$/
@@ -238,7 +238,7 @@ export function validateDocument(doc, controls = CONTROLS) {
 
 /** A recorder: what it may say (recorder.js), and one to a screen — two would ask for the camera twice. */
 function checkRecorder(props, doc, node, at, err) {
-  ;['title', 'intro', 'startLabel', 'doneText'].forEach((k) => {
+  ;['title', 'intro', 'startLabel', 'doneText', 'resendLabel'].forEach((k) => {
     if (props[k] !== undefined && typeof props[k] !== 'string') err(`${at}.props.${k}`, 'must be a string')
   })
   ;['microphone', 'singleScreen', 'fullScreen'].forEach((k) => {
@@ -259,6 +259,9 @@ function checkRecorder(props, doc, node, at, err) {
   }
   if (props.uploadFrom !== undefined && props.uploadFrom !== null && props.uploadFrom !== '' && !(typeof props.uploadFrom === 'string' && FUNCTION_NAME.test(props.uploadFrom))) {
     err(`${at}.props.uploadFrom`, `must be the name of a registered function (event "${UPLOAD_LINK_EVENT}") that makes the signed link the video is sent to, e.g. "interviewUploadLink"`)
+  }
+  if (props.uploadRetrySeconds !== undefined && props.uploadRetrySeconds !== null && !(Number.isInteger(props.uploadRetrySeconds) && props.uploadRetrySeconds >= UPLOAD_RETRY_SECONDS.min && props.uploadRetrySeconds <= UPLOAD_RETRY_SECONDS.max)) {
+    err(`${at}.props.uploadRetrySeconds`, `must be a whole number of seconds from ${UPLOAD_RETRY_SECONDS.min} to ${UPLOAD_RETRY_SECONDS.max} (180 is 3 minutes)`)
   }
   const first = (doc.nodes || []).findIndex((n) => n && n.type === 'recorder')
   if (first !== -1 && doc.nodes[first] !== node) err(`${at}.type`, `a screen holds one recorder — nodes[${first}] is already one`)

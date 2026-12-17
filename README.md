@@ -1221,6 +1221,28 @@ interview, a spoken exam. Palette: **Data → Recorder**.
   it is logged (`upload-failed`), `finish` is told without `uploaded`, and the
   session ends saying the video could not be sent — it is not sent anywhere
   else. The bucket's CORS must allow a PUT from the app's address.
+- **Kept until sent** (`uploadRetrySeconds`, with `uploadFrom`), so a video
+  the storage did not take is not lost. The recorder keeps it in the page and
+  sends it again by itself — a new link each time, after 1, 2, 5, 10, 20 s,
+  then every 20 s — for that many seconds. If it still has not gone, the page
+  says so and shows a button (`resendLabel`, default "Save and send") that
+  sends the same video to the same storage again, as often as it is pressed.
+  `finish` is called only once the storage has the video, so the app keeps
+  the session open meanwhile, and the page asks before it is closed. Still
+  only to storage, never through the server:
+
+  ```json
+  { "type": "recorder", "props": { "uploadFrom": "interviewUploadLink", "uploadRetrySeconds": 180, "resendLabel": "Save and send" } }
+  ```
+
+  | setting | default | what happens |
+  |---|---|---|
+  | `uploadRetrySeconds` | `0` | `0`: one try, as above. `1`–`1800`: tried again by itself that long, then the button |
+  | `resendLabel` | `"Save and send"` | the button's words |
+
+  Logged: `upload-failed` once when the seconds run out (`detail.tries`), and
+  `resent` for each press (`detail.ok`). The video lives in the page: if the
+  person closes it anyway, it is gone.
   Pair it with `videoBitsPerSecond`: the video is then small and in one piece
   where it is kept.
 

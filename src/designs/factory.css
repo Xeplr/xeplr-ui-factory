@@ -1756,6 +1756,8 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 }
 .xeplr-factory-recorder-overlay p { max-width: 460px; margin: 0; line-height: 1.5; }
 .xeplr-factory-recorder-sending, .xeplr-factory-recorder-done { display: flex; flex-direction: column; gap: 8px; padding: 24px 0; }
+.xeplr-factory-recorder-unsent > button { align-self: flex-start; min-height: 44px; margin-top: 4px; }
+@media (max-width: 640px) { .xeplr-factory-recorder-unsent > button { align-self: stretch; } }
 .xeplr-factory-recorder-done p { margin: 0; font-size: 1.15em; line-height: 1.5; }
 .xeplr-factory-recorder-ended { margin: 0; color: var(--xf-warn); }
 
