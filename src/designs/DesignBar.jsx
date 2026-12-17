@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-// The message designers' bar (Slack, text): the design's name, whether it is
+// The message designers' bar (email, Slack, text): the design's name, whether it is
 // saved, its problems, where a test goes, "Send a test" and Save. Asks before
 // the page is left with changes not saved. Presentation only: everything
 // comes from the designer's controller (`ctrl`).
@@ -15,7 +15,7 @@ const STATUS = {
 }
 
 /**
- * @prop ctrl         useSlackBuilder / useTextBuilder
+ * @prop ctrl         useEmailBuilder / useSlackBuilder / useTextBuilder
  * @prop placeholder  the name box's
  * @prop onProblems   () → void, the problems button (e.g. select the first bad block)
  */
@@ -77,18 +77,18 @@ export default function DesignBar({ ctrl, placeholder = 'Message name, e.g. Ship
 }
 
 /** The sample: JSON typed in — and, with `offerCalls`, a call a sender made. */
-export function SampleBox({ ctrl, id, offerCalls = true }) {
+export function SampleBox({ ctrl, id, offerCalls = true, label = 'Sample (what the sender posts)', placeholder = '{ "order_id": "SR-1042", "amount": 1499 }', help = 'Type {{ in any words to put one of its values in.' }) {
   return (
     <div className="xeplr-factory-prop">
-      <label className="xeplr-factory-prop-label" htmlFor={id}>Sample (what the sender posts)</label>
+      <label className="xeplr-factory-prop-label" htmlFor={id}>{label}</label>
       {offerCalls && ctrl.samples.length > 0 && (
         <select className="xeplr-factory-prop-input" value="" onChange={(e) => { if (e.target.value) ctrl.useSample(e.target.value) }} aria-label="Use a call a sender made">
           <option value="">Use a call a sender made…</option>
           {ctrl.samples.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
       )}
-      <textarea id={id} className="xeplr-factory-prop-input xeplr-factory-slack-sample" rows={14} spellCheck={false} value={ctrl.sampleText} onChange={(e) => ctrl.setSampleText(e.target.value)} placeholder='{ "order_id": "SR-1042", "amount": 1499 }' />
-      <div className="xeplr-factory-prop-help">Type {'{{'} in any words to put one of its values in.</div>
+      <textarea id={id} className="xeplr-factory-prop-input xeplr-factory-slack-sample" rows={14} spellCheck={false} value={ctrl.sampleText} onChange={(e) => ctrl.setSampleText(e.target.value)} placeholder={placeholder} />
+      <div className="xeplr-factory-prop-help">{help}</div>
       {ctrl.sampleError && <div className="xeplr-factory-prop-error">{ctrl.sampleError}</div>}
     </div>
   )

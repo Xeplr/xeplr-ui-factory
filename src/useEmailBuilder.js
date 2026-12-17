@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import {
   EMAIL_BLOCKS, EMAIL_SETTINGS, createEmail, findBlock, addBlock as addTo, setBlockProps, setColumnCount, moveBlock as moveIn,
-  removeBlock, copyBlock, setEmailProperty, validateEmail, emailErrorsByBlock, emailHtml, emailBlockGroups
+  removeBlock, copyBlock, setEmailProperty, validateEmail, emailErrorsByBlock, emailHtml, emailBlockGroups, fillEmail, sampleValues
 } from './email.js'
+import { samplePaths } from './slack.js'
 import { getAtPath } from './propertyPath.js'
 import { useUrlSelection, useUrlTab } from './useUrlPlaces.js'
 import { useDocumentDraft } from './useDocumentDraft.js'
+import { useDesignSample, useDesignTest } from './useDesignParts.js'
 
 // The email designer's controller: the email being made, which block is
 // selected, and every change the designer can make. No JSX —
@@ -13,23 +15,32 @@ import { useDocumentDraft } from './useDocumentDraft.js'
 // this hook directly.
 //
 // STORAGE IS THE HOST'S, as in useFactoryBuilder: the draft, Save and its
-// status are useDocumentDraft's (shared with the Slack designer) — only a
-// valid email is saved, and nothing saves itself.
+// status are useDocumentDraft's; the sample and "Send a test" are
+// useDesignParts' — the same parts as the Slack and text designers, so a
+// host learns one designer. Only a valid email is saved; nothing saves itself.
+//
+// THE SAMPLE: made-up values ({ firstName: 'Asha' }) kept on the email. The
+// preview and the test are filled with them (sampleValues: a value the
+// sample lacks stays showing as {{name}}); without one they show {{values}}.
 
 /**
  * @param document    the email to edit; omitted → a new empty one
  * @param name        a new email's name (when no document)
  * @param onSave      async (document) → void, from Save; only a valid email
  * @param onChange    (document) → void, every edit
- * @param onSendTest  async (document, { subject, html, text }) → void; omitted → no "Send me a test"
- * @param values      [{ name, label? }] — the {{values}} the host fills at send time, offered as you type {{
+ * @param onSendTest  async (document, { subject, preheader, html, text }, target) → void; omitted → no
+ *                    "Send a test". The message is filled with the sample.
+ * @param testTargets [{ id, label }] — where a test may go; omitted → the host decides (usually the
+ *                    person designing), and no choice is shown
+ * @param samples     [{ id, label, payload }] — real values to design against, offered in one click
+ * @param values      [{ name, label?, list? }] — the {{values}} the host fills at send time, offered as
+ *                    you type {{ (the sample's own are offered too)
  * @param blocks      the block registry (default: the built-ins; withBlocks adds a host's)
  * @param urlKey      where the selected block and Desktop/Phone live in the URL
  *                    (`<urlKey>Selected`, `<urlKey>Tab`). Omitted → kept in memory.
  */
-export function useEmailBuilder({ document: given, name, onSave, onChange, onSendTest, values = [], blocks = EMAIL_BLOCKS, urlKey } = {}) {
-  const [testing, setTesting] = useState(false)
-  const [testResult, setTestResult] = useState(null)
+export function useEmailBuilder({ document: given, name, onSave, onChange, onSendTest, testTargets = null, samples = [], values = [], blocks = EMAIL_BLOCKS, urlKey } = {}) {
+  const clearTest = useRef(null)
   const validate = useCallback((d) => validateEmail(d, blocks), [blocks])
   const { doc, docRef, update, dirty, saving, saveError, savedAt, save, statusOf } = useDocumentDraft({
     given,
@@ -37,8 +48,16 @@ export function useEmailBuilder({ document: given, name, onSave, onChange, onSen
     validate,
     onSave,
     onChange,
-    onEdit: () => setTestResult(null)
+    onEdit: () => clearTest.current?.()
   })
+  const test = useDesignTest({
+    docRef,
+    isValid: (d) => validateEmail(d, blocks).ok,
+    fill: (d) => fillEmail(emailHtml(d, { blocks }), sampleValues(d, d.sample)),
+    onSendTest,
+    testTargets
+  })
+  clearTest.current = test.clearTestResult
 
   // ── selection: one block, named in the URL ─────────────────────────────
   const [selectedId, select] = useUrlSelection(urlKey)
@@ -76,6 +95,7 @@ export function useEmailBuilder({ document: given, name, onSave, onChange, onSen
   }), [update])
 
   const setEmail = useCallback((path, value) => update((d) => setEmailProperty(d, path, value === '' ? undefined : value)), [update])
+  const sample = useDesignSample({ given, initial: doc.sample, samples, setSample: (v) => update((d) => setEmailProperty(d, 'sample', v)) })
   const moveBlock = useCallback((id, delta) => update((d) => moveIn(d, id, delta)), [update])
   const remove = useCallback((id) => {
     update((d) => removeBlock(d, id))
@@ -96,35 +116,31 @@ export function useEmailBuilder({ document: given, name, onSave, onChange, onSen
   // ── checks, preview ────────────────────────────────────────────────────
   const validation = useMemo(() => validateEmail(doc, blocks), [doc, blocks])
   const errorsByBlock = useMemo(() => emailErrorsByBlock(doc, validation.errors), [doc, validation])
-  const preview = useMemo(() => emailHtml(doc, { blocks, draft: true }), [doc, blocks])
+  /** The draft, filled with the sample when there is one. A sample value that cannot go in an email is said, not drawn. */
+  const preview = useMemo(() => {
+    const drawn = emailHtml(doc, { blocks, draft: true })
+    if (doc.sample === undefined) return drawn
+    try { return fillEmail(drawn, sampleValues(doc, doc.sample)) } catch (err) { return { ...drawn, sampleProblem: err.message } }
+  }, [doc, blocks])
   const groups = useMemo(() => emailBlockGroups(blocks), [blocks])
-
-  // ── a test to the person designing it ──────────────────────────────────
-  const onSendTestRef = useRef(onSendTest); onSendTestRef.current = onSendTest
-  const sendTest = useCallback(async () => {
-    const current = docRef.current
-    if (!onSendTestRef.current || !validateEmail(current, blocks).ok) return
-    setTesting(true)
-    setTestResult(null)
-    try {
-      await onSendTestRef.current(current, emailHtml(current, { blocks }))
-      setTestResult({ ok: true, message: 'Test sent' })
-    } catch (err) {
-      setTestResult({ ok: false, message: err.message || 'Could not send the test' })
-    } finally {
-      setTesting(false)
-    }
-  }, [blocks])
-
-  const status = statusOf(validation.ok)
+  /** The host's values, then the sample's (its lists marked, for a table of rows). */
+  const offered = useMemo(() => {
+    const out = [...values]
+    samplePaths(doc.sample).filter((p) => !p.of).forEach((p) => {
+      if (!out.some((v) => v.name === p.path)) out.push({ name: p.path, label: p.value, ...(p.list ? { list: true } : {}) })
+    })
+    return out
+  }, [values, doc.sample])
 
   return {
-    document: doc, blocks, groups, settings: EMAIL_SETTINGS, values,
+    document: doc, blocks, groups, settings: EMAIL_SETTINGS, values: offered,
     selected, selectedBlock, selectedDef: selectedBlock ? blocks[selectedBlock.type] || null : null, select,
     view, setView,
-    addBlock, setProperty, setEmail, moveBlock, remove, copy, valueOf,
+    addBlock, setProperty, setEmail, setMessage: setEmail, moveBlock, remove, copy, valueOf,
+    sampleText: sample.sampleText, sampleError: sample.sampleError, setSampleText: sample.setSampleText, samples: sample.samples, useSample: sample.useSample,
     validation, errorsByBlock, preview,
-    dirty, saving, saveError, savedAt, status, save,
-    canSendTest: Boolean(onSendTest), sendTest, testing, testResult
+    dirty, saving, saveError, savedAt, status: statusOf(validation.ok), save,
+    canSendTest: test.canSendTest, sendTest: test.sendTest, testing: test.testing, testResult: test.testResult,
+    testTargets: test.testTargets, testTarget: test.testTarget, setTestTarget: test.setTestTarget
   }
 }

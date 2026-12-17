@@ -28,7 +28,7 @@
 // message is refused (SLACK_BAD_VALUE).
 
 import { safeHref } from './details.js'
-import { addBlock as addAny, setBlockProps, moveBlock, removeBlock, copyBlock, findBlock } from './email.js'
+import { addBlock as addAny, setBlockProps, moveBlock, removeBlock, copyBlock, findBlock, MAX_SAMPLE_BYTES } from './email.js'
 import { conditionMet } from './buttons.js'
 import { getAtPath } from './propertyPath.js'
 
@@ -47,7 +47,7 @@ export const MAX_LIST_ITEMS = 50
 export const MAX_TABLE_ROWS = 98
 export const MAX_TABLE_COLUMNS = 20
 export const MAX_TABLE_CHARS = 10000
-export const MAX_SAMPLE_BYTES = 256 * 1024
+export { MAX_SAMPLE_BYTES } from './email.js'
 
 const SLACK_ID = /^[A-Za-z0-9_-]+$/
 const COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i

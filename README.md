@@ -2095,10 +2095,19 @@ import { EmailBuilder } from '@xeplr/ui-factory'
   document={email}                                   // omitted → a new one
   values={[{ name: 'firstName', label: 'Customer\'s first name' }]}
   onSave={async (doc) => api.saveEmail(doc)}         // only a valid email
-  onSendTest={async (doc, { subject, html, text }) => api.sendTest(…)}   // optional
+  onSendTest={async (doc, { subject, html, text }, target) => api.sendTest(…)}   // optional: filled with the sample
+  testTargets={[{ id: 'me', label: 'Me' }, { id: 'client', label: 'A client' }]} // optional: where a test may go
+  samples={[{ id: 'call1', label: 'Kitchen layout, v2', payload: { firstName: 'Ravi' } }]} // optional: real values, one click
   urlKey="email"                                     // the selected block + Desktop/Phone in the URL
 />
 ```
+
+**One designer, three kinds of message.** The email, Slack and text designers
+are built from the same parts: the draft and Save (`useDocumentDraft`), the
+bar — name, status, problems, where a test goes, **Send a test**, Save
+(`DesignBar`) — and the sample with the test (`useDesignParts`). A host
+learns one designer and gets all three; a new kind of message is its document
+and its preview, nothing else.
 
 - **Left:** the blocks. A click adds one after the selected block (inside its
   column, when it is in one) or at the end, and opens its settings.
@@ -2108,10 +2117,21 @@ import { EmailBuilder } from '@xeplr/ui-factory'
   still needs; an empty column says so.
 - **Right:** the selected block's settings (its `properties`), with ↑ ↓,
   Copy and Delete; a columns block adds blocks into each column. With
-  nothing selected, the email's own: width, font, colours, space.
-- **Top:** the name, **Subject** and **Preview line**, problems, **Send me a
-  test** (only with `onSendTest`) and **Save** — nothing saves itself, as in
-  the form designer.
+  nothing selected, the email's own: width, font, colours, space — and the
+  **sample values**.
+- **Top:** the name, **Subject** and **Preview line**, problems, where the
+  test goes (only with `testTargets`), **Send a test** (only with
+  `onSendTest`) and **Save** — nothing saves itself, as in the form designer.
+- **Sample values:** made-up values to design with (`{ "firstName": "Asha" }`,
+  or a real one from `samples`), kept on the email as `sample`. The email in
+  the middle and the test are filled with them (`sampleValues(doc, sample)` +
+  `fillEmail`); a value the sample does not hold stays showing as
+  `{{name}}`, so what is missing is visible. A real send never uses the
+  sample — the sender's values fill it. A sample link that cannot go in an
+  email (`javascript:`) is said over the email, and the test is refused.
+- **Existing hosts:** `onSendTest(doc, { subject, html, text })` is called as
+  before (now filled with the sample, and a third `target` argument when
+  `testTargets` is given); the button reads **Send a test**.
 - **`{{values}}`:** typing `{{` in the subject or any words offers `values`
   in the box; Enter puts one in. Nobody has to know about `{{`: under each
   box, **＋ Insert a value** (shown when the host gives `values`) puts `{{` at
@@ -2131,7 +2151,8 @@ const emails = createEmailApi({ fetch: authFetch, base: '/api/workflow' })
 ```
 
 It opens the template by that name (or a new one), offers its own values
-plus `unsubscribeLink` as you type `{{`, and Save stores the design — the
+plus `unsubscribeLink` as you type `{{` (and the sample's), passes
+`onSendTest`, `testTargets` and `samples` to the designer, and Save stores the design — the
 server checks it again with the same rules. `createEmailApi` →
 `listEmails`, `loadEmail(name)` (null when there is none), `saveEmail({ id?,
 name, document })` → `{ id, warnings }` (a refusal throws with `.errors`),
