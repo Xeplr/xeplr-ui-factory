@@ -8,7 +8,8 @@
 //       "singleScreen": true, "fullScreen": true, "onLeave": "log",
 //       "chunkSeconds": 5, "maxMinutes": 90,
 //       "maxHeight": 720, "videoBitsPerSecond": 700000,
-//       "uploadFrom": "interviewUploadLink" } }
+//       "uploadFrom": "interviewUploadLink",
+//       "uploadRetrySeconds": 180, "resendLabel": "Save and send" } }
 //
 // WHAT is asked, and WHERE the video goes, are the APP's, never the
 // document's — the questions are data the app keeps, and the person
@@ -34,6 +35,15 @@
 // told `uploaded: { key, bytes }`. Only there: if the link or the storage
 // refuses, it is logged (`upload-failed`), `finish` is told without
 // `uploaded`, and the session ends saying the video could not be sent.
+//
+// UNTIL IT IS SENT (`uploadRetrySeconds`, with `uploadFrom`): a video the
+// storage did not take is NOT given up. The recorder keeps it in the page and
+// tries again by itself — a new link each time — for that many seconds; then
+// the page shows a button (`resendLabel`, "Save and send") that sends the same
+// video to the same storage again, as often as the person presses it. `finish`
+// is called only once the storage has the video, so the app keeps the session
+// open meanwhile; the page asks before it is closed. Still only to storage,
+// never through the server. 0 (the default): one try, as above.
 //
 // The document only says what is enforced and how the session reads.
 //
@@ -82,6 +92,10 @@ export const RECORDER_DEFAULTS = Object.freeze({
   // The app's function (event "uploadLink") whose signed link the whole video
   // is sent to at the end. Unset (null): every piece through sendChunk.
   uploadFrom: null,
+  // With uploadFrom: how long a video the storage did not take is tried again
+  // by itself, in seconds, before the page offers resendLabel. 0: one try.
+  uploadRetrySeconds: 0,
+  resendLabel: 'Save and send',
   startLabel: 'Start',
   doneText: 'Thank you — your answers have been sent.'
 })
@@ -95,6 +109,8 @@ export const MAX_MINUTES = { min: 1, max: 240 }
 export const VIDEO_HEIGHT = { min: 144, max: 2160 }
 /** The video's bitrate asked of the browser's recorder, in bits per second. */
 export const VIDEO_BITS = { min: 100000, max: 8000000 }
+/** How long a video the storage did not take is tried again by itself, in seconds (uploadRetrySeconds). */
+export const UPLOAD_RETRY_SECONDS = { min: 0, max: 1800 }
 /** A question's own times, in seconds. */
 export const THINK_SECONDS = { min: 0, max: 600, default: 30 }
 export const ANSWER_SECONDS = { min: 10, max: 1800, default: 120 }
@@ -116,7 +132,8 @@ export const RECORDER_EVENTS = Object.freeze({
   CAMERA_LOST: 'camera-lost',         // a track ended — ends the session
   TIME_UP: 'time-up',                 // maxMinutes reached — ends the session
   ENDED: 'ended',                     // detail: { endedBy }
-  UPLOAD_FAILED: 'upload-failed'      // straight to storage refused; the video was not sent. detail: { reason }
+  UPLOAD_FAILED: 'upload-failed',     // straight to storage refused; the video was not sent. detail: { reason, tries? }
+  RESENT: 'resent'                    // the person pressed resendLabel; detail: { ok, reason? }
 })
 
 /** Why a session ended: `completed` — every question answered — or the event that ended it. */
@@ -147,6 +164,8 @@ export function recorderSettings(props) {
     maxHeight: wholeIn(p.maxHeight, VIDEO_HEIGHT) ? p.maxHeight : d.maxHeight,
     videoBitsPerSecond: wholeIn(p.videoBitsPerSecond, VIDEO_BITS) ? p.videoBitsPerSecond : d.videoBitsPerSecond,
     uploadFrom: typeof p.uploadFrom === 'string' && FUNCTION_NAME.test(p.uploadFrom) ? p.uploadFrom : d.uploadFrom,
+    uploadRetrySeconds: wholeIn(p.uploadRetrySeconds, UPLOAD_RETRY_SECONDS) ? p.uploadRetrySeconds : d.uploadRetrySeconds,
+    resendLabel: str(p.resendLabel, d.resendLabel),
     startLabel: str(p.startLabel, d.startLabel),
     doneText: str(p.doneText, d.doneText)
   }
@@ -191,6 +210,11 @@ export function uploadLinkOf(out) {
     Object.keys(o.headers).forEach((k) => { if (typeof o.headers[k] === 'string' || typeof o.headers[k] === 'number') headers[k] = String(o.headers[k]) })
   }
   return { url, method, headers, key: typeof o.key === 'string' && o.key ? o.key : null }
+}
+
+/** Whether a video the storage did not take is kept and tried again (uploadRetrySeconds), rather than given up. */
+export function keepsUnsent(settings) {
+  return Boolean(settings && settings.uploadFrom && settings.uploadRetrySeconds > 0)
 }
 
 /** Whether this session sends the whole video to a signed link at the end: uploadFrom set, and a host that can ask for the link. */
@@ -269,6 +293,7 @@ export function pickMimeType(isSupported) {
 // phase: checking → ready → think ⇄ answer … → finishing → done
 //        checking → blocked (a problem; Check again goes back to checking)
 //        any running phase → finishing (endedBy: why) → done | failed
+//        finishing → unsent (uploadRetrySeconds: the storage did not take it) ⇄ resend → done
 //
 // Pure: (state, action) → state. The controller owns the clocks and the
 // camera, and dispatches what happened.
@@ -284,6 +309,7 @@ export function initialSession(questions) {
  * @param {object} action  { type: 'checked', problems } | { type: 'recheck' } | { type: 'begin', at }
  *                         | { type: 'answer', at } | { type: 'next', at } | { type: 'end', endedBy, at }
  *                         | { type: 'finished' } | { type: 'failed', error }
+ *                         | { type: 'unsent', error }  (the storage did not take the video; it is kept, resendLabel offered)
  */
 export function sessionStep(state, action) {
   const s = state
@@ -312,7 +338,9 @@ export function sessionStep(state, action) {
       if (!RUNNING.includes(s.phase)) return s
       return { ...s, phase: 'finishing', endedBy: ENDED_BY.includes(a.endedBy) ? a.endedBy : 'stopped', phaseAt: a.at === undefined ? null : a.at }
     case 'finished':
-      return s.phase === 'finishing' ? { ...s, phase: 'done' } : s
+      return s.phase === 'finishing' || s.phase === 'unsent' ? { ...s, phase: 'done', error: null } : s
+    case 'unsent':
+      return s.phase === 'finishing' || s.phase === 'unsent' ? { ...s, phase: 'unsent', error: text(a.error) || 'The video has not been sent yet.' } : s
     case 'failed':
       return { ...s, phase: 'failed', error: text(a.error) || 'Something went wrong.' }
     default:

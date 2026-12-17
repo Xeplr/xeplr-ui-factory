@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import {
   recorderSettings, questionsOf, environmentProblems, cameraProblem, pickMimeType, cameraConstraints, recordingOptions,
   initialSession, sessionStep, secondsLeft, createChunkQueue, RECORDER_EVENTS, RUNNING,
-  uploadLinkOf, sendsWhole
+  uploadLinkOf, sendsWhole, keepsUnsent, RETRY_DELAYS
 } from './recorder.js'
 
 const TICK_MS = 250
@@ -28,6 +28,7 @@ function browserEnv() {
     Blob: typeof Blob !== 'undefined' ? Blob : undefined,
     fetch: typeof fetch !== 'undefined' ? (url, init) => fetch(url, init) : undefined,
     now: () => Date.now(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     setInterval: (f, ms) => setInterval(f, ms),
     clearInterval: (t) => clearInterval(t)
   }
@@ -77,6 +78,10 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
   // Straight to storage (uploadFrom): the pieces kept here, in order, until the end.
   const wholeRef = useRef(false)
   const piecesRef = useRef([])
+  // What finish is told once a kept video is sent (uploadRetrySeconds): { chunks, durationMs, endedBy }.
+  const endRef = useRef(null)
+  const liveRef = useRef(true)
+  const resendingRef = useRef(false)
   const stateRef = useRef(state); stateRef.current = state
   const settingsRef = useRef(settings); settingsRef.current = settings
 
@@ -264,7 +269,7 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
    * Only there: if the link or the storage refuses, it is logged and the video
    * is not sent anywhere else → { error }.
    */
-  const sendWhole = useCallback(async () => {
+  const sendWhole = useCallback(async ({ quiet } = {}) => {
     const host = hostRef.current
     const pieces = piecesRef.current.filter(Boolean)
     if (!pieces.length) return {}
@@ -280,11 +285,68 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
       return { uploaded: { key: link.key, bytes: video.size } }
     } catch (err) {
       const reason = String((err && err.message) || err).slice(0, 300)
-      log(RECORDER_EVENTS.UPLOAD_FAILED, { reason })
+      if (!quiet) log(RECORDER_EVENTS.UPLOAD_FAILED, { reason })
       setUpload((u) => ({ ...u, sending: false, lastError: reason }))
-      return { error: 'The video could not be sent: ' + reason }
+      return { error: 'The video could not be sent: ' + reason, reason }
     }
   }, [env, log])
+
+  /**
+   * KEPT UNTIL SENT (uploadRetrySeconds): sendWhole again and again — a new
+   * link each time — after RETRY_DELAYS, until the storage takes it or the
+   * seconds run out. Logged once, at the end, if it never went.
+   */
+  const sendUntilSent = useCallback(async () => {
+    const until = env.now() + settingsRef.current.uploadRetrySeconds * 1000
+    let tries = 0
+    for (;;) {
+      tries++
+      const whole = await sendWhole({ quiet: true })
+      if (whole.uploaded || !whole.error) return whole
+      setUpload((u) => ({ ...u, retries: u.retries + 1 }))
+      const left = until - env.now()
+      if (left <= 0 || !liveRef.current) {
+        log(RECORDER_EVENTS.UPLOAD_FAILED, { reason: whole.reason, tries })
+        return whole
+      }
+      await env.sleep(Math.min(RETRY_DELAYS[Math.min(tries - 1, RETRY_DELAYS.length - 1)], left))
+      if (!liveRef.current) return whole
+    }
+  }, [env, log, sendWhole])
+
+  /** The host told the session ended, with where the video went → finished; or failed. */
+  const finishWith = useCallback(async (uploaded) => {
+    const host = hostRef.current
+    try {
+      if (host && typeof host.finish === 'function') await host.finish({ ...endRef.current, uploaded })
+      if (liveRef.current) dispatch({ type: 'finished' })
+    } catch (err) {
+      if (liveRef.current) dispatch({ type: 'failed', error: (err && err.message) || 'The recording could not be sent.' })
+    }
+  }, [])
+
+  /** resendLabel pressed: the same kept video, to the same storage, once more. */
+  const resend = useCallback(async () => {
+    if (stateRef.current.phase !== 'unsent' || resendingRef.current) return
+    resendingRef.current = true
+    try {
+      const whole = await sendWhole({ quiet: true })
+      log(RECORDER_EVENTS.RESENT, whole.uploaded ? { ok: true } : { ok: false, reason: whole.reason })
+      if (whole.uploaded) await finishWith(whole.uploaded)
+      else if (liveRef.current) dispatch({ type: 'unsent', error: whole.error })
+    } finally {
+      resendingRef.current = false
+    }
+  }, [sendWhole, finishWith, log])
+
+  // While a kept video waits for resendLabel, closing the page asks first.
+  useEffect(() => {
+    if (state.phase !== 'unsent') return undefined
+    const w = env.window
+    const guard = (e) => { e.preventDefault(); e.returnValue = '' }
+    if (w && w.addEventListener) w.addEventListener('beforeunload', guard)
+    return () => { if (w && w.removeEventListener) w.removeEventListener('beforeunload', guard) }
+  }, [state.phase, env])
 
   // ── finishing: the last piece, every piece sent, then the host told ──
   useEffect(() => {
@@ -310,6 +372,16 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
       const queue = queueRef.current
       try {
         if (queue) await queue.drain()
+        // Kept until sent (uploadRetrySeconds): tried again by itself, then
+        // resendLabel; the host is told only once the storage has it.
+        if (wholeRef.current && keepsUnsent(settingsRef.current)) {
+          endRef.current = { chunks: queue ? queue.count : 0, durationMs, endedBy: state.endedBy }
+          const kept = await sendUntilSent()
+          if (!live) return
+          if (kept.uploaded) await finishWith(kept.uploaded)
+          else dispatch({ type: 'unsent', error: kept.error })
+          return
+        }
         // Straight to storage: the whole video now, in one request.
         const whole = wholeRef.current ? await sendWhole() : {}
         const host = hostRef.current
@@ -325,12 +397,13 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
   }, [state.phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── leaving the page this is on ────────────────────────────────────
-  useEffect(() => () => {
+  useEffect(() => { liveRef.current = true; return () => {
+    liveRef.current = false
     const rec = recorderRef.current
     if (rec && rec.state !== 'inactive') { try { rec.stop() } catch (_) { /* gone */ } }
     if (queueRef.current) queueRef.current.abort()
     stopTracks()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const recheck = useCallback(() => dispatch({ type: 'recheck' }), [])
 
@@ -354,6 +427,7 @@ export function useRecorder({ props, recording, env: envIn } = {}) {
     answerNow,
     next,
     recheck,
-    returnFullScreen
+    returnFullScreen,
+    resend
   }
 }

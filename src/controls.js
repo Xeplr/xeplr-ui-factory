@@ -975,7 +975,7 @@ CONTROLS.recorder = {
   input: false,
   defaultSize: { w: 0.92, h: 0.6 },
   defaults: { title: '' },
-  props: ['title', 'intro', 'microphone', 'singleScreen', 'fullScreen', 'onLeave', 'chunkSeconds', 'maxMinutes', 'maxHeight', 'videoBitsPerSecond', 'uploadFrom', 'startLabel', 'doneText', 'style'],
+  props: ['title', 'intro', 'microphone', 'singleScreen', 'fullScreen', 'onLeave', 'chunkSeconds', 'maxMinutes', 'maxHeight', 'videoBitsPerSecond', 'uploadFrom', 'uploadRetrySeconds', 'resendLabel', 'startLabel', 'doneText', 'style'],
   validation: [],
   styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
   properties: [
@@ -1010,7 +1010,10 @@ CONTROLS.recorder = {
       title: 'Where the video goes',
       fields: [
         { path: 'props.uploadFrom', label: 'Send straight to storage with', type: 'function', event: 'uploadLink',
-          help: 'A function that makes a signed link (e.g. with s3-upload-link): at the end the whole video goes there from the browser, not through the server. Blank → every piece through the server' }
+          help: 'A function that makes a signed link (e.g. with s3-upload-link): at the end the whole video goes there from the browser, not through the server. Blank → every piece through the server' },
+        { path: 'props.uploadRetrySeconds', label: 'If not sent, try again for (seconds)', type: 'number', min: 0, max: 1800,
+          help: 'With "Send straight to storage": a video the storage did not take is kept on the page and tried again by itself this long, then a button sends it again. e.g. 180. Blank or 0 → one try' },
+        { path: 'props.resendLabel', label: 'Send again button', type: 'text', help: 'Shown after those seconds. Blank → "Save and send"' }
       ]
     },
     ...styleGroups(['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'])

@@ -136,6 +136,18 @@ function RecorderLive({ p, style, recording }) {
         </div>
       )}
 
+      {r.phase === 'unsent' && (
+        <div className="xeplr-factory-recorder-sending xeplr-factory-recorder-unsent" role="alert">
+          {r.endedBy && r.endedBy !== 'completed' ? <p className="xeplr-factory-recorder-ended">{ENDED_WORDS[r.endedBy] || ENDED_WORDS.stopped}</p> : null}
+          <strong>Your video has not been sent yet.</strong>
+          <span>It is kept on this page. Keep the page open and press {s.resendLabel} to send it.</span>
+          {r.error ? <span className="xeplr-factory-hint">{r.error}</span> : null}
+          <button type="button" className="xeplr-factory-primary" onClick={r.resend} disabled={r.upload.sending}>
+            {r.upload.sending ? 'Sending…' : s.resendLabel}
+          </button>
+        </div>
+      )}
+
       {r.phase === 'done' && (
         <div className="xeplr-factory-recorder-done" role="status">
           {r.endedBy && r.endedBy !== 'completed' ? <p className="xeplr-factory-recorder-ended">{ENDED_WORDS[r.endedBy] || ENDED_WORDS.stopped}</p> : null}
