@@ -15,7 +15,7 @@ import { suggestionsOf, shouldSuggest, pickValues, MAX_SUGGEST_QUERY, isTagField
 import { useRequestSlots } from './useRequestSlots.js'
 import { useFeeds } from './useFeeds.js'
 import { useRecordDetails } from './useRecordDetails.js'
-import { filterOf, narrowOptions, clearStale } from './dependent.js'
+import { filterOf, narrowOptions, clearStale, dependsOnOf, dependsValues } from './dependent.js'
 import { isGone, GONE_TEXT } from './gone.js'
 import { addNewItems, madeValue, suggestionFor } from './addNew.js'
 
@@ -233,9 +233,10 @@ export function useFactoryScreen({
     // A choice whose options a server function works out (data.source
     // "function"), asked once per field: the screen's key and the field's
     // name, never the function — the server reads that from the screen.
-    const fedNodes = optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && n.props.data?.source === 'function')
-    if (!tableNodes.length && !fedNodes.length) { setOptions({}); return undefined }
-    setOptions(Object.fromEntries(tableNodes.concat(fedNodes).map((n) => [n.id, { loading: true, items: [], error: null }])))
+    // One that depends on other fields (dependsOn) is asked by the effect below.
+    const fedNodes = optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && n.props.data?.source === 'function' && !dependsOnOf(n).length)
+    if (!tableNodes.length && !fedNodes.length) { setOptions((o) => keepDependent(o)); return undefined }
+    setOptions((o) => ({ ...keepDependent(o), ...Object.fromEntries(tableNodes.concat(fedNodes).map((n) => [n.id, { loading: true, items: [], error: null }])) }))
     fedNodes.forEach((n) => {
       const ask = fetchFieldOptionsRef.current
       const run = ask
@@ -270,6 +271,43 @@ export function useFactoryScreen({
     })
     return () => { cancelled = true; asking.abort() }
   }, [optionNodes, optionsVersion])
+
+  // A CHOICE FED BY A FUNCTION THAT DEPENDS ON OTHER FIELDS (dependsOn): asked
+  // with those fields' values, again whenever one changes — the request
+  // before is aborted. While one is blank there is nothing to offer.
+  const dependentNodes = useMemo(() => optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && dependsOnOf(n).length), [optionNodes])
+  const dependentIds = useMemo(() => new Set(dependentNodes.map((n) => n.id)), [dependentNodes])
+  // The other effect's reset keeps these: they are this effect's to set.
+  const keepDependent = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => dependentIds.has(id)))
+  const dependsKey = JSON.stringify(dependentNodes.map((n) => [n.id, dependsValues(n, values)]))
+  // Per field: what it was last asked with, and that request — so a change
+  // asks again only the fields that depend on it, aborting only their requests.
+  const dependentAsked = useRef(new Map())   // node id → { key, ctl }
+  useEffect(() => {
+    const asked = dependentAsked.current
+    const live = new Set(dependentNodes.map((n) => n.id))
+    asked.forEach((a, id) => { if (!live.has(id)) { a.ctl.abort(); asked.delete(id) } })
+    dependentNodes.forEach((n) => {
+      const given = dependsValues(n, values)
+      const key = JSON.stringify([given, optionsVersion])
+      const before = asked.get(n.id)
+      if (before && before.key === key) return
+      if (before) before.ctl.abort()
+      const ctl = new AbortController()
+      asked.set(n.id, { key, ctl })
+      if (!given) { setOptions((o) => ({ ...o, [n.id]: { loading: false, items: [], error: null } })); return }
+      setOptions((o) => ({ ...o, [n.id]: { loading: true, items: (o[n.id] && o[n.id].items) || [], error: null } }))
+      const ask = fetchFieldOptionsRef.current
+      const run = ask
+        ? Promise.resolve().then(() => ask({ screen: doc.id, field: n.props.name, node: n, values: given, signal: ctl.signal }))
+        : Promise.reject(new Error(`No fetchFieldOptions was provided to read the options of "${n.props.name}"`))
+      run
+        .then((rows) => { if (!ctl.signal.aborted) setOptions((o) => ({ ...o, [n.id]: { loading: false, items: fieldOptionsOf(rows), error: null } })) })
+        .catch((err) => { if (!ctl.signal.aborted) setOptions((o) => ({ ...o, [n.id]: { loading: false, items: [], error: err.message || 'Could not load options' } })) })
+    })
+  }, [dependentNodes, dependsKey, optionsVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving the screen stops them all.
+  useEffect(() => () => { dependentAsked.current.forEach((a) => a.ctl.abort()); dependentAsked.current.clear() }, [])
 
   // ── steps ─────────────────────────────────────────────────────────────
   // A stepper shows one step at a time. Which step each is open at lives here;
@@ -651,7 +689,7 @@ export function useFactoryScreen({
     if (value === undefined) delete next[name]
     else next[name] = value
     // A dropdown that depends on this one loses a choice it no longer offers.
-    next = clearStale(inputs, next, name, (n) => { const o = live.current.options[n.id]; return o && !o.loading && !o.error ? o.items : null })
+    next = clearStale(inputs, next, name, (n) => { const o = live.current.options[n.id]; return o && !o.loading && !o.error ? o.items : null }, live.current.values)
     live.current.values = next
     setValues(next)
     setServerErrors((e) => {

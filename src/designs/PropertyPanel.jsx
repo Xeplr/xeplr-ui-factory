@@ -772,9 +772,10 @@ function DataSourceEditor({ id, value, onChange, tables, functions, errors, node
 
       {data.source === 'function' ? (
         <div className="xeplr-factory-table-pick">
-          <FunctionEditor id={id + '-function'} field={{ event: 'fieldOptions' }} value={data.function} functions={functions} onChange={(v) => onChange({ source: 'function', function: v || '' })} />
+          <FunctionEditor id={id + '-function'} field={{ event: 'fieldOptions' }} value={data.function} functions={functions} onChange={(v) => onChange({ ...data, source: 'function', function: v || '' })} />
           {errorAt('.function') && <div className="xeplr-factory-prop-error">{errorAt('.function')}</div>}
           <div className="xeplr-factory-prop-help">The app's function works out the options on the server, as <code>id</code> (saved) and <code>name</code> (shown).</div>
+          {node && <FedDependsOn data={data} onChange={onChange} node={node} doc={doc} errorAt={errorAt} />}
         </div>
       ) : data.source === 'table' ? (
         <div className="xeplr-factory-table-pick">
@@ -852,6 +853,36 @@ function DependsOn({ data, onChange, node, doc, errorAt }) {
         </>
       )}
     </>
+  )
+}
+
+/**
+ * A CHOICE FED BY A FUNCTION THAT DEPENDS ON OTHER FIELDS: the function is
+ * given their values and asked again when one changes — a database's tables
+ * for the connection chosen above.
+ */
+function FedDependsOn({ data, onChange, node, doc, errorAt }) {
+  const chosen = Array.isArray(data.dependsOn) ? data.dependsOn : []
+  const others = ((doc && doc.nodes) || []).filter((n) => n.id !== node.id && n.props && typeof n.props.name === 'string' && n.props.name && n.type !== 'label' && n.type !== 'buttons' && n.type !== 'list')
+  const toggle = (name, on) => {
+    const list = on ? chosen.concat([name]) : chosen.filter((x) => x !== name)
+    const next = { ...data }
+    if (list.length) next.dependsOn = list
+    else delete next.dependsOn
+    onChange(next)
+  }
+  if (!others.length) return null
+  return (
+    <fieldset className="xeplr-factory-depends">
+      <legend className="xeplr-factory-prop-help">Given these fields, and asked again when one changes</legend>
+      {others.map((n) => (
+        <label key={n.id} className="xeplr-factory-depends-item">
+          <input type="checkbox" checked={chosen.includes(n.props.name)} onChange={(e) => toggle(n.props.name, e.target.checked)} />
+          {' '}{n.props.label || n.props.name}
+        </label>
+      ))}
+      {errorAt('.dependsOn') && <div className="xeplr-factory-prop-error">{errorAt('.dependsOn')}</div>}
+    </fieldset>
   )
 }
 

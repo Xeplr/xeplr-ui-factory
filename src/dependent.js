@@ -39,9 +39,14 @@ export function narrowOptions(node, items, values) {
   return list.filter((o) => o[f.column] !== undefined && o[f.column] !== null && String(o[f.column]) === String(above))
 }
 
-/** The nodes whose options depend on the field named `name`. */
+/** The nodes whose options depend on the field named `name` (filterBy). */
 export function dependentsOf(nodes, name) {
   return (nodes || []).filter((n) => { const f = filterOf(n); return f && f.field === name })
+}
+
+/** The function-fed choices that ask their function again when `name` changes (dependsOn). */
+export function fedDependentsOf(nodes, name) {
+  return (nodes || []).filter((n) => dependsOnOf(n).includes(name))
 }
 
 /**
@@ -49,18 +54,35 @@ export function dependentsOf(nodes, name) {
  * offered is emptied — and the ones below THAT, in turn. `null`, not
  * missing: a save sends it, so the record loses the stale choice too.
  *
+ * A choice fed by a function that depends on `name` (dependsOn) is emptied
+ * whenever `name` really changed — its options were the old value's — so
+ * `previous` (the values before the change) is needed for those.
+ *
  * @param itemsOf (node) → the node's loaded rows, or null while they load
  *                (a value is left alone until there is a list to judge it by)
+ * @param previous the values before this change (optional)
  * @returns the values, a new object when anything was emptied
  */
-export function clearStale(nodes, values, name, itemsOf) {
+export function clearStale(nodes, values, name, itemsOf, previous) {
   let out = values
   const queue = [name]
   const seen = new Set()
+  const same = (a, b) => (a === undefined || a === null ? '' : String(a)) === (b === undefined || b === null ? '' : String(b))
   while (queue.length) {
     const changed = queue.shift()
     if (seen.has(changed)) continue
     seen.add(changed)
+    // A field emptied here (queued) really changed; the first one, only if its value differs.
+    if (previous && (changed !== name || !same(previous[name], values[name]))) {
+      fedDependentsOf(nodes, changed).forEach((n) => {
+        const own = n.props.name
+        const v = out[own]
+        if (v === undefined || v === null || v === '') return
+        if (out === values) out = { ...values }
+        out[own] = null
+        queue.push(own)
+      })
+    }
     dependentsOf(nodes, changed).forEach((n) => {
       const own = n.props.name
       const v = out[own]
@@ -72,6 +94,42 @@ export function clearStale(nodes, values, name, itemsOf) {
       out[own] = null
       queue.push(own)
     })
+  }
+  return out
+}
+
+// A CHOICE FED BY A FUNCTION THAT DEPENDS ON OTHER FIELDS — a database's
+// tables, offered for the connection chosen above them.
+//
+//   { "type": "dropdown", "props": { "name": "tableName",
+//       "data": { "source": "function", "function": "databaseTables",
+//                 "dependsOn": ["connectionInfoId"] } } }
+//
+// The function is given those fields' values (ctx.values, and nothing else
+// from the form) and asked again whenever one of them changes. While one is
+// blank there is nothing to offer, and nothing is asked. A person changing
+// one empties the choice: it was one of the old field's options.
+
+/** A function-fed choice's dependsOn: the fields its function is given — else []. */
+export function dependsOnOf(node) {
+  const data = node && node.props && node.props.data
+  const list = data && data.source === 'function' && Array.isArray(data.dependsOn) ? data.dependsOn : []
+  return list.filter((n) => typeof n === 'string' && n)
+}
+
+/**
+ * The values a function-fed choice's function is given: { field: value } for
+ * each name in its dependsOn — null when one of them is blank (nothing chosen
+ * above, nothing to ask for), undefined when it depends on nothing.
+ */
+export function dependsValues(node, values) {
+  const names = dependsOnOf(node)
+  if (!names.length) return undefined
+  const out = {}
+  for (const name of names) {
+    const v = values ? values[name] : undefined
+    if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return null
+    out[name] = v
   }
   return out
 }

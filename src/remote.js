@@ -141,7 +141,8 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     // `with`: a column the rows also carry — what a dependent dropdown narrows by (filterBy).
     fetchOptions: ({ table, with: column, signal }) => call('GET', `/options/${enc(table)}${query({ with: column })}`, undefined, signal),
     // A choice whose options a server function works out (data.source "function"): by screen and field.
-    fetchFieldOptions: ({ screen, field, signal }) => call('GET', `/fields/${enc(screen)}/${enc(field)}/options`, undefined, signal),
+    // `values`: the fields a choice depends on (dependsOn) — sent only for those.
+    fetchFieldOptions: ({ screen, field, values, signal }) => call('GET', `/fields/${enc(screen)}/${enc(field)}/options${values ? query({ values: JSON.stringify(values) }) : ''}`, undefined, signal),
 
     // ROWS A FUNCTION WORKS OUT, for a list with rowsFrom: { rows, counts }.
     // Only what the person typed goes with it — the function is the screen's.
