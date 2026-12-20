@@ -31,10 +31,16 @@
 //         rows: [{ label: 'Phone', text: '+91 98…', href: 'tel:+9198…' },
 //                { label: 'Address', text: '12 MG Road\nBengaluru' }] },
 //       { title: 'Products',
-//         items: [{ src, name, detail, qty }] } ],
+//         items: [{ src, name, detail, qty, href? }] },
+//       { title: 'Costs',
+//         rows: [{ label: 'Trip 1', text: 'Shipping ₹80', button: { id: 'remove-cost',
+//                  values: { lineId: 'c1' }, title: 'Remove Shipping ₹80?' } }] } ],
 //     more: true }                 ← a "More" button: asked again with ctx.query.more
 //
 // A row with nothing to say is left out — "shows only what the record has".
+// A row's `button` is one of the panel's `rowButtons` (by id), pressed on the
+// record with the values the row gives its fields (rowButtonFor); an item's
+// `href` opens it (its page on the shop).
 // `href` may be a web address, tel: or mailto: — nothing else, so a value can
 // never be a script. A video's `src` may be a web address or an address on
 // the app's own server ("/api/…", never "//…"): a signed, short-lived address
@@ -94,6 +100,43 @@ export function videoMarksOf(marks) {
     .slice(0, MAX_VIDEO_MARKS)
 }
 
+/** Most values a row's button may give its fields. */
+export const MAX_ROW_BUTTON_VALUES = 20
+const BUTTON_ID = /^[A-Za-z][A-Za-z0-9_-]{0,62}$/
+
+/**
+ * A ROW'S BUTTON — one of the panel's rowButtons, by id, with the values its
+ * popup's fields are given (the row's own: which cost line) and, optionally,
+ * the popup's title for this row ("Remove Shipping ₹80?"). The fields given
+ * are not asked; the server checks them as it checks any press (a fed
+ * choice's value must be one its function offers). Anything else: none.
+ */
+function rowButtonOf(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b) || !(typeof b.id === 'string' && BUTTON_ID.test(b.id))) return null
+  const values = {}
+  const given = b.values && typeof b.values === 'object' && !Array.isArray(b.values) ? b.values : {}
+  Object.keys(given).slice(0, MAX_ROW_BUTTON_VALUES).forEach((k) => {
+    const v = given[k]
+    if (/^[A-Za-z][A-Za-z0-9_]{0,62}$/.test(k) && (typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)))) values[k] = typeof v === 'string' ? v.slice(0, MAX_DETAIL_TEXT) : v
+  })
+  return { id: b.id, values, title: text(b.title).slice(0, 200) || null }
+}
+
+/**
+ * The button a row offers, as it is pressed: the panel's rowButton of that
+ * id (its label, function, ask) with the row's title — or null when the
+ * panel has none of that id. `values`: what its fields are given.
+ */
+export function rowButtonFor(node, row) {
+  const b = row && row.button
+  if (!b) return null
+  const list = (node && node.props && Array.isArray(node.props.rowButtons)) ? node.props.rowButtons : []
+  const def = list.find((x) => x && x.id === b.id)
+  if (!def) return null
+  const button = b.title && def.ask ? { ...def, ask: { ...def.ask, title: b.title } } : def
+  return { button, values: b.values || {} }
+}
+
 /**
  * What a recordDetails function returned, as sections a renderer can draw.
  * Rows with no text and sections with nothing in them are dropped.
@@ -131,11 +174,11 @@ export function detailsOf(out) {
     const rows = (Array.isArray(s.rows) ? s.rows : [])
       .filter((r) => r && text(r.text).trim())
       .slice(0, MAX_ROWS)
-      .map((r) => ({ label: text(r.label) || null, text: text(r.text).slice(0, MAX_DETAIL_TEXT), href: safeHref(r.href), tone: BADGE_TONES.includes(r.tone) ? r.tone : null }))
+      .map((r) => ({ label: text(r.label) || null, text: text(r.text).slice(0, MAX_DETAIL_TEXT), href: safeHref(r.href), tone: BADGE_TONES.includes(r.tone) ? r.tone : null, button: rowButtonOf(r.button) }))
     const items = (Array.isArray(s.items) ? s.items : [])
       .filter((i) => i && (text(i.name) || text(i.src)))
       .slice(0, MAX_ITEMS)
-      .map((i) => ({ src: safeHref(i.src), name: text(i.name) || null, detail: text(i.detail) || null, qty: Number.isFinite(Number(i.qty)) && i.qty !== null && i.qty !== '' ? Number(i.qty) : null }))
+      .map((i) => ({ src: safeHref(i.src), name: text(i.name) || null, detail: text(i.detail) || null, qty: Number.isFinite(Number(i.qty)) && i.qty !== null && i.qty !== '' ? Number(i.qty) : null, href: safeHref(i.href) }))
     if (!rows.length && !items.length) continue
     sections.push({ kind: 'facts', title: text(s.title) || null, rows, items })
     if (sections.length >= MAX_SECTIONS) break

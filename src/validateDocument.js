@@ -22,7 +22,7 @@ import { ROW_MENU_ACTIONS, ROW_RUN_KEYS, rowMenuButton } from './listRows.js'
 import { feedProblems, FEED_EVENT } from './feed.js'
 import { detailsProblems, DETAILS_EVENT } from './details.js'
 import { EMAIL_KIND, validateEmail } from './email.js'
-import { BUTTON_VARIANTS, COLUMN_DISPLAYS, LIST_LAYOUTS, BADGE_TONES, COLUMN_ICONS, CONDITION_OPERATORS, ASK_FIELD_TYPES, ROW_FIELD_TYPES, MAX_ASK_ROWS, NOTE_INPUT, FILES_INPUT, isAskDayLimit } from './buttons.js'
+import { BUTTON_VARIANTS, COLUMN_DISPLAYS, LIST_LAYOUTS, BADGE_TONES, COLUMN_ICONS, CONDITION_OPERATORS, ASK_FIELD_TYPES, CHOICE_DISPLAYS, ROW_FIELD_TYPES, MAX_ASK_ROWS, NOTE_INPUT, FILES_INPUT, isAskDayLimit } from './buttons.js'
 import { LEAVE_RULES, CHUNK_SECONDS, MAX_MINUTES, VIDEO_HEIGHT, VIDEO_BITS, UPLOAD_LINK_EVENT, UPLOAD_RETRY_SECONDS } from './recorder.js'
 
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -225,7 +225,14 @@ export function validateDocument(doc, controls = CONTROLS) {
       }
     }
     if (node.type === 'recorder') checkRecorder(props, doc, node, at, err)
-    if (node.type === 'details') checkDetails(props, doc, at, err)
+    if (node.type === 'details') {
+      checkDetails(props, doc, at, err)
+      // A button on each row the function says offers it ("Remove" on a cost line): checked as a buttons panel's, its id unique on the screen.
+      if (props.rowButtons !== undefined) {
+        if (!Array.isArray(props.rowButtons)) err(`${at}.props.rowButtons`, 'must be a list of buttons — e.g. [{ id, label, action, ask }] — shown on the rows that name them')
+        else checkButtons({ buttons: props.rowButtons }, at, (path, msg) => err(path.replace(`${at}.props.buttons`, `${at}.props.rowButtons`), msg), buttonIds)
+      }
+    }
     if (node.type === 'label') {
       if (typeof props.text !== 'string') err(`${at}.props.text`, 'must be a string')
       if (props.variant !== undefined && !LABEL_VARIANTS.includes(props.variant)) err(`${at}.props.variant`, `must be one of: ${LABEL_VARIANTS.join(', ')}`)
@@ -778,7 +785,8 @@ function checkFedColumn(c, p, err) {
 }
 
 const BUTTON_KEYS = ['id', 'label', 'action', 'opens', 'params', 'ask', 'when', 'disabledWhen', 'pressedWhen', 'variant']
-const ASK_KEYS = ['title', 'message', 'note']
+// confirm: the popup's own button, when the button's label does not say it ("Add cost" on Costs).
+const ASK_KEYS = ['title', 'message', 'note', 'confirm']
 // A button's `ask.file`: the file a press takes — a file field's rules, plus its label and required.
 const ASK_FILE_KEYS = ['label', 'required', 'accept', 'maxSize', 'multiple', 'maxFiles', 'source']
 
@@ -794,7 +802,7 @@ function checkScanMiss(scanMiss, scan, at, err) {
  * server checks the names against what is registered when the screen is
  * published (functionProblems). Here: the shape.
  */
-const ASK_FIELD_KEYS = ['name', 'label', 'type', 'unit', 'required', 'min', 'max', 'fill', 'optionsFrom', 'options', 'newRow', 'fields', 'rowLabel', 'addLabel', 'startFrom', 'scan', 'scanMiss']
+const ASK_FIELD_KEYS = ['name', 'label', 'type', 'unit', 'required', 'min', 'max', 'fill', 'optionsFrom', 'options', 'newRow', 'fields', 'rowLabel', 'addLabel', 'startFrom', 'scan', 'scanMiss', 'display']
 // How the popup is laid out: wider, and how many fields to a line.
 const ASK_LAYOUT_KEYS = ['wide', 'columns']
 export const MAX_ASK_COLUMNS = 4
@@ -821,6 +829,8 @@ function checkAskFields(fields, params, at, err, inRow) {
     if (f.scan !== undefined && f.type !== 'checklist' && !(f.type === 'choice' && f.optionsFrom !== undefined)) err(`${p}.scan`, 'is for a checklist, or a choice its function lists (optionsFrom) — it ticks or chooses by code')
     else if (f.scan !== undefined && typeof f.scan !== 'boolean') err(`${p}.scan`, 'must be true or false — ticks or chooses the entry whose codes hold the code scanned')
     checkScanMiss(f.scanMiss, f.scan, `${p}.scanMiss`, err)
+    if (f.display !== undefined && f.type !== 'choice') err(`${p}.display`, 'is for a choice — a dropdown, or every option at once (radio)')
+    else if (f.display !== undefined && !CHOICE_DISPLAYS.includes(f.display)) err(`${p}.display`, `must be one of: ${CHOICE_DISPLAYS.join(', ')}`)
     if (f.type === 'checklist') {
       if (!(nonEmptyString(f.optionsFrom) && FUNCTION_NAME.test(f.optionsFrom))) err(`${p}.optionsFrom`, 'must be the name of a registered function (event "buttonOptions") that lists what to tick, e.g. "movementItemsOut"')
       ;['min', 'max'].forEach((k) => { if (f[k] !== undefined && !(Number.isInteger(f[k]) && f[k] >= 0)) err(`${p}.${k}`, 'must be how many, a whole number') })
@@ -858,7 +868,8 @@ function checkAskFields(fields, params, at, err, inRow) {
         // Worked out for the record by a function, instead of listed here.
         if (!(nonEmptyString(f.optionsFrom) && FUNCTION_NAME.test(f.optionsFrom))) err(`${p}.optionsFrom`, 'must be the name of a registered function (event "buttonOptions") that lists what can be chosen, e.g. "mergeCandidates"')
         if (f.options !== undefined) err(`${p}.options`, 'give the options, or optionsFrom — not both')
-        if (f.fill !== undefined) err(`${p}.fill`, 'is not for a choice its function lists — it starts empty')
+        // It starts on the record's `fill` value once the entries come, when that is one of them.
+        if (f.fill !== undefined && !(nonEmptyString(f.fill) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(f.fill))) err(`${p}.fill`, 'must be a field of the record, e.g. "currentTripNo"')
         ;['min', 'max', 'unit'].forEach((k) => { if (f[k] !== undefined) err(`${p}.${k}`, 'is not for a choice') })
         return
       }

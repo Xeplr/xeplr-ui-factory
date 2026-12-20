@@ -1251,6 +1251,8 @@ export function useFactoryScreen({
   const rowButtonsFor = useCallback((node, row) => panelFor(rowMenuButtons(node), row || {}, row ? row[recordKey] : undefined), [panelFor, recordKey])
   /** A feed entry's buttons (the feed's entryButtons it offers), pressed on the screen's record with the entry named. */
   const entryButtonsFor = useCallback((node, entry) => panelFor(entryButtonsOf(node, entry), buttonRecord, recordId, entry), [panelFor, buttonRecord, recordId])
+  /** A details panel's row buttons (rowButtons), pressed on the screen's record with the values a row gives them. */
+  const detailsButtonsFor = useCallback((node) => panelFor((node && node.props && Array.isArray(node.props.rowButtons) && node.props.rowButtons) || [], buttonRecord, recordId), [panelFor, buttonRecord, recordId])
 
   // MENU TILES (tiles.js): the app's menu, handed in, without the keys the
   // control leaves out; a tile pressed is the app's to go to.
@@ -1328,6 +1330,7 @@ export function useFactoryScreen({
     rowButtonsFor,
     feedFor,
     entryButtonsFor,
+    detailsButtonsFor,
     detailsFor,
     deleteRecord,
     recordKey,

@@ -343,7 +343,7 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
               // A form inside this one: the page draws it (renderSubform).
               subform={node.type === 'subform' ? { sub: ctrl.subformFor(node), render: renderSubform } : undefined}
               buttons={node.type === 'buttons' && ctrl.buttonsFor ? ctrl.buttonsFor(node) : undefined}
-              details={node.type === 'details' && ctrl.detailsFor ? ctrl.detailsFor(node) : undefined}
+              details={node.type === 'details' && ctrl.detailsFor ? { ...ctrl.detailsFor(node), rowPanel: ctrl.detailsButtonsFor && node.props && Array.isArray(node.props.rowButtons) && node.props.rowButtons.length ? ctrl.detailsButtonsFor(node) : null } : undefined}
               tiles={node.type === 'tiles' && ctrl.tilesFor ? ctrl.tilesFor(node) : undefined}
               recording={node.type === 'recorder' && ctrl.recorderFor ? ctrl.recorderFor(node) : undefined}
               feed={node.type === 'feed' && ctrl.feedFor ? { ...ctrl.feedFor(node), readFile: ctrl.readFile, entryPanel: ctrl.entryButtonsFor ? (entry) => ctrl.entryButtonsFor(node, entry) : null } : undefined}

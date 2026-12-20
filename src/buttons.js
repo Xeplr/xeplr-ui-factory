@@ -154,12 +154,17 @@ export function screenButtons(doc) {
   return ((doc && doc.nodes) || []).flatMap((node) => nodeButtons(node).map((button) => ({ node, button })))
 }
 
-/** A node's buttons: a panel's, a list's row menu entries that run a function (listRows.js), or a feed's buttons on its entries (feed.js). */
+/**
+ * A node's buttons: a panel's, a list's row menu entries that run a function
+ * (listRows.js), a feed's buttons on its entries (feed.js), or a details
+ * panel's buttons on its rows (details.js rowButtons — "Remove" on a cost line).
+ */
 export function nodeButtons(node) {
   if (!node) return []
   if (node.type === 'buttons') return (node.props && node.props.buttons) || []
   if (node.type === 'list') return rowMenuButtons(node)
   if (node.type === 'feed') return (node.props && Array.isArray(node.props.entryButtons) && node.props.entryButtons) || []
+  if (node.type === 'details') return (node.props && Array.isArray(node.props.rowButtons) && node.props.rowButtons) || []
   return []
 }
 
@@ -191,6 +196,13 @@ export function buttonInput(button, note, files, values) {
 
 /** The kinds of value a button's `ask.fields` can ask for. */
 export const ASK_FIELD_TYPES = ['number', 'text', 'date', 'checklist', 'choice', 'checkbox', 'rows']
+
+/**
+ * How a CHOICE is drawn (`display`): a dropdown (the default), or `radio` —
+ * every option on the popup at once, one press to choose (a cost's kind:
+ * Shipping · Box · Return…). Best for a short list.
+ */
+export const CHOICE_DISPLAYS = ['dropdown', 'radio']
 
 /**
  * A `rows` field: the same small set of fields once per thing, as many as
@@ -403,6 +415,27 @@ export function askFields(button) {
   return Array.isArray(f) ? f.filter((x) => x && typeof x === 'object' && x.name) : []
 }
 
+/** A listed choice's start: the record's value when it is one of the options, else the only option, else nothing. */
+function fixedChoiceStart(field, v) {
+  const list = askChoiceOptions(field)
+  if (v !== undefined && v !== null && list.some((o) => o.value === String(v))) return String(v)
+  return list.length === 1 ? list[0].value : ''
+}
+
+/**
+ * A FED CHOICE's start, once its function's entries have come: the record's
+ * `fill` value when it is one of them (the trip the order is on), else the
+ * only entry when there is one (an order with one trip), else nothing.
+ * `current`: what is chosen already — never overwritten.
+ */
+export function fedChoiceStart(field, list, record, current) {
+  if (current !== undefined && current !== null && String(current) !== '') return String(current)
+  const entries = Array.isArray(list) ? list : []
+  const v = field && field.fill && record ? record[field.fill] : undefined
+  if (v !== undefined && v !== null && String(v) !== '' && entries.some((o) => String(o.id) === String(v))) return String(v)
+  return entries.length === 1 ? String(entries[0].id) : ''
+}
+
 /** What the dialog starts each field with: the record's `fill` field, or empty. A date field takes the day of a date-and-time. */
 export function askFieldStart(field, record) {
   if (field.type === 'checklist') return []
@@ -410,9 +443,10 @@ export function askFieldStart(field, record) {
   const v = field.fill && record ? record[field.fill] : undefined
   // A CHECKBOX: ticked or not — from the record's field when it says so.
   if (field.type === 'checkbox') return v === true || v === 'true' || v === 1 || v === '1'
+  // A choice starts from the record's value only when it is still one of the
+  // options; else, with one option only, on it. A fed one: fedChoiceStart, once its entries come.
+  if (field.type === 'choice') return isFedChoice(field) ? '' : fixedChoiceStart(field, v)
   if (v === undefined || v === null) return ''
-  // A choice starts from the record's value only when it is still one of the options.
-  if (field.type === 'choice') return !isFedChoice(field) && askChoiceOptions(field).some((o) => o.value === String(v)) ? String(v) : ''
   if (field.type === 'date') {
     const day = v instanceof Date ? localDay(v) : String(v).slice(0, 10)
     return isAskDay(day) ? day : ''
@@ -559,12 +593,12 @@ export function nodeFunctions(doc) {
     if (node.type === 'recorder' && typeof p.uploadFrom === 'string' && p.uploadFrom) {
       out.push({ event: UPLOAD_LINK_EVENT, name: p.uploadFrom, at: `nodes[${i}].props.uploadFrom` })
     }
-    if (node.type === 'buttons' || node.type === 'list') {
-      const where = node.type === 'list' ? 'rowMenu' : 'buttons'
+    if (node.type === 'buttons' || node.type === 'list' || (node.type === 'details' && Array.isArray(p.rowButtons))) {
+      const where = node.type === 'list' ? 'rowMenu' : node.type === 'details' ? 'rowButtons' : 'buttons'
       // A list's run entries, at their place in its rowMenu.
       const placed = node.type === 'list'
         ? (Array.isArray(p.rowMenu) ? p.rowMenu : []).map((m, j) => ({ b: rowMenuButton(m), j, key: 'run' })).filter((x) => x.b)
-        : (Array.isArray(p.buttons) ? p.buttons : []).map((b, j) => ({ b, j, key: 'action' }))
+        : (Array.isArray(p[where]) ? p[where] : []).map((b, j) => ({ b, j, key: 'action' }))
       placed.forEach(({ b, j, key }) => {
         if (b && typeof b.action === 'string' && b.action) out.push({ event: BUTTON_EVENT, name: b.action, at: `nodes[${i}].props.${where}[${j}].${key}`, button: b })
         if (!b) return

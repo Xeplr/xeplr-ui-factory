@@ -1,6 +1,8 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { boxStyle, fieldStyle } from './styles.js'
 import { Steps } from './listExtras.jsx'
+import { RunButton } from './ButtonsView.jsx'
+import { rowButtonFor } from '../details.js'
 
 // A RECORD'S DETAILS, DRAWN — sections side by side (one under another on a
 // phone), each a title and label / value rows or a list of items with their
@@ -9,6 +11,8 @@ import { Steps } from './listExtras.jsx'
 // (useRecordDetails.js). On the canvas it shows what it will hold.
 
 export default function DetailsView({ node, design, details }) {
+  // A row's button (rowButtons), while it is asked or pressed; and the row it was on, for its message.
+  const [running, setRunning] = useState(null)
   const p = node.props || {}
   const style = { ...fieldStyle(p.style), ...boxStyle(p.style), '--xf-details-columns': p.columns || 2 }
 
@@ -30,7 +34,7 @@ export default function DetailsView({ node, design, details }) {
       {p.title && <div className="xeplr-factory-details-title">{p.title}</div>}
       {details.error && <span className="xeplr-factory-details-error" role="alert">{details.error}</span>}
       {nothing && <span className="xeplr-factory-hint">{p.empty}</span>}
-      <Sections sections={details.sections} columns={p.columns || 2} />
+      <Sections sections={details.sections} columns={p.columns || 2} node={node} panel={details.rowPanel || null} running={running} onRun={setRunning} />
       {details.canShowMore && (
         <button type="button" className="xeplr-factory-secondary xeplr-factory-details-more" onClick={details.showMore}>{p.moreLabel || 'More'}</button>
       )}
@@ -38,12 +42,13 @@ export default function DetailsView({ node, design, details }) {
         <div className="xeplr-factory-details-extra">
           {details.more.loading && <span className="xeplr-factory-hint">Loading…</span>}
           {details.more.error && <span className="xeplr-factory-details-error" role="alert">{details.more.error}</span>}
-          <Sections sections={details.more.sections} columns={1} />
+          <Sections sections={details.more.sections} columns={1} node={node} panel={details.rowPanel || null} running={running} onRun={setRunning} />
           {!details.more.loading && (
             <button type="button" className="xeplr-factory-secondary xeplr-factory-details-more" onClick={details.hideMore}>Less</button>
           )}
         </div>
       )}
+      {running && details.rowPanel && <RunButton button={running.button} preset={running.values} panel={details.rowPanel} onClose={() => setRunning(null)} />}
     </div>
   )
 }
@@ -51,7 +56,7 @@ export default function DetailsView({ node, design, details }) {
 // The record's own line, its journey and its videos go across the top; the other
 // sections pack into columns under them, each as tall as it is, so a short
 // one never leaves a hole beside a long one.
-function Sections({ sections, columns = 2 }) {
+function Sections({ sections, columns = 2, node, panel, running, onRun }) {
   if (!sections.length) return null
   const WIDE = ['header', 'journey', 'video']
   const wide = sections.filter((s) => WIDE.includes(s.kind))
@@ -64,7 +69,7 @@ function Sections({ sections, columns = 2 }) {
           <Steps value={s.steps} notYet="Not yet" />
         </section>
       )))}
-      {boxes.length > 0 && <Boxes sections={boxes} columns={columns} />}
+      {boxes.length > 0 && <Boxes sections={boxes} columns={columns} node={node} panel={panel} running={running} onRun={onRun} />}
     </>
   )
 }
@@ -126,7 +131,7 @@ function Header({ section: s }) {
 }
 
 // Never more columns than boxes: two boxes share the width, not a third of it each.
-function Boxes({ sections, columns }) {
+function Boxes({ sections, columns, node, panel, running, onRun }) {
   return (
     <div className="xeplr-factory-details-grid" style={{ '--xf-details-columns': Math.max(1, Math.min(columns, sections.length)) }}>
       {sections.map((s, i) => (
@@ -135,13 +140,8 @@ function Boxes({ sections, columns }) {
           {s.items.length > 0 && (
             <ul className="xeplr-factory-details-items">
               {s.items.map((it, j) => (
-                <li key={j} className="xeplr-factory-details-item">
-                  {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="xeplr-factory-details-noimg" aria-hidden="true" />}
-                  <span className="xeplr-factory-details-item-text">
-                    {it.name && <span className="xeplr-factory-details-item-name">{it.name}</span>}
-                    {it.detail && <span className="xeplr-factory-details-item-detail">{it.detail}</span>}
-                  </span>
-                  {it.qty !== null && <span className="xeplr-factory-details-qty">× {it.qty}</span>}
+                <li key={j} className={'xeplr-factory-details-item' + (it.href ? ' xeplr-factory-details-item--link' : '')}>
+                  <ItemBody item={it} />
                 </li>
               ))}
             </ul>
@@ -149,15 +149,48 @@ function Boxes({ sections, columns }) {
           {s.rows.length > 0 && (
             <dl className="xeplr-factory-details-rows">
               {s.rows.map((r, j) => (
-                <div key={j} className={'xeplr-factory-details-row' + (r.tone ? ' xeplr-factory-details-row--' + r.tone : '')}>
-                  {r.label && <dt>{r.label}</dt>}
-                  <dd>{r.href ? <a href={r.href} target={/^https?:/i.test(r.href) ? '_blank' : undefined} rel="noreferrer">{r.text}</a> : r.text}</dd>
-                </div>
+                <Row key={j} row={r} node={node} panel={panel} onRun={onRun} />
               ))}
             </dl>
           )}
         </section>
       ))}
+    </div>
+  )
+}
+
+// An item: its picture, name and detail — the whole of it a link when it has one (its page on the shop).
+function ItemBody({ item: it }) {
+  const inner = (
+    <>
+      {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="xeplr-factory-details-noimg" aria-hidden="true" />}
+      <span className="xeplr-factory-details-item-text">
+        {it.name && <span className="xeplr-factory-details-item-name">{it.name}</span>}
+        {it.detail && <span className="xeplr-factory-details-item-detail">{it.detail}</span>}
+      </span>
+      {it.qty !== null && <span className="xeplr-factory-details-qty">× {it.qty}</span>}
+    </>
+  )
+  if (!it.href) return inner
+  return <a className="xeplr-factory-details-item-link" href={it.href} target={/^https?:/i.test(it.href) ? '_blank' : undefined} rel="noreferrer">{inner}</a>
+}
+
+// A row: its label and value, and the button it offers (rowButtons) at its end — Remove on a cost line.
+function Row({ row: r, node, panel, onRun }) {
+  const offered = panel ? rowButtonFor(node, r) : null
+  const shown = offered && panel.buttons.find((b) => b.id === offered.button.id)
+  return (
+    <div className={'xeplr-factory-details-row' + (r.tone ? ' xeplr-factory-details-row--' + r.tone : '') + (shown ? ' xeplr-factory-details-row--button' : '')}>
+      {r.label && <dt>{r.label}</dt>}
+      <dd>{r.href ? <a href={r.href} target={/^https?:/i.test(r.href) ? '_blank' : undefined} rel="noreferrer">{r.text}</a> : r.text}</dd>
+      {shown && (
+        <button type="button" className={'xeplr-factory-details-row-button' + (shown.variant === 'danger' ? ' xeplr-factory-details-row-button--danger' : '')}
+          disabled={shown.disabled || panel.pressing === shown.id}
+          aria-label={`${shown.label}: ${[r.label, r.text].filter(Boolean).join(' — ')}`}
+          onClick={() => { panel.clearNote(); onRun({ button: { ...shown, ask: offered.button.ask }, values: offered.values }) }}>
+          {shown.label}
+        </button>
+      )}
     </div>
   )
 }

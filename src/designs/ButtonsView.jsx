@@ -5,7 +5,7 @@ import { boxStyle, fieldStyle } from './styles.js'
 import FileField from './FileField.jsx'
 import { scanCodeOnWeb } from './WebScanner.jsx'
 import { webScanSupported } from '../webScan.js'
-import { askFields, askFieldStart, askFieldValues, askDayLimit, checklistOptionsOf, askChoiceOptions, isFedChoice, emptyRow, startRowsOf, MAX_ASK_ROWS, tickByCode, chooseByCode } from '../buttons.js'
+import { askFields, askFieldStart, askFieldValues, askDayLimit, checklistOptionsOf, askChoiceOptions, isFedChoice, fedChoiceStart, emptyRow, startRowsOf, MAX_ASK_ROWS, tickByCode, chooseByCode } from '../buttons.js'
 
 // A PANEL OF BUTTONS. Each runs a function of the app on the server, with the
 // parameters the screen gives it; which ones show, and which are greyed out,
@@ -80,12 +80,12 @@ export default function ButtonsView({ node, design, panel }) {
  * ONE button pressed on its own — a row's "…" entry: its dialog when it asks
  * first, else pressed at once. `onClose` when it is done or cancelled.
  */
-export function RunButton({ button, panel, onClose }) {
+export function RunButton({ button, panel, onClose, preset }) {
   const started = useRef(false)
   useEffect(() => {
     if (button.ask || started.current) return
     started.current = true
-    Promise.resolve(panel.press(button)).finally(onClose)
+    Promise.resolve(panel.press(button, undefined, undefined, preset || undefined)).finally(onClose)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!button.ask) return null
   const note = panel.note
@@ -99,6 +99,7 @@ export function RunButton({ button, panel, onClose }) {
       options={panel.options ? (field) => panel.options(button, field) : null}
       readFile={panel.readFile}
       record={panel.record}
+      preset={preset}
       onConfirm={async (typed, files, values) => { if (await panel.press(button, typed, files, values)) onClose() }}
     />
   )
@@ -116,10 +117,12 @@ function rowStart(f) {
   return f && f.newRow ? { gridColumnStart: 1 } : undefined
 }
 
-function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile, record, options }) {
+function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile, record, options, preset }) {
   const ask = button.ask || {}
   const file = ask.file && typeof ask.file === 'object' ? ask.file : null
-  const fields = askFields(button)
+  // PRESET: the values a details row gives its button (which cost line) — not asked, sent as given.
+  const given0 = preset && typeof preset === 'object' ? preset : {}
+  const fields = askFields(button).filter((f) => !Object.prototype.hasOwnProperty.call(given0, f.name))
   const [typed, setTyped] = useState('')
   const [files, setFiles] = useState([])
   // Each asked value starts from the record (`fill`): asked again, it shows what was given last.
@@ -156,7 +159,13 @@ function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile,
       if (!options) { setOffered((o) => ({ ...o, [f.name]: { list: [], error: 'No buttonOptions was provided, so this list cannot be loaded' } })); return }
       setOffered((o) => ({ ...o, [f.name]: { loading: true, list: [] } }))
       Promise.resolve(options(f.name))
-        .then((list) => { if (live) setOffered((o) => ({ ...o, [f.name]: { list: checklistOptionsOf(list) } })) })
+        .then((list) => {
+          if (!live) return
+          const entries = checklistOptionsOf(list)
+          setOffered((o) => ({ ...o, [f.name]: { list: entries } }))
+          // A fed choice starts on the record's value when offered, else on its only entry.
+          if (isFedChoice(f)) setGiven((g) => ({ ...g, [f.name]: fedChoiceStart(f, entries, record, g[f.name]) }))
+        })
         .catch((err) => { if (live) setOffered((o) => ({ ...o, [f.name]: { list: [], error: err.message || 'Could not load the list' } })) })
     })
     // ROWS that start from what was given last time (startFrom), asked for
@@ -184,7 +193,9 @@ function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile,
   }
   const confirm = () => {
     const offeredIds = Object.fromEntries(fields.filter((f) => f.type === 'checklist' || isFedChoice(f)).map((f) => [f.name, ((offered[f.name] || {}).list || []).map((o) => o.id)]))
-    const out = askFieldValues(button, given, undefined, offeredIds)
+    // A preset value is the server's to check (its function is asked again there).
+    const out = askFieldValues({ ...button, ask: { ...ask, fields } }, given, undefined, offeredIds)
+    out.values = { ...given0, ...out.values }
     if (out.errors.length) { setShown(Object.fromEntries(out.errors.map((e) => [e.field, e.message]))); return }
     setShown({})
     onConfirm(typed, files, out.values)
@@ -321,6 +332,35 @@ function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile,
                     </div>
                   )
                 }
+                if (f.type === 'choice' && f.display === 'radio') {
+                  // EVERY OPTION AT ONCE: one press chooses; pressing the chosen one again, when it is not required, clears it.
+                  const fed = isFedChoice(f) ? (offered[f.name] || { loading: true, list: [] }) : null
+                  const choices = fed ? fed.list.map((o) => ({ value: o.id, label: o.label, sub: o.sub })) : askChoiceOptions(f)
+                  const pick = (v) => { setGiven((g) => ({ ...g, [f.name]: !f.required && g[f.name] === v ? '' : v })); setShown((m) => ({ ...m, [f.name]: undefined })) }
+                  return (
+                    <fieldset key={f.name} style={rowStart(f)} className="xeplr-factory-ask-field xeplr-factory-ask-radios"
+                      aria-describedby={shown[f.name] ? `${fid}-error` : undefined}>
+                      <legend className="xeplr-factory-ask-label">{f.label}{f.required ? ' *' : ''}</legend>
+                      {fed && fed.loading && <span className="xeplr-factory-hint">Loading…</span>}
+                      {fed && fed.error && <span className="xeplr-factory-ask-field-error" role="alert">{fed.error}</span>}
+                      {fed && !fed.loading && !fed.error && !fed.list.length && <span className="xeplr-factory-hint">Nothing to choose</span>}
+                      <div className="xeplr-factory-ask-radio-list" role="radiogroup" aria-label={f.label} aria-required={f.required || undefined} aria-invalid={shown[f.name] ? true : undefined}>
+                        {choices.map((o) => {
+                          const on = String(given[f.name] ?? '') === String(o.value)
+                          return (
+                            <label key={o.value} className={`xeplr-factory-ask-radio${on ? ' xeplr-factory-ask-radio--on' : ''}`}>
+                              <input type="radio" name={fid} value={o.value} checked={on} disabled={busy}
+                                onChange={() => pick(String(o.value))}
+                                onClick={() => { if (on && !f.required) pick(String(o.value)) }} />
+                              <span className="xeplr-factory-ask-radio-text">{o.label}{o.sub ? <span className="xeplr-factory-ask-radio-sub">{o.sub}</span> : null}</span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                      {shown[f.name] && <span className="xeplr-factory-ask-field-error" id={`${fid}-error`} role="alert">{shown[f.name]}</span>}
+                    </fieldset>
+                  )
+                }
                 if (f.type === 'choice') {
                   const fed = isFedChoice(f) ? (offered[f.name] || { loading: true, list: [] }) : null
                   const choices = fed ? fed.list.map((o) => ({ value: o.id, label: o.sub ? `${o.label} · ${o.sub}` : o.label })) : askChoiceOptions(f)
@@ -417,7 +457,7 @@ function AskDialog({ button, busy, error, onCancel, onConfirm, upload, readFile,
         <footer className="xeplr-factory-ask-foot">
           <button type="button" className="xeplr-factory-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
           <button type="button" className={button.variant === 'danger' ? 'xeplr-factory-danger' : 'xeplr-factory-primary'} onClick={confirm} disabled={busy || missing}>
-            {busy ? 'Working…' : button.label}
+            {busy ? 'Working…' : ask.confirm || button.label}
           </button>
         </footer>
       </div>
