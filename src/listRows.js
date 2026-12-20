@@ -50,6 +50,16 @@ export function journeyOf(value) {
 }
 
 /**
+ * A steps hover box's answer as SEVERAL ROWS — [{ label, sub?, steps: [...] }]
+ * (an order's trips, each its own journey) — or null when it is one journey.
+ */
+export function stepRowsOf(list) {
+  if (!Array.isArray(list) || !list.length || !list.every((g) => g && Array.isArray(g.steps))) return null
+  const str = (v) => (v === undefined || v === null ? '' : String(v))
+  return list.filter((g) => g.steps.length).map((g) => ({ label: str(g.label), sub: str(g.sub), steps: g.steps }))
+}
+
+/**
  * A progress value as drawn, or null when it cannot be read.
  *   { done: 3, of: 5, label: 'tasks' } → { done: 3, of: 5, label: 'tasks', words: '3 of 5 tasks', ratio: 0.6, complete: false }
  * The bar is clamped to 0–100%; the words say what the row says.

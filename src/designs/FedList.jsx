@@ -8,7 +8,7 @@ import { BADGE_TONES } from '../buttons.js'
 import { Icon } from './icons.jsx'
 import { Steps, RowMenu } from './listExtras.jsx'
 import { RunButton } from './ButtonsView.jsx'
-import { pickOf, rowMenuButton, progressOf } from '../listRows.js'
+import { pickOf, rowMenuButton, progressOf, stepRowsOf } from '../listRows.js'
 import { COLUMN_ICONS } from '../buttons.js'
 
 // A LIST WHOSE ROWS A FUNCTION WORKS OUT (rowsFrom) — live, in @xeplr/ui-table.
@@ -513,7 +513,15 @@ function Activity({ text: line, details, detailsAs, onOpenAt, marker }) {
           {!items && <div className="xeplr-factory-hint">Loading…</div>}
           {items && items.error && <div className="xeplr-factory-error-inline" role="alert">{items.error}</div>}
           {items && !items.error && !items.list.length && <div className="xeplr-factory-hint">Nothing yet.</div>}
-          {asSteps && items && !items.error && items.list.length > 0 && <Steps value={items.list} notYet="Not yet" />}
+          {asSteps && items && !items.error && items.list.length > 0 && (stepRowsOf(items.list)
+            // SEVERAL ROWS (an order's trips): each a label and its own steps.
+            ? stepRowsOf(items.list).map((g, i) => (
+              <div key={i} className="xeplr-factory-activity-steps-row">
+                <span className="xeplr-factory-activity-steps-label">{g.label}{g.sub ? <span className="xeplr-factory-activity-sub"> · {g.sub}</span> : null}</span>
+                <Steps value={g.steps} notYet="Not yet" />
+              </div>
+            ))
+            : <Steps value={items.list} notYet="Not yet" />)}
           {!asSteps && items && items.list.map((it, i) => {
             const body = (
               <>

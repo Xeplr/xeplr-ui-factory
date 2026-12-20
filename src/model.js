@@ -32,7 +32,7 @@ export {
 export {
   TEXT_KIND, TEXT_VERSION, MAX_TEXT, TEXT_SETTINGS, TEXT_FORMATS, createText, setTextProperty, validateText, textValues, textSamplePaths, fillText
 } from './text.js'
-export { ROW_MENU_ACTIONS, ROW_RUN_KEYS, rowMenuButton, rowMenuButtons, journeyOf, progressOf, menuItemsFor } from './listRows.js'
+export { ROW_MENU_ACTIONS, ROW_RUN_KEYS, rowMenuButton, rowMenuButtons, journeyOf, progressOf, stepRowsOf, menuItemsFor } from './listRows.js'
 // A screen's events: functions picked by name, run on the server.
 export { SCREEN_EVENTS, SCREEN_EVENT_KEYS, DECIDE_EVENT, FUNCTION_NAME, screenFunctions, missingFunctions, functionProblems, setEvent, functionsFor } from './events.js'
 // Buttons and lists whose rows a function works out — names and values only.

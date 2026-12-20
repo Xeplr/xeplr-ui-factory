@@ -1231,6 +1231,9 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
    as wide as its steps, scrolling sideways on a narrow screen. */
 .xeplr-factory-activity-box--steps { width: max-content !important; padding: 12px 10px 8px; }
 .xeplr-factory-activity-box--steps .xeplr-factory-journey-step { flex: 1 0 104px; min-width: 104px; }
+/* Several rows of steps (an order's trips): a label over each. */
+.xeplr-factory-activity-steps-row + .xeplr-factory-activity-steps-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--xf-border); }
+.xeplr-factory-activity-steps-label { display: block; font-size: .8em; font-weight: 600; letter-spacing: .02em; color: var(--xf-ink); margin: 0 4px 6px; }
 .xeplr-factory-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ── the "…" at the end of a row (the list's rowMenu) ───────────────────── */
