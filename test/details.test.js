@@ -157,6 +157,21 @@ console.log('a button on a row (rowButtons) and a link on an item')
   check('an item\'s link: a web address kept, anything else dropped', items[0].href === 'https://gharart.com/products/vase' && items[1].href === null)
 }
 
+console.log('a journey with tabs (an order\'s trips)')
+{
+  const step = (label, done) => ({ label, at: done ? '1 Dec' : '', done })
+  const out = detailsOf({ sections: [{ kind: 'journey', title: 'Timeline', selected: 1, tabs: [
+    { label: 'Trip 1 · To the customer', steps: [step('Placed', true), step('Delivered', true)] },
+    { label: 'Trip 2 · Coming back', sub: 'AWB R1', steps: [step('AWB given', true), step('Received', false)] },
+    { label: 'No steps', steps: [] },
+    { label: '', steps: [step('x', true)] }
+  ] }, { kind: 'journey', tabs: [{ label: 'Only', steps: [step('A', true)] }], selected: 9 }] })
+  const j = out.sections[0]
+  check('tabs with steps and a label kept, the rest dropped', j.tabs.length === 2 && j.tabs[1].sub === 'AWB R1', JSON.stringify(j.tabs))
+  check('the one shown first: as said', j.selected === 1 && j.steps[0].label === 'AWB given')
+  check('said out of range: the last', out.sections[1].selected === 0)
+}
+
 const failed = results.filter(([, ok]) => !ok)
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 if (failed.length) process.exit(1)

@@ -62,10 +62,28 @@ function Header({ section: s }) {
 /** The record's journey, across: each step, reached or not yet. Scrolls sideways on a narrow phone. */
 function Journey({ section: s }) {
   const t = useNativeTheme()
-  const steps = Array.isArray(s.steps) ? s.steps : []
+  // With tabs (an order's trips): a tap on one shows its own steps.
+  const [shown, setShown] = useState(s.tabs ? s.selected : 0)
+  const tab = s.tabs ? s.tabs[Math.min(shown, s.tabs.length - 1)] : null
+  const steps = tab ? tab.steps : Array.isArray(s.steps) ? s.steps : []
   return (
     <View style={{ marginBottom: GAP, backgroundColor: t.surface, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, paddingVertical: 10 }}>
       {s.title ? <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', marginHorizontal: 12, marginBottom: 6 }}>{s.title.toUpperCase()}</Text> : null}
+      {s.tabs && s.tabs.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 8, marginBottom: 8 }} accessibilityRole="radiogroup">
+          {s.tabs.map((tb, i) => {
+            const on = i === shown
+            return (
+              <Pressable key={i} onPress={() => setShown(i)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                         style={{ minHeight: 44, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10, borderWidth: 1, justifyContent: 'center',
+                                  borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accent : t.surface }}>
+                <Text style={{ color: on ? t.accentInk : t.ink, fontWeight: '700', fontSize: 14 }}>{tb.label}</Text>
+                {tb.sub ? <Text style={{ color: on ? t.accentInk : t.muted, fontSize: 12 }}>{tb.sub}</Text> : null}
+              </Pressable>
+            )
+          })}
+        </ScrollView>
+      ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 14 }}>
         {steps.map((st, i) => {
           const c = st.done ? toneColor(t, st.tone || 'success') : t.border

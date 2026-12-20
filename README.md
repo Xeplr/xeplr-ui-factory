@@ -1338,7 +1338,10 @@ actions.register({ name: 'orderDetails', event: 'recordDetails', execute: async 
   — the record's own line, big, with coloured pills;
   `{ kind: 'journey', title?, steps: [{ label, at, sub, done, tone? }] }` — a
   dot per step joined by a line, green up to where the record is (the same
-  journey a list column draws with `display: "steps"`); and
+  journey a list column draws with `display: "steps"`) — or, with `tabs`
+  (`[{ label, sub?, steps }]`, at most 10, `selected`: the one shown first,
+  else the last), **a journey per stage**, one press on a tab showing its
+  own: an order's trips (to the customer, coming back, sent again); and
   `{ kind: 'video', title?, src, type?, poster?, marks?: [{ at, label }] }` — a
   **recorded video played in the page** (see below).
 

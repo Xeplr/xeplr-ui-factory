@@ -28,6 +28,11 @@ doc = { ...doc, nodes: doc.nodes.map((n, i) => ({ ...n, y: i * 0.9, h: i === 0 ?
 
 const api = {
   fetchDetails: async () => { await wait(40); return { sections: [
+    { kind: 'journey', selected: 2, tabs: [
+      { label: 'Trip 1 · To the customer', steps: [{ label: 'Placed', at: '1 Dec', done: true }, { label: 'Shipped', at: '2 Dec', done: true }, { label: 'Delivered', at: '4 Dec', done: true }] },
+      { label: 'Trip 2 · Coming back', sub: 'AWB R1', steps: [{ label: 'AWB given', at: '6 Dec', done: true }, { label: 'On its way back', at: '7 Dec', done: true }, { label: 'Received at the warehouse', at: '9 Dec', done: true }] },
+      { label: 'Trip 3 · Sending again', steps: [{ label: 'Added', at: '9 Dec', done: true }, { label: 'Ready to pack', at: '', done: false }, { label: 'Packed', done: false }, { label: 'Shipped', done: false }, { label: 'Delivered', done: false }] }
+    ] },
     { title: 'Items (1)', items: [{ name: 'Geo Twist Candle Holder', detail: 'Small · GAD1536 · ₹7,540\n1 delivered · ⚠ 1 broken — not decided', qty: 1, href: 'https://gharart.com/products/geo-twist' }] },
     { title: 'Costs (₹105)', rows: state.lines.map((l) => ({ label: 'Trip 1', text: l.text, button: { id: 'remove-cost', values: { lineId: l.id }, title: 'Remove ' + l.text.split(' — ')[0] + '?' } })) }
   ] } },

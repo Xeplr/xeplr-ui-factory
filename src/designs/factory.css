@@ -1422,6 +1422,16 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-details-row dt { color: var(--xf-muted); font-size: .9em; }
 .xeplr-factory-details-row dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .xeplr-factory-details-row:not(:has(dt)) { grid-template-columns: minmax(0, 1fr); }
+/* A journey's tabs (an order's trips): one press shows that one's steps. */
+.xeplr-factory-details-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.xeplr-factory-details-tab { position: relative; display: inline-flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 6px 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--xf-border); background: var(--xf-surface); color: var(--xf-ink); user-select: none; line-height: 1.2; }
+.xeplr-factory-details-tab input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.xeplr-factory-details-tab:hover { border-color: color-mix(in srgb, var(--xf-accent) 55%, var(--xf-border)); }
+.xeplr-factory-details-tab--on { background: var(--xf-accent); border-color: var(--xf-accent); color: var(--xf-accent-ink); }
+.xeplr-factory-details-tab:has(input:focus-visible) { outline: 2px solid var(--xf-accent); outline-offset: 2px; }
+.xeplr-factory-details-tab-label { font-weight: 600; }
+.xeplr-factory-details-tab-sub { font-size: .8em; opacity: .85; }
 /* A row with its button (rowButtons) at the end: label · value · Remove. */
 .xeplr-factory-details-row--button { grid-template-columns: minmax(80px, 34%) minmax(0, 1fr) auto; align-items: center; }
 .xeplr-factory-details-row--button:not(:has(dt)) { grid-template-columns: minmax(0, 1fr) auto; }

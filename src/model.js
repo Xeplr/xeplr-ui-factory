@@ -47,7 +47,7 @@ export { wordAt, takeSuggestion, shouldSuggestWord, suggestionsList } from './su
 // A record's feed: comments and its history, from a function (event "feedEntries").
 export { FEED_EVENT, FEED_KINDS, FEED_ORDERS, MAX_FEED_ENTRIES, MAX_ENTRY_TEXT, MAX_ENTRY_BUTTONS, MIN_FEED_REFRESH, CARD_TONES, MAX_CARD_TICKS, MAX_ENTRY_FILES, fileViewKind, entriesOf, entryButtonsOf, shownEntries, initials, composeValues, convertParams, feedProblems } from './feed.js'
 // A record's details: read-only sections from a function (event "recordDetails").
-export { DETAILS_EVENT, MAX_SECTIONS, MAX_ROWS, MAX_ITEMS, MAX_DETAIL_TEXT, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, safeHref, safeVideoSrc, videoMarksOf, detailsOf, detailsProblems, rowButtonFor, MAX_ROW_BUTTON_VALUES } from './details.js'
+export { DETAILS_EVENT, MAX_SECTIONS, MAX_ROWS, MAX_ITEMS, MAX_DETAIL_TEXT, MAX_JOURNEY_TABS, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, safeHref, safeVideoSrc, videoMarksOf, detailsOf, detailsProblems, rowButtonFor, MAX_ROW_BUTTON_VALUES } from './details.js'
 // Which pages are drawn from documents and which are web only (ui/pages.json).
 export { checkInventory, routesIn, pageWarnings, webOnlyMenus } from './pagesInventory.js'
 export { guardChange, textAfter, hookOutput } from './uiGuard.js'
