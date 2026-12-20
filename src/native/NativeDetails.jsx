@@ -4,14 +4,20 @@
 // opens), a recorded video (opened in the phone's own player). "More" asks
 // for what the function keeps for when it is asked.
 // Presentation only (useRecordDetails).
+import { useState } from 'react'
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native'
 import { Btn, Pill, toneColor, GAP, RADIUS } from './parts.jsx'
 import { useNativeTheme } from './theme.js'
+import { NativeRunButton } from './NativeButtons.jsx'
+import { rowButtonFor } from '../details.js'
 
 export default function NativeDetails({ node, details, host }) {
   const t = useNativeTheme()
+  // A row's button (rowButtons), while it is asked or pressed.
+  const [running, setRunning] = useState(null)
   const p = node.props || {}
   if (!details) return null
+  const rowKit = { node, panel: details.rowPanel || null, onRun: setRunning }
   const nothing = !details.loading && !details.error && !details.waiting && details.sections.length === 0
   if (nothing && !p.empty) return null
   return (
@@ -20,22 +26,23 @@ export default function NativeDetails({ node, details, host }) {
       {details.error ? <Text style={{ color: t.danger }} accessibilityRole="alert">{details.error}</Text> : null}
       {details.loading && !details.sections.length ? <Text style={{ color: t.muted }}>Loading…</Text> : null}
       {nothing ? <Text style={{ color: t.muted }}>{p.empty}</Text> : null}
-      <Sections sections={details.sections} host={host} />
+      <Sections sections={details.sections} host={host} kit={rowKit} />
       {details.canShowMore ? <Btn label={p.moreLabel || 'More'} small onPress={details.showMore} style={{ alignSelf: 'flex-start' }} /> : null}
       {details.more ? (
         <View style={{ marginTop: GAP }}>
           {details.more.loading ? <Text style={{ color: t.muted }}>Loading…</Text> : null}
           {details.more.error ? <Text style={{ color: t.danger }}>{details.more.error}</Text> : null}
-          <Sections sections={details.more.sections} host={host} />
+          <Sections sections={details.more.sections} host={host} kit={rowKit} />
           {!details.more.loading ? <Btn label="Less" small onPress={details.hideMore} style={{ alignSelf: 'flex-start' }} /> : null}
         </View>
       ) : null}
+      {running && details.rowPanel ? <NativeRunButton button={running.button} preset={running.values} panel={details.rowPanel} host={host} onClose={() => setRunning(null)} /> : null}
     </View>
   )
 }
 
-function Sections({ sections, host }) {
-  return sections.map((s, i) => (s.kind === 'header' ? <Header key={i} section={s} /> : s.kind === 'journey' ? <Journey key={i} section={s} /> : s.kind === 'video' ? <Video key={i} section={s} host={host} /> : <Box key={i} section={s} host={host} />))
+function Sections({ sections, host, kit }) {
+  return sections.map((s, i) => (s.kind === 'header' ? <Header key={i} section={s} /> : s.kind === 'journey' ? <Journey key={i} section={s} /> : s.kind === 'video' ? <Video key={i} section={s} host={host} /> : <Box key={i} section={s} host={host} kit={kit} />))
 }
 
 function Header({ section: s }) {
@@ -105,30 +112,39 @@ function Video({ section: s, host }) {
   )
 }
 
-function Box({ section: s, host }) {
+function Box({ section: s, host, kit }) {
   const t = useNativeTheme()
   return (
     <View style={{ marginBottom: GAP, backgroundColor: t.surface, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, padding: 12 }}>
       {s.title ? <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', marginBottom: 8 }}>{String(s.title).toUpperCase()}</Text> : null}
       {(s.items || []).map((it, j) => (
-        <View key={j} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+        <Pressable key={j} disabled={!it.href} onPress={() => it.href && Linking.openURL(it.href)} accessibilityRole={it.href ? 'link' : undefined}
+                   style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
           {it.src ? <Image source={{ uri: /^\//.test(it.src) && host && host.baseUrl ? host.baseUrl + it.src : it.src }} style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: t.raised }} />
             : <View style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: t.raised }} />}
           <View style={{ flex: 1 }}>
-            {it.name ? <Text style={{ color: t.ink, fontWeight: '600' }}>{it.name}</Text> : null}
+            {it.name ? <Text style={{ color: it.href ? t.accent : t.ink, fontWeight: '600' }}>{it.name}</Text> : null}
             {it.detail ? <Text style={{ color: t.muted, fontSize: 13 }}>{it.detail}</Text> : null}
           </View>
           {it.qty !== null && it.qty !== undefined ? <Text style={{ color: t.ink, fontWeight: '700' }}>× {it.qty}</Text> : null}
-        </View>
+        </Pressable>
       ))}
-      {(s.rows || []).map((r, j) => (
-        <View key={j} style={{ flexDirection: 'row', gap: 10, paddingVertical: 4 }}>
-          {r.label ? <Text style={{ color: t.muted, width: 112, fontSize: 14 }}>{r.label}</Text> : null}
-          {r.href
-            ? <Pressable style={{ flex: 1 }} onPress={() => Linking.openURL(r.href)} accessibilityRole="link"><Text style={{ color: t.accent, fontSize: 15 }}>{r.text}</Text></Pressable>
-            : <Text style={{ flex: 1, color: toneColor(t, r.tone), fontSize: 15 }}>{r.text}</Text>}
-        </View>
-      ))}
+      {(s.rows || []).map((r, j) => {
+        // The button the row offers (rowButtons) at its end — Remove on a cost line.
+        const offered = kit && kit.panel ? rowButtonFor(kit.node, r) : null
+        const shown = offered && kit.panel.buttons.find((b) => b.id === offered.button.id)
+        return (
+          <View key={j} style={{ flexDirection: 'row', gap: 10, paddingVertical: 4, alignItems: shown ? 'center' : undefined }}>
+            {r.label ? <Text style={{ color: t.muted, width: 112, fontSize: 14 }}>{r.label}</Text> : null}
+            {r.href
+              ? <Pressable style={{ flex: 1 }} onPress={() => Linking.openURL(r.href)} accessibilityRole="link"><Text style={{ color: t.accent, fontSize: 15 }}>{r.text}</Text></Pressable>
+              : <Text style={{ flex: 1, color: toneColor(t, r.tone), fontSize: 15 }}>{r.text}</Text>}
+            {shown ? <Btn label={shown.label} small disabled={shown.disabled || kit.panel.pressing === shown.id}
+                          accessibilityLabel={`${shown.label}: ${[r.label, r.text].filter(Boolean).join(' — ')}`}
+                          onPress={() => { kit.panel.clearNote(); kit.onRun({ button: { ...shown, ask: offered.button.ask }, values: offered.values }) }} /> : null}
+          </View>
+        )
+      })}
     </View>
   )
 }

@@ -13,7 +13,7 @@ import { Image, Pressable, Text, TextInput, View } from 'react-native'
 import { Btn, Field, PickList, Sheet, styles, GAP, RADIUS } from './parts.jsx'
 import { NativeInput } from './inputs.jsx'
 import { toneOf, useNativeTheme } from './theme.js'
-import { askFields, askFieldStart, askFieldValues, checklistOptionsOf, askChoiceOptions, isFedChoice, emptyRow, startRowsOf, MAX_ASK_ROWS, tickByCode, chooseByCode } from '../buttons.js'
+import { askFields, askFieldStart, askFieldValues, checklistOptionsOf, askChoiceOptions, isFedChoice, fedChoiceStart, emptyRow, startRowsOf, MAX_ASK_ROWS, tickByCode, chooseByCode } from '../buttons.js'
 
 export default function NativeButtons({ node, panel, host }) {
   const t = useNativeTheme()
@@ -59,12 +59,12 @@ export default function NativeButtons({ node, panel, host }) {
  * ONE button pressed on its own — a list row's "…" entry: its sheet when it
  * asks first, else pressed at once. `onClose` when it is done or cancelled.
  */
-export function NativeRunButton({ button, panel, host, onClose }) {
+export function NativeRunButton({ button, panel, host, onClose, preset }) {
   const started = useRef(false)
   useEffect(() => {
     if (button.ask || started.current) return
     started.current = true
-    Promise.resolve(panel.press(button)).finally(onClose)
+    Promise.resolve(panel.press(button, undefined, undefined, preset || undefined)).finally(onClose)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!button.ask) return null
   const note = panel.note
@@ -79,16 +79,19 @@ export function NativeRunButton({ button, panel, host, onClose }) {
       readFile={panel.readFile}
       record={panel.record}
       host={host}
+      preset={preset}
       onConfirm={async (typed, files, values) => { if (await panel.press(button, typed, files, values)) onClose() }}
     />
   )
 }
 
-function AskSheet({ button, busy, error, onCancel, onConfirm, upload, readFile, record, options, host }) {
+function AskSheet({ button, busy, error, onCancel, onConfirm, upload, readFile, record, options, host, preset }) {
   const t = useNativeTheme()
   const ask = button.ask || {}
   const file = ask.file && typeof ask.file === 'object' ? ask.file : null
-  const fields = askFields(button)
+  // PRESET: the values a details row gives its button (which cost line) — not asked, sent as given.
+  const given0 = preset && typeof preset === 'object' ? preset : {}
+  const fields = askFields(button).filter((f) => !Object.prototype.hasOwnProperty.call(given0, f.name))
   const [typed, setTyped] = useState('')
   const [files, setFiles] = useState(file && file.multiple ? [] : '')
   const [given, setGiven] = useState(() => Object.fromEntries(fields.map((f) => [f.name, askFieldStart(f, record)])))
@@ -105,7 +108,12 @@ function AskSheet({ button, busy, error, onCancel, onConfirm, upload, readFile, 
       Promise.resolve(options(f.name)).then((list) => {
         if (!live) return
         if (f.type === 'rows') { setGiven((g) => ({ ...g, [f.name]: startRowsOf(f, list) })); setOffered((o) => ({ ...o, [f.name]: { list: [] } })) }
-        else setOffered((o) => ({ ...o, [f.name]: { list: checklistOptionsOf(list) } }))
+        else {
+          const entries = checklistOptionsOf(list)
+          setOffered((o) => ({ ...o, [f.name]: { list: entries } }))
+          // A fed choice starts on the record's value when offered, else on its only entry.
+          if (isFedChoice(f)) setGiven((g) => ({ ...g, [f.name]: fedChoiceStart(f, entries, record, g[f.name]) }))
+        }
       }, (err) => { if (live) setOffered((o) => ({ ...o, [f.name]: { list: [], error: err.message || 'Could not load the list' } })) })
     })
     return () => { live = false }
@@ -146,17 +154,17 @@ function AskSheet({ button, busy, error, onCancel, onConfirm, upload, readFile, 
   const missing = Boolean(file && file.required && !fileList.length)
   const confirm = () => {
     const offeredIds = Object.fromEntries(fields.filter((f) => f.type === 'checklist' || isFedChoice(f)).map((f) => [f.name, ((offered[f.name] || {}).list || []).map((o) => o.id)]))
-    const out = askFieldValues(button, given, undefined, offeredIds)
+    const out = askFieldValues({ ...button, ask: { ...ask, fields } }, given, undefined, offeredIds)
     if (out.errors.length) { setShown(Object.fromEntries(out.errors.map((e) => [e.field, e.message]))); return }
     setShown({})
-    onConfirm(typed, fileList, out.values)
+    onConfirm(typed, fileList, { ...given0, ...out.values })
   }
 
   return (
     <Sheet visible title={ask.title || `${button.label}?`} onClose={onCancel} busy={busy}
            footer={<>
              <Btn label="Cancel" onPress={onCancel} disabled={busy} />
-             <Btn label={busy ? 'Working' : button.label} busy={busy} variant={button.variant === 'danger' ? 'danger' : 'primary'} onPress={confirm} disabled={missing} />
+             <Btn label={busy ? 'Working' : ask.confirm || button.label} busy={busy} variant={button.variant === 'danger' ? 'danger' : 'primary'} onPress={confirm} disabled={missing} />
            </>}>
       {ask.message ? <Text style={{ color: t.ink, fontSize: 16, marginBottom: GAP }}>{ask.message}</Text> : null}
       {fields.map((f) => {
@@ -223,6 +231,31 @@ function AskSheet({ button, busy, error, onCancel, onConfirm, upload, readFile, 
                 </View>
               ))}
               {rows.length < max ? <Btn label={`+ ${f.addLabel || `Add ${what.toLowerCase()}`}`} small onPress={() => set(f.name, [...rows, emptyRow(f)])} disabled={busy} /> : null}
+            </Field>
+          )
+        }
+        if (f.type === 'choice' && f.display === 'radio') {
+          // EVERY OPTION AT ONCE: one tap chooses; tapping the chosen one again, when it is not required, clears it.
+          const fed = isFedChoice(f) ? (offered[f.name] || { loading: true, list: [] }) : null
+          const items = fed ? fed.list.map((o) => ({ id: o.id, name: o.label, sub: o.sub })) : askChoiceOptions(f).map((o) => ({ id: o.value, name: o.label }))
+          return (
+            <Field key={f.name} label={f.label} required={f.required} error={err || (fed && fed.error)}>
+              {fed && fed.loading ? <Text style={{ color: t.muted }}>Loading…</Text> : null}
+              {fed && !fed.loading && !fed.error && !items.length ? <Text style={{ color: t.muted }}>Nothing to choose</Text> : null}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
+                {items.map((o) => {
+                  const on = String(given[f.name] ?? '') === String(o.id)
+                  return (
+                    <Pressable key={o.id} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: busy }}
+                               onPress={() => set(f.name, !f.required && on ? '' : String(o.id))}
+                               style={{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 22, borderWidth: 1, justifyContent: 'center',
+                                        borderColor: on ? t.accent : err ? t.danger : t.border, backgroundColor: on ? t.accent : t.field }}>
+                      <Text style={{ color: on ? t.accentInk || '#fff' : t.ink, fontSize: 15, fontWeight: on ? '700' : '500' }}>{o.name}</Text>
+                      {o.sub ? <Text style={{ color: on ? t.accentInk || '#fff' : t.muted, fontSize: 12 }}>{o.sub}</Text> : null}
+                    </Pressable>
+                  )
+                })}
+              </View>
             </Field>
           )
         }

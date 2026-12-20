@@ -2,7 +2,7 @@
 // screen may say and what an answer becomes.
 //
 // Plain script: prints its checks, exits non-zero on failure. No framework.
-import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, safeVideoSrc, videoMarksOf, detailsProblems, MAX_ROWS, MAX_SECTIONS, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
+import { validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, inputNodes, DETAILS_EVENT, detailsOf, safeHref, safeVideoSrc, videoMarksOf, detailsProblems, rowButtonFor, buttonById, MAX_ROW_BUTTON_VALUES, MAX_ROWS, MAX_SECTIONS, MAX_VIDEO_MARKS, MAX_VIDEO_SRC, screenFromSpec, SCREEN_LAYOUTS } from '../src/model.js'
 
 const results = []
 const check = (name, cond, detail) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (!cond && detail ? ' — ' + detail : '')) }
@@ -129,6 +129,32 @@ console.log('a details panel\'s props')
   check('every prop right: no problems', detailsProblems({ title: 'T', columns: 2, moreLabel: 'More', empty: 'None' }, at).length === 0)
   const bad = detailsProblems({ title: 1, columns: 5, moreLabel: false, empty: [] }, at).map((e) => e.path)
   check('each wrong prop refused', same(bad, [at + '.props.title', at + '.props.columns', at + '.props.moreLabel', at + '.props.empty']), JSON.stringify(bad))
+}
+
+console.log('a button on a row (rowButtons) and a link on an item')
+{
+  const REMOVE = { id: 'remove-cost', label: 'Remove', action: 'removeOrderCost', variant: 'danger',
+    ask: { title: 'Remove a cost', note: 'Why (optional)', fields: [{ name: 'lineId', label: 'Cost', type: 'choice', required: true, optionsFrom: 'orderCostLines' }] } }
+  const doc = screen({ rowButtons: [REMOVE] })
+  check('a panel with row buttons: valid', errs(doc).length === 0, errs(doc).join('; '))
+  check('the button is the screen\'s, found by its id (what a press names)', Boolean(buttonById(doc, 'remove-cost')))
+  check('its functions are checked at publish', nodeFunctions(doc).some((f) => f.name === 'removeOrderCost') && nodeFunctions(doc).some((f) => f.name === 'orderCostLines'))
+  check('not a list: refused', errs(screen({ rowButtons: 'remove' })).some((e) => /rowButtons: must be a list of buttons/.test(e)))
+  const out = detailsOf({ sections: [{ title: 'Costs', rows: [
+    { label: 'Trip 1', text: 'Shipping ₹80', button: { id: 'remove-cost', values: { lineId: 'c1', bad: { x: 1 }, 'no way': 'x' }, title: 'Remove Shipping ₹80?' } },
+    { label: 'Trip 2', text: 'Invoice ₹75' },
+    { label: 'Trip 3', text: 'Box ₹5', button: { id: '<script>' } }
+  ] }, { title: 'Items', items: [{ name: 'Vase', href: 'https://gharart.com/products/vase' }, { name: 'Bad', href: 'javascript:alert(1)' }] }] })
+  const rows = out.sections[0].rows
+  check('a row\'s button: its id, the values its fields are given (plain ones only), its title', same(rows[0].button, { id: 'remove-cost', values: { lineId: 'c1' }, title: 'Remove Shipping ₹80?' }), JSON.stringify(rows[0].button))
+  check('a row without one, or a bad id: none', rows[1].button === null && rows[2].button === null)
+  const node = doc.nodes[0]
+  const got = rowButtonFor(node, rows[0])
+  check('pressed as the panel\'s button, with the row\'s title and values', got && got.button.action === 'removeOrderCost' && got.button.ask.title === 'Remove Shipping ₹80?' && got.values.lineId === 'c1')
+  check('an id the panel has not: nothing to press', rowButtonFor(node, { button: { id: 'other', values: {} } }) === null)
+  check('at most ' + MAX_ROW_BUTTON_VALUES + ' values', Object.keys(detailsOf({ sections: [{ rows: [{ text: 'x', button: { id: 'a', values: Object.fromEntries(Array.from({ length: 30 }, (_, k) => ['v' + k, 'x'])) } }] }] }).sections[0].rows[0].button.values).length === MAX_ROW_BUTTON_VALUES)
+  const items = out.sections[1].items
+  check('an item\'s link: a web address kept, anything else dropped', items[0].href === 'https://gharart.com/products/vase' && items[1].href === null)
 }
 
 const failed = results.filter(([, ok]) => !ok)

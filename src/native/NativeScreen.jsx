@@ -198,7 +198,7 @@ function Control({ node, ctrl, host, props }) {
     case 'buttons':
       return <NativeButtons node={node} panel={ctrl.buttonsFor ? ctrl.buttonsFor(node) : null} host={host} />
     case 'details':
-      return <NativeDetails node={node} details={ctrl.detailsFor ? ctrl.detailsFor(node) : null} host={host} />
+      return <NativeDetails node={node} details={ctrl.detailsFor ? { ...ctrl.detailsFor(node), rowPanel: ctrl.detailsButtonsFor && node.props && Array.isArray(node.props.rowButtons) && node.props.rowButtons.length ? ctrl.detailsButtonsFor(node) : null } : null} host={host} />
     case 'recorder':
       // Recording needs a computer: one screen and full screen cannot be checked on a phone.
       return <Text style={{ color: t.ink, marginBottom: GAP }}>{(node.props && node.props.title ? node.props.title + ' — ' : '') + 'this needs a computer with a camera. Open the same link in Google Chrome or Microsoft Edge on a computer.'}</Text>

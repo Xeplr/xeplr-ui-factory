@@ -915,7 +915,7 @@ CONTROLS.details = {
   input: false,
   defaultSize: { w: 0.92, h: 0.3 },
   defaults: { title: '', columns: 2 },
-  props: ['title', 'detailsFrom', 'columns', 'moreLabel', 'empty', 'style'],
+  props: ['title', 'detailsFrom', 'columns', 'moreLabel', 'empty', 'rowButtons', 'style'],
   validation: [],
   styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
   properties: [

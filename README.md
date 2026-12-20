@@ -659,13 +659,32 @@ answering `[{ id, label?, sub? }]` as a checklist's does) instead of `options`:
 { "name": "fromId", "label": "Customer to merge into this one", "type": "choice", "required": true, "optionsFrom": "mergeCandidates" }
 ```
 
-It starts empty; the server asks the function again on the press and refuses
-one it no longer offers.
+The server asks the function again on the press and refuses one it no longer
+offers.
 
 The function takes it as a string input — give that input the same `options`
-and publishing checks the two agree. Asked again, it starts from the record's
-`fill` field when that is still one of the options. In the builder, an input
-with `options` is offered as a choice.
+and publishing checks the two agree. In the builder, an input with `options`
+is offered as a choice.
+
+**Where it starts.** The record's `fill` field when that is one of the
+options — for a fed choice, once the function's entries have come (the trip
+an order is on: `"fill": "currentTripNo"`). Otherwise, **a choice with one
+option only starts on it** (an order with one trip has it chosen already);
+with several, on nothing.
+
+**`"display": "radio"`** draws every option at once — one press chooses, no
+dropdown to open first. Best for a short list (a cost's kind: Shipping · Box ·
+Return · Damage · Other). Pressing the chosen one again clears it when the
+field is not `required`. A fed choice can be drawn so too. On a phone, a row
+of chips.
+
+```json
+{ "name": "kind", "label": "Cost", "type": "choice", "display": "radio", "required": true,
+  "options": [{ "value": "shipping", "label": "Shipping" }, { "value": "box", "label": "Box" }, { "value": "other", "label": "Other" }] }
+```
+
+**`ask.confirm`** names the popup's own button when the button's label does
+not say it — a "Costs" button whose popup adds one: `"confirm": "Add cost"`.
 
 #### A checklist — entries worked out for the record
 
@@ -1287,6 +1306,28 @@ actions.register({ name: 'orderDetails', event: 'recordDetails', execute: async 
 - `href` makes the value a link — `http(s)`, `tel:` (a phone dials) or
   `mailto:`; any other link is dropped and the value stays plain text. A
   picture's `src` must be http(s). `tone` is one of the badge tones.
+- An item's `href` (http(s)) makes **the whole item a link** — its picture,
+  name and detail — opening in a new tab (a product's page on the shop). An
+  item's `detail` keeps its lines ("\n").
+- **A button on a row** — Remove on a cost line — `rowButtons`: buttons exactly
+  as a [buttons panel](#buttons--a-function-and-its-parameters)'s, drawn at the
+  end of each row that names one. The function decides, per row:
+  `button: { id: 'remove-cost', values: { lineId: 'c1' }, title: 'Remove Shipping ₹80?' }`
+  — the id of one of the panel's `rowButtons`, the **values its popup's
+  fields are given** (they are not asked: the row says which line), and
+  optionally the popup's title for this row. The popup asks only what is left
+  (a note, say); a button with no `ask` is pressed at once.
+  ```json
+  "rowButtons": [{ "id": "remove-cost", "label": "Remove", "action": "removeOrderCost", "variant": "danger",
+    "ask": { "title": "Remove a cost", "note": "Why (optional)",
+             "fields": [{ "name": "lineId", "label": "Cost", "type": "choice", "required": true, "optionsFrom": "orderCostLines" }] } }]
+  ```
+  A press runs on the server on **the screen's record**, exactly as a panel's
+  button: its `when`, its parameters, and its fields checked again — a fed
+  choice's value (the line) must be one its function still offers, so a row
+  cannot remove what it does not show. The panel's answer is read again after.
+  Ids are unique across the screen's buttons. On a phone, the same button at
+  the row's end.
 - **"More"** shows when the function answers `more: true`; pressing it asks
   again with `ctx.query.more = true` and draws that answer under the rest.
   Nothing is saved — it is asked again next time.
