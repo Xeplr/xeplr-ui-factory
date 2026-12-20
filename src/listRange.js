@@ -26,6 +26,7 @@ export const DATE_PRESETS = [
   { value: 'last4', label: 'Last 4 days' },
   { value: 'last5', label: 'Last 5 days' },
   { value: 'last7', label: 'Last 7 days' },
+  { value: 'last10', label: 'Last 10 days' },
   { value: 'last30', label: 'Last 30 days' },
   { value: 'thisMonth', label: 'This month' },
   { value: 'lastMonth', label: 'Last month' },
@@ -83,7 +84,7 @@ export function resolveRange(value, today, fallback = 'all', offered = DATE_PRES
   switch (v) {
     case 'today': return { from: today, to: today, preset: v }
     case 'yesterday': { const y = addDays(today, -1); return { from: y, to: y, preset: v } }
-    case 'last2': case 'last3': case 'last4': case 'last5': case 'last7': case 'last30': {
+    case 'last2': case 'last3': case 'last4': case 'last5': case 'last7': case 'last10': case 'last30': {
       const n = Number(v.slice(4))
       return { from: addDays(today, 1 - n), to: today, preset: v }
     }
