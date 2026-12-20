@@ -64,10 +64,7 @@ function Sections({ sections, columns = 2, node, panel, running, onRun }) {
   return (
     <>
       {wide.map((s, i) => (s.kind === 'header' ? <Header key={'w' + i} section={s} /> : s.kind === 'video' ? <Video key={'w' + i + s.src} section={s} /> : (
-        <section key={'w' + i} className="xeplr-factory-details-journey">
-          {s.title && <h4 className="xeplr-factory-details-section-title">{s.title}</h4>}
-          <Steps value={s.steps} notYet="Not yet" />
-        </section>
+        <Journey key={'w' + i + (s.tabs ? s.tabs.map((t) => t.label).join('|') : '')} section={s} />
       )))}
       {boxes.length > 0 && <Boxes sections={boxes} columns={columns} node={node} panel={panel} running={running} onRun={onRun} />}
     </>
@@ -192,5 +189,28 @@ function Row({ row: r, node, panel, onRun }) {
         </button>
       )}
     </div>
+  )
+}
+
+// A JOURNEY — and, with tabs, one per stage (an order's trips): a press on a tab shows its own.
+function Journey({ section: s }) {
+  const [shown, setShown] = useState(s.tabs ? s.selected : 0)
+  const tab = s.tabs ? s.tabs[Math.min(shown, s.tabs.length - 1)] : null
+  return (
+    <section className="xeplr-factory-details-journey">
+      {s.title && <h4 className="xeplr-factory-details-section-title">{s.title}</h4>}
+      {s.tabs && s.tabs.length > 1 && (
+        <div className="xeplr-factory-details-tabs" role="radiogroup" aria-label={s.title || 'Which one'}>
+          {s.tabs.map((t, i) => (
+            <label key={i} className={'xeplr-factory-details-tab' + (i === shown ? ' xeplr-factory-details-tab--on' : '')}>
+              <input type="radio" name={'xf-journey-' + (s.title || '') + s.tabs.length} checked={i === shown} onChange={() => setShown(i)} />
+              <span className="xeplr-factory-details-tab-label">{t.label}</span>
+              {t.sub && <span className="xeplr-factory-details-tab-sub">{t.sub}</span>}
+            </label>
+          ))}
+        </div>
+      )}
+      <Steps value={tab ? tab.steps : s.steps} notYet="Not yet" />
+    </section>
   )
 }

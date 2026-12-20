@@ -18,6 +18,10 @@
 //   { kind: 'journey', title: 'Timeline',
 //     steps: [{ label: 'Placed', at: '19 Nov', sub: 'Shopify', done: true, tone? }] }
 //                                   a dot per step joined by a line — where it is
+//   { kind: 'journey', tabs: [{ label: 'Trip 1 · To the customer', sub?, steps }, …], selected?: 2 }
+//                                   a journey per stage (an order's trips), one
+//                                   shown at a time; a press on a tab shows its
+//                                   own (`selected`: the one shown first, else the last)
 //   { kind: 'video', title: 'Interview video', src: 'https://…/play/<signed>',
 //     type: 'video/webm', poster?: 'https://…/still.jpg',
 //     marks: [{ at: 0, label: 'Question 1' }, { at: 95.5, label: 'Question 2' }] }
@@ -59,6 +63,8 @@ export const MAX_ROWS = 50
 export const MAX_ITEMS = 100
 /** Most characters of one value. */
 export const MAX_DETAIL_TEXT = 2000
+/** Most tabs one journey may have (an order's trips). */
+export const MAX_JOURNEY_TABS = 10
 /** Most marks (moments to jump to) on one video. */
 export const MAX_VIDEO_MARKS = 100
 /** Most characters of a video's address. */
@@ -165,6 +171,19 @@ export function detailsOf(out) {
       continue
     }
     if (s.kind === 'journey') {
+      // TABS: one journey per stage the record went through — an order's trips
+      // (to the customer, coming back, sent again) — one shown at a time.
+      const tabs = (Array.isArray(s.tabs) ? s.tabs : []).filter((t) => t && typeof t === 'object' && text(t.label))
+        .slice(0, MAX_JOURNEY_TABS)
+        .map((t) => ({ label: text(t.label).slice(0, 80), sub: text(t.sub).slice(0, 120) || null, steps: journeyOf(t.steps).slice(0, MAX_ROWS) }))
+        .filter((t) => t.steps.length)
+      if (tabs.length) {
+        const n = Number(s.selected)
+        const selected = Number.isInteger(n) && n >= 0 && n < tabs.length ? n : tabs.length - 1
+        sections.push({ kind: 'journey', title: text(s.title) || null, steps: tabs[selected].steps, tabs, selected })
+        if (sections.length >= MAX_SECTIONS) break
+        continue
+      }
       const steps = journeyOf(s.steps).slice(0, MAX_ROWS)
       if (!steps.length) continue
       sections.push({ kind: 'journey', title: text(s.title) || null, steps })
