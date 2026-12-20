@@ -1851,3 +1851,8 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-progress--info .xeplr-factory-progress-fill { background: var(--xf-info); }
 .xeplr-factory-progress--violet .xeplr-factory-progress-fill { background: var(--xf-violet); }
 .xeplr-factory-progress--muted .xeplr-factory-progress-fill { background: var(--xf-muted); }
+
+/* DESIGNER: a choice fed by a function — the fields it depends on (PropertyPanel FedDependsOn). */
+.xeplr-factory-depends { border: 0; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.xeplr-factory-depends legend { padding: 0; margin-bottom: 4px; }
+.xeplr-factory-depends-item { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }

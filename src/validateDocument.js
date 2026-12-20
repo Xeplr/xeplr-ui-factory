@@ -479,8 +479,16 @@ function checkDataSource(data, at, err, multi) {
     if (data.filterBy !== undefined) checkFilterBy(data.filterBy, `${at}.filterBy`, err, multi)
   } else if (data.source === 'function') {
     if (!(nonEmptyString(data.function) && FUNCTION_NAME.test(data.function))) err(`${at}.function`, 'must name the function (event "fieldOptions") that answers the options, e.g. "emailTemplateOptions"')
-    const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'function')
-    if (extra.length) err(at, `a function source takes only "function" — remove: ${extra.join(', ')}`)
+    const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'function' && k !== 'dependsOn')
+    if (extra.length) err(at, `a function source takes only "function" and "dependsOn" — remove: ${extra.join(', ')}`)
+    if (data.dependsOn !== undefined) {
+      const list = data.dependsOn
+      if (!Array.isArray(list) || !list.length) err(`${at}.dependsOn`, 'must list the fields on this screen whose values the function is given, e.g. ["connectionInfoId"] — or be left out')
+      else list.forEach((name, j) => {
+        if (!(typeof name === 'string' && FIELD_NAME.test(name))) err(`${at}.dependsOn[${j}]`, 'must be a field\'s name')
+        else if (list.indexOf(name) !== j) err(`${at}.dependsOn[${j}]`, `"${name}" is listed twice`)
+      })
+    }
   } else {
     err(`${at}.source`, 'must be "static", "table" or "function"')
   }
@@ -508,6 +516,25 @@ function checkFilterBy(f, at, err, multi) {
 function checkDependents(doc, names, err) {
   const byName = new Map()
   doc.nodes.forEach((n) => { if (n && n.props && typeof n.props.name === 'string') byName.set(n.props.name, n) })
+  // A choice fed by a function names the fields it is given (dependsOn): each
+  // one an input on this screen, never itself, and no chain back to itself.
+  const fedParents = (n) => { const d = n && n.props && n.props.data; return d && d.source === 'function' && Array.isArray(d.dependsOn) ? d.dependsOn.filter((x) => typeof x === 'string' && FIELD_NAME.test(x)) : [] }
+  doc.nodes.forEach((n, i) => {
+    fedParents(n).forEach((field) => {
+      const at = `nodes[${i}].props.data.dependsOn`
+      if (n.props.name === field) { err(at, 'names this field itself — name the fields above it whose values decide these options'); return }
+      if (!byName.has(field) || !names.has(field)) { err(at, `"${field}" is not a field on this screen`); return }
+      const seen = new Set([n.props.name])
+      const walk = (name) => {
+        if (seen.has(name)) return true
+        seen.add(name)
+        const found = fedParents(byName.get(name)).some(walk)
+        seen.delete(name)
+        return found
+      }
+      if (walk(field)) err(at, `goes round in a circle through "${field}" — one of them must not depend on another`)
+    })
+  })
   const parentOf = (n) => { const f = n && n.props && n.props.data && n.props.data.filterBy; return f && typeof f === 'object' && typeof f.field === 'string' ? f.field : null }
   doc.nodes.forEach((n, i) => {
     const field = parentOf(n)

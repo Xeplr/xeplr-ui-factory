@@ -2026,6 +2026,20 @@ actions.register({ name: 'emailTemplateOptions', event: 'fieldOptions',
   execute: async (ctx) => (await templates.list(ctx.tenant.mtId1)).map((t) => ({ id: t.name, name: t.name })) })
 ```
 
+#### A function's options that depend on other fields — `dependsOn`
+
+A database's tables depend on the connection chosen above them; its columns on the table. Name those fields in `dependsOn`:
+
+```json
+{ "source": "function", "function": "databaseTables", "dependsOn": ["connectionInfoId"] }
+```
+
+- The function is given **those fields' values and nothing else** from the form, as `ctx.values` (`{ connectionInfoId: '…' }`). The browser sends them (`fetchFieldOptions({ screen, field, values, signal })` → `?values=<JSON>`); `@xeplr/factory` keeps only the names the PUBLISHED screen lists, so a request cannot hand the function anything else.
+- It is asked again whenever one of them changes, and only that field: the request before is aborted. While one is blank nothing is asked and nothing is offered.
+- A person changing one of them empties the choice (it was one of the old value's options), and anything depending on that in turn. A saved record opens with its own choices offered.
+- The function also gets `ctx.signal`, aborted when the browser stops waiting: pass it on to whatever it reads (a database's table list) so the read stops too.
+- Each name must be a field on this screen, never the field itself, and no chain may lead back to it. In the designer: Options come from → From a function → tick the fields under "Given these fields".
+
 #### One that depends on another — `filterBy`
 
 A defect sub type belongs to a failure type, so the sub type dropdown should offer only the ones of the type chosen above it:
