@@ -39,6 +39,11 @@ console.log('what a screen may say')
   check('ways the app draws: valid', errs(line({ design: { addNew: ways } })).length === 0, errs(line({ design: { addNew: ways } })).join('; '))
   check('on an autocomplete: valid', errs(line({ post: { addNew: [{ label: '＋ New webhook', creator: 'webhook' }] } })).length === 0)
   check('on a fixed list: refused', errs(line({ design: { data: { source: 'static', options: [{ id: 'a', name: 'A' }] }, addNew: 'design_edit' } })).some((e) => /for options from a table/.test(e)))
+  const fed = { data: { source: 'function', function: 'actionChoices' } }
+  check('on options from a server function: valid, with the option the new one is', errs(line({ design: { ...fed, addNew: [{ screen: 'action_edit', value: 'saved:{id}' }] } })).length === 0, errs(line({ design: { ...fed, addNew: [{ screen: 'action_edit', value: 'saved:{id}' }] } })).join('; '))
+  check('a value with no field in braces: refused', errs(line({ design: { ...fed, addNew: [{ screen: 'action_edit', value: 'saved' }] } })).some((e) => /value: must be the option/.test(e)))
+  check('a value on a creator: refused', errs(line({ design: { ...fed, addNew: [{ creator: 'x', value: '{id}' }] } })).some((e) => /value: is for a screen/.test(e)))
+  check('the option a saved record is: its fields put in', madeValue({ type: 'dropdown' }, { id: 12, name: 'Save' }, { value: 'saved:{id}' }).id === 'saved:12' && madeValue({ type: 'dropdown' }, { name: 'Save' }, { value: 'saved:{id}' }) === null && madeValue({ type: 'dropdown' }, { id: 7 }, { value: null }).id === 7)
   check('both a screen and a creator: refused', errs(line({ design: { addNew: [{ screen: 'a', creator: 'b' }] } })).some((e) => /needs one of "screen"/.test(e)))
   check('neither: refused', errs(line({ design: { addNew: [{ label: 'x' }] } })).some((e) => /needs one of "screen"/.test(e)))
   check('a key it does not use: refused', errs(line({ design: { addNew: [{ screen: 'a', code: 'x' }] } })).some((e) => /remove: code/.test(e)))
@@ -47,7 +52,7 @@ console.log('what a screen may say')
   check('on chips (several): refused', errs(line({ post: { multiple: true, addNew: 'x' } })).some((e) => /for one value/.test(e)))
   check('buttons beside Save: valid', errs(line({ footer: 'footer' })).length === 0, errs(line({ footer: 'footer' })).join('; '))
   check('a place that is not the footer: refused', errs(line({ footer: 'top' })).some((e) => /place: must be "footer"/.test(e)))
-  check('a screen key gives one way, named by the screen', JSON.stringify(addNewItems({ addNew: 'design_edit' }, () => 'Design')) === JSON.stringify([{ key: 'add:0', label: '＋ New design', screen: 'design_edit', creator: null, params: null }]))
+  check('a screen key gives one way, named by the screen', JSON.stringify(addNewItems({ addNew: 'design_edit' }, () => 'Design')) === JSON.stringify([{ key: 'add:0', label: '＋ New design', screen: 'design_edit', creator: null, params: null, value: null }]))
   check('what a creator hands back, for each box', madeValue({ type: 'dropdown' }, { id: 7, name: 'A' }).id === 7 && madeValue({ type: 'autocomplete' }, 'Ops').value === 'Ops' && madeValue({ type: 'dropdown' }, {}) === null)
   check('the suggestion that is the new one: by value, else by label', suggestionFor({ value: 'c9' }, [{ value: 'c1' }, { value: 'C9' }]).value === 'C9' && suggestionFor({ value: 'x', label: 'Ops hook' }, [{ value: 'h1', label: 'ops hook' }]).value === 'h1')
 }
@@ -85,6 +90,32 @@ console.log('\na new one made in a screen is picked')
   check('its Save goes to the host', saves.join() === 'design_edit')
   check('the new one is picked in the box', c().values.designId === 'd2', String(c().values.designId))
   check('the options are read again, with it', asked > before && c().optionsFor(box).items.some((o) => o.id === 'd2'))
+  await m.unmount()
+}
+
+console.log('\na new one in a dropdown fed by a server function is picked as its option')
+{
+  const rows = [{ id: 'saved:1', name: 'Save shipments' }, { id: 'courierUpdate', name: 'Courier update' }]
+  let asked = 0
+  const fetchFieldOptions = async ({ signal }) => { asked += 1; return signal ? rows.slice() : [] }
+  const actionScreen = (() => {
+    let d = createScreen({ id: 'action_edit', name: 'Action', source: 'call_actions' })
+    const a = addControl(d, 'text'); d = setNodeProperty(a.document, a.node.id, 'props.name', 'name')
+    return d
+  })()
+  const onSave = async (values) => { rows.push({ id: 'saved:12', name: values.name }); return { id: 12, ...values } }
+  const doc = line({ design: { name: 'actionName', data: { source: 'function', function: 'actionChoices' }, addNew: [{ label: '＋ New action', screen: 'action_edit', value: 'saved:{id}' }] } })
+  const m = await mount({ document: doc, fetchOptions: async () => [], fetchFieldOptions, onSave, screens: { action_edit: actionScreen } })
+  const c = () => m.out.current
+  const box = at(doc, 'actionName')
+  const items = c().addNewFor(box)
+  check('the box offers it', items.length === 1 && items[0].label === '＋ New action' && items[0].value === 'saved:{id}', JSON.stringify(items))
+  check('the options are listed straight away', c().optionsFor(box).items.length === 2, JSON.stringify(c().optionsFor(box)))
+  await act(async () => { await c().startAdd(box, items[0]) })
+  const before = asked
+  await act(async () => { await c().popupSave({ name: 'Save orders' }, { id: null, screen: 'action_edit' }) })
+  check('the new one is picked as ITS option, not the bare row id', c().values.actionName === 'saved:12', String(c().values.actionName))
+  check('the options are read again, with it', asked > before && c().optionsFor(box).items.some((o) => o.id === 'saved:12'))
   await m.unmount()
 }
 
