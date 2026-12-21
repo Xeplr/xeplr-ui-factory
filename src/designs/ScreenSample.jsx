@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { optionsSourceOf } from '../dependent.js'
 import ControlView from './ControlView.jsx'
 import { contentBottom, inputNodes, readingOrder, MARGIN } from '../document.js'
 import { screenStyle } from './styles.js'
@@ -296,7 +297,7 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
               disabled={readOnly}
               value={node.props?.name ? ctrl.values[node.props.name] : undefined}
               error={node.props?.name ? ctrl.errors[node.props.name] : undefined}
-              options={CHOICE_TYPES.includes(node.type) ? (ctrl.choicesFor || ctrl.optionsFor)(node) : undefined}
+              options={CHOICE_TYPES.includes(node.type) ? (ctrl.choicesFor || ctrl.optionsFor)(node) : optionsSourceOf(node) ? ctrl.optionsFor(node) : undefined}
               upload={node.type === 'file' ? ctrl.upload : undefined}
               suggest={node.type === 'autocomplete' && ctrl.suggestFor ? ctrl.suggestFor(node) : undefined}
               onPick={node.type === 'autocomplete' && ctrl.pickSuggestion ? (s) => ctrl.pickSuggestion(node, s) : undefined}

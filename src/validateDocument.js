@@ -183,6 +183,9 @@ export function validateDocument(doc, controls = CONTROLS) {
     if (node.type === 'dropdown' || node.type === 'radio' || node.type === 'multiselect') {
       checkDataSource(props.data, `${at}.props.data`, err, node.type === 'multiselect')
     }
+    if (props.insertValues !== undefined && (node.type === 'text' || node.type === 'textarea')) {
+      checkInsertValues(props.insertValues, `${at}.props.insertValues`, err)
+    }
     if (props.addNew !== undefined && (node.type === 'dropdown' || node.type === 'autocomplete')) {
       checkAddNew(props.addNew, `${at}.props.addNew`, err)
       if (node.type === 'dropdown' && !(props.data && (props.data.source === 'table' || props.data.source === 'function'))) err(`${at}.props.addNew`, 'is for options from a table or a server function — a fixed list is changed in the designer')
@@ -452,6 +455,23 @@ function checkValidation(node, def, at, err) {
  * A dropdown's options: typed in, or read from a table. Either way each option
  * is { id, name } — the id is what is saved, the name is what is shown.
  */
+// A text field's {{values}} (insertValues): { function, dependsOn? } — the
+// function (event fieldOptions) answers [{ id, name }], id being the value's
+// name put between {{ }}, name what it is.
+function checkInsertValues(iv, at, err) {
+  if (!iv || typeof iv !== 'object' || Array.isArray(iv)) { err(at, 'must be { function, dependsOn? } — the function (event "fieldOptions") that gives the values these words may hold'); return }
+  // Cleared in the designer: plain words again.
+  if ((iv.function === '' || iv.function === undefined || iv.function === null) && iv.dependsOn === undefined) return
+  if (!(nonEmptyString(iv.function) && FUNCTION_NAME.test(iv.function))) err(`${at}.function`, 'must name the function (event "fieldOptions") that gives the values, e.g. "callValues"')
+  const extra = Object.keys(iv).filter((k) => k !== 'function' && k !== 'dependsOn')
+  if (extra.length) err(at, `takes only "function" and "dependsOn" — remove: ${extra.join(', ')}`)
+  if (iv.dependsOn !== undefined) {
+    const list = iv.dependsOn
+    if (!Array.isArray(list) || !list.length) err(`${at}.dependsOn`, 'must list the fields on this screen whose values the function is given — or be left out')
+    else list.forEach((name, j) => { if (!(typeof name === 'string' && FIELD_NAME.test(name))) err(`${at}.dependsOn[${j}]`, 'must be a field\'s name') })
+  }
+}
+
 function checkDataSource(data, at, err, multi) {
   if (!data || typeof data !== 'object') {
     err(at, 'is required — { "source": "static", "options": [{ "id", "name" }] }, { "source": "table", "table": "<name>" } or { "source": "function", "function": "<name>" }')
@@ -518,10 +538,15 @@ function checkDependents(doc, names, err) {
   doc.nodes.forEach((n) => { if (n && n.props && typeof n.props.name === 'string') byName.set(n.props.name, n) })
   // A choice fed by a function names the fields it is given (dependsOn): each
   // one an input on this screen, never itself, and no chain back to itself.
-  const fedParents = (n) => { const d = n && n.props && n.props.data; return d && d.source === 'function' && Array.isArray(d.dependsOn) ? d.dependsOn.filter((x) => typeof x === 'string' && FIELD_NAME.test(x)) : [] }
+  const fedParents = (n) => {
+    const p = (n && n.props) || {}
+    const d = p.data && p.data.source === 'function' ? p.data : (n && (n.type === 'text' || n.type === 'textarea') && p.insertValues) || null
+    return d && Array.isArray(d.dependsOn) ? d.dependsOn.filter((x) => typeof x === 'string' && FIELD_NAME.test(x)) : []
+  }
+  const dependsAt = (n) => (n.props.data && n.props.data.source === 'function' ? 'data' : 'insertValues')
   doc.nodes.forEach((n, i) => {
     fedParents(n).forEach((field) => {
-      const at = `nodes[${i}].props.data.dependsOn`
+      const at = `nodes[${i}].props.${dependsAt(n)}.dependsOn`
       if (n.props.name === field) { err(at, 'names this field itself — name the fields above it whose values decide these options'); return }
       if (!byName.has(field) || !names.has(field)) { err(at, `"${field}" is not a field on this screen`); return }
       const seen = new Set([n.props.name])

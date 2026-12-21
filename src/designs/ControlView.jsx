@@ -14,6 +14,8 @@ import FileField from './FileField.jsx'
 import { fieldStyle, labelStyle, boxStyle } from './styles.js'
 import { ADD_NEW_VALUE } from '../addNew.js'
 import { readText, READ_AS_TEXT } from '../values.js'
+import { optionsSourceOf } from '../dependent.js'
+import { ValueText } from './ValueText.jsx'
 
 // How each control LOOKS — the one renderer, used both on the builder's
 // canvas (mode 'design': inert, so a press drags it) and on a live screen
@@ -147,7 +149,36 @@ function IdView({ node, p, value, design }) {
   )
 }
 
-function TextView({ node, p, value, error, onChange, onBlur, disabled }) {
+/**
+ * WORDS WITH {{values}} (insertValues): the message designers' box — typing
+ * {{ offers the values the field's function gives, "＋ Insert a value" opens
+ * them all. Plain words are kept as typed: "CheckOutDrop", or
+ * "{{first_name}} {{last_name}}".
+ */
+function ValueTextView({ node, p, value, error, onChange, onBlur, disabled, options, multiline }) {
+  const items = (options && options.items) || []
+  const values = items.map((o) => ({ name: String(o.id), label: o.name === undefined || o.name === null || String(o.name) === String(o.id) ? '' : String(o.name) }))
+  return (
+    <Field node={node} p={p} error={error}>
+      <ValueText
+        value={value ?? ''}
+        values={values}
+        onChange={onChange}
+        multiline={multiline}
+        placeholder={p.placeholder || ''}
+        className={'xeplr-factory-input' + (multiline ? ' xeplr-factory-textarea' : '')}
+        wrapClassName={'xeplr-factory-value-text' + (multiline ? ' xeplr-factory-value-text--long' : '')}
+        inputProps={{ ...inputProps(node, p, error, disabled, undefined), maxLength: p.validation && p.validation.maxLength }}
+        onBlur={onBlur}
+      />
+      {options && options.error && <div className="xeplr-factory-hint" role="status">{options.error}</div>}
+    </Field>
+  )
+}
+
+function TextView(props) {
+  const { node, p, value, error, onChange, onBlur, disabled } = props
+  if (optionsSourceOf(node)) return <ValueTextView {...props} />
   const kind = TEXT_INPUT[p.inputType] || { type: 'text' }
   return (
     <Field node={node} p={p} error={error}>
@@ -430,7 +461,9 @@ function SingleAutocompleteView({ node, p, design, value, error, onChange, onBlu
   )
 }
 
-function TextareaView({ node, p, value, error, onChange, onBlur, disabled }) {
+function TextareaView(props) {
+  const { node, p, value, error, onChange, onBlur, disabled } = props
+  if (optionsSourceOf(node)) return <ValueTextView {...props} multiline />
   return (
     <Field node={node} p={p} error={error}>
       <textarea

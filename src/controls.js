@@ -212,6 +212,11 @@ export function isTabs(node) {
 /** Largest upload a file field may take, in bytes. */
 export const MAX_FILE_MB = 200
 
+// Words that may hold {{values}}: the function (event fieldOptions) that gives
+// them, offered in the box as the message designers offer theirs.
+const INSERT_VALUES = { path: 'props.insertValues.function', label: 'Values to insert ({{ }})', type: 'function', event: 'fieldOptions',
+  help: 'A server function giving the values these words may hold — typing {{ or "＋ Insert a value" offers them. Blank → plain words' }
+
 export const CONTROLS = {
   text: {
     type: 'text',
@@ -222,13 +227,13 @@ export const CONTROLS = {
     defaultSize: { w: 0.44, h: 0.08 },
     defaults: { label: 'Text' },
     // inputType: the box's keyboard and autofill — text, email, tel, url.
-    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'validation', 'inputType', 'style'],
+    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'validation', 'inputType', 'insertValues', 'style'],
     validation: ['minLength', 'maxLength', 'pattern', 'patternMessage'],
     styles: INPUT_STYLES,
     properties: [
       FIELD_BASICS([PLACEHOLDER, { path: 'props.default', label: 'Default value', type: 'text' }, { path: 'props.inputType', label: 'Keyboard', type: 'select', options: [
         { value: 'text', label: 'Text' }, { value: 'email', label: 'Email' }, { value: 'tel', label: 'Phone' }, { value: 'url', label: 'Web address' }
-      ], help: 'What a phone shows to type with, and what autofill offers' }]),
+      ], help: 'What a phone shows to type with, and what autofill offers' }, INSERT_VALUES]),
       {
         key: 'validation',
         title: 'Validation',
@@ -251,11 +256,11 @@ export const CONTROLS = {
     valueType: 'string',
     defaultSize: { w: 0.92, h: 0.18 },
     defaults: { label: 'Notes' },
-    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'validation', 'style'],
+    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'validation', 'insertValues', 'style'],
     validation: ['minLength', 'maxLength'],
     styles: INPUT_STYLES,
     properties: [
-      FIELD_BASICS([PLACEHOLDER, { path: 'props.default', label: 'Default value', type: 'textarea' }]),
+      FIELD_BASICS([PLACEHOLDER, { path: 'props.default', label: 'Default value', type: 'textarea' }, INSERT_VALUES]),
       {
         key: 'validation',
         title: 'Validation',

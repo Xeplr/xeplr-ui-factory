@@ -2043,6 +2043,20 @@ A database's tables depend on the connection chosen above them; its columns on t
 - The function also gets `ctx.signal`, aborted when the browser stops waiting: pass it on to whatever it reads (a database's table list) so the read stops too.
 - Each name must be a field on this screen, never the field itself, and no chain may lead back to it. In the designer: Options come from → From a function → tick the fields under "Given these fields".
 
+#### Words that may hold `{{values}}` — `insertValues` (1.48)
+
+A text or text area field can offer values to put in its words, the way the message designers do: typing `{{` lists them, **＋ Insert a value** (inside the box, on the right) opens them all, and a click or Enter puts `{{first_name}}` in at the caret. Plain words stay as typed, so one field takes a value (`{{customer.email}}`), several joined (`{{first_name}} {{last_name}}`) or a fixed word (`CheckOutDrop`):
+
+```json
+{ "type": "text", "props": { "name": "value", "label": "Value",
+  "insertValues": { "function": "callValues", "dependsOn": ["callActionId"] } } }
+```
+
+- The function is a `fieldOptions` one, as a function-fed dropdown's (the same route, `GET /factory/fields/:screen/:field/options`, and `dependsOn` works the same), answering `[{ id, name }]`: `id` is what goes between `{{ }}`, `name` what it is ("e.g. Vikas"). What the words MEAN is the app's: the field saves them as typed, and whatever reads them fills them in.
+- Changing a field it depends on asks again but keeps the words (a choice would be emptied).
+- `optionsSourceOf(node)` (model) is the one answer to "which function feeds this field" — a choice's `data.source: 'function'` or a text field's `insertValues` — used by the controller, the checker and `@xeplr/factory`.
+- The box is `ValueText` (the designers' own, `src/designs/ValueText.jsx`); on a phone, a ＋ Insert a value button adds the picked value at the end. In the designer: the field → Values to insert ({{ }}). Checked in a browser by `test/values.check.js` (`dev/values.html`).
+
 #### One that depends on another — `filterBy`
 
 A defect sub type belongs to a failure type, so the sub type dropdown should offer only the ones of the type chosen above it:

@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Image, Pressable, Switch, Text, TextInput, View } from 'react-native'
 import { Btn, Field, PickList, styles, GAP } from './parts.jsx'
+import { optionsSourceOf } from '../dependent.js'
 import { useNativeTheme } from './theme.js'
 import { fileLabel, isMultiFile, readText, READ_AS_TEXT, READ_EMPTY } from '../values.js'
 import { isImageFile } from '../controls.js'
@@ -37,18 +38,32 @@ export function NativeInput({ node, value, error, onChange, onBlur, options, upl
     case 'autocomplete':
       return field(<Autocomplete node={node} value={value} onChange={onChange} onBlur={onBlur} invalid={Boolean(error)} suggest={suggest} onPick={onPick} host={host} />)
     case 'text':
+    case 'textarea':
+      // Words with {{values}} (insertValues): the box, and "＋ Insert a value"
+      // to pick one in — put at the end (a phone keeps no caret to read).
+      if (optionsSourceOf(node)) {
+        return field(<ValueWords node={node} value={value} onChange={onChange} onBlur={onBlur} options={options} box={box} multiline={node.type === 'textarea'} />)
+      }
+      if (node.type === 'textarea') {
+        return field(
+          <TextInput style={[box, { minHeight: 96, textAlignVertical: 'top' }]} multiline value={value === undefined || value === null ? '' : String(value)}
+                     onChangeText={onChange} onBlur={onBlur} placeholder={p.placeholder || ''} placeholderTextColor={t.muted}
+                     maxLength={p.validation && p.validation.maxLength} accessibilityLabel={p.label} />
+        )
+      }
+      return field(
+        <TextInput style={box} value={value === undefined || value === null ? '' : String(value)}
+                   onChangeText={onChange} onBlur={onBlur} placeholder={p.placeholder || ''} placeholderTextColor={t.muted}
+                   keyboardType={KEYBOARD[p.inputType] || 'default'}
+                   autoCapitalize={p.inputType === 'email' || p.inputType === 'url' ? 'none' : 'sentences'}
+                   maxLength={p.validation && p.validation.maxLength} accessibilityLabel={p.label} />
+      )
     case 'id':
       return field(
         <TextInput style={box} value={value === undefined || value === null ? '' : String(value)}
                    onChangeText={onChange} onBlur={onBlur} placeholder={p.placeholder || ''} placeholderTextColor={t.muted}
                    editable={node.type !== 'id'} keyboardType={KEYBOARD[p.inputType] || 'default'}
                    autoCapitalize={p.inputType === 'email' || p.inputType === 'url' ? 'none' : 'sentences'}
-                   maxLength={p.validation && p.validation.maxLength} accessibilityLabel={p.label} />
-      )
-    case 'textarea':
-      return field(
-        <TextInput style={[box, { minHeight: 96, textAlignVertical: 'top' }]} multiline value={value === undefined || value === null ? '' : String(value)}
-                   onChangeText={onChange} onBlur={onBlur} placeholder={p.placeholder || ''} placeholderTextColor={t.muted}
                    maxLength={p.validation && p.validation.maxLength} accessibilityLabel={p.label} />
       )
     case 'number':
@@ -92,6 +107,27 @@ export function Label({ node }) {
 }
 
 /** One (or several) of a list — the dropdown's rows, or its fixed options. */
+/** A text field's words with {{values}} on a phone: the box, and the values to pick one in (added at the end). */
+function ValueWords({ node, value, onChange, onBlur, options, box, multiline }) {
+  const t = useNativeTheme()
+  const p = node.props || {}
+  const [open, setOpen] = useState(false)
+  const o = options || { items: [], loading: false, error: null }
+  const items = (o.items || []).map((x) => ({ id: String(x.id), name: '{{' + x.id + '}}', sub: x.name === undefined || x.name === null || String(x.name) === String(x.id) ? undefined : String(x.name) }))
+  const text = value === undefined || value === null ? '' : String(value)
+  return (
+    <>
+      <TextInput style={multiline ? [box, { minHeight: 96, textAlignVertical: 'top' }] : box} multiline={multiline} value={text}
+                 onChangeText={onChange} onBlur={onBlur} placeholder={p.placeholder || ''} placeholderTextColor={t.muted}
+                 autoCapitalize="none" maxLength={p.validation && p.validation.maxLength} accessibilityLabel={p.label} />
+      {items.length ? <View style={{ flexDirection: 'row', marginTop: 6 }}><Btn label="＋ Insert a value" small variant="plain" onPress={() => setOpen(true)} /></View> : null}
+      <PickList visible={open} title="Insert a value" items={items} value={null} loading={o.loading} error={o.error}
+                onClose={() => setOpen(false)}
+                onPick={(item) => { onChange(text + (text && !/\s$/.test(text) ? ' ' : '') + '{{' + item.id + '}}'); setOpen(false) }} />
+    </>
+  )
+}
+
 function Choice({ node, value, onChange, onBlur, options, invalid }) {
   const t = useNativeTheme()
   const [open, setOpen] = useState(false)
