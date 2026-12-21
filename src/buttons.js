@@ -94,7 +94,7 @@ export const BUTTON_VARIANTS = ['default', 'primary', 'danger']
  * "progress" is how far along: { done, of, label? } as "3 of 5 tasks" over a
  * thin bar (listRows.js progressOf).
  */
-export const COLUMN_DISPLAYS = ['text', 'images', 'activity', 'items', 'chip', 'steps', 'progress']
+export const COLUMN_DISPLAYS = ['text', 'images', 'activity', 'items', 'chip', 'steps', 'progress', 'cells']
 
 /**
  * How a function-fed list lays its rows out: a table, or a card each — for

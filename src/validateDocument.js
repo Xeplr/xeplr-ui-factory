@@ -639,6 +639,18 @@ function checkList(props, doc, at, err, buttonIds) {
       // id of one the page's hooks add (actions(ctx) → { id, label, onClick }).
       if (!fed && c.action !== undefined && !(nonEmptyString(c.action) && /^[A-Za-z][A-Za-z0-9_-]{0,62}$/.test(c.action))) err(`${p}.action`, 'must be "edit" or the id of a row action the page adds, e.g. "open-order"')
       if (fed) checkFedColumn(c, p, err)
+      // A "cells" column presses one of the row's "run" entries, the cell's key in one of its ask fields.
+      if (fed && (c.cellRun !== undefined || c.cellValue !== undefined)) {
+        if (c.display !== 'cells') err(`${p}.cellRun`, 'is what a "cells" column presses — set display to "cells"')
+        else {
+          const entry = (Array.isArray(props.rowMenu) ? props.rowMenu : []).find((m) => m && m.action === 'run' && m.id === c.cellRun)
+          if (!entry) err(`${p}.cellRun`, 'must be the id of a "run" entry in this list\'s rowMenu — the button a cell presses')
+          else {
+            const fields = entry.ask && Array.isArray(entry.ask.fields) ? entry.ask.fields.map((f) => f && f.name) : []
+            if (!fields.includes(c.cellValue)) err(`${p}.cellValue`, `must be one of that entry's ask fields (${fields.join(', ') || 'it has none'}) — the cell's key goes there`)
+          }
+        }
+      }
     })
   }
 }
@@ -649,7 +661,7 @@ function checkList(props, doc, at, err, buttonIds) {
 // its hover box lists from.
 // How a hover box draws its entries: one under another, or as a journey (Steps).
 const DETAILS_AS = ['list', 'steps']
-const FED_COLUMN_KEYS = ['field', 'label', 'text', 'sub', 'display', 'badges', 'more', 'details', 'detailsAs', 'sortable', 'toneFrom', 'tone', 'icon', 'bold', 'iconFrom']
+const FED_COLUMN_KEYS = ['field', 'label', 'text', 'sub', 'display', 'badges', 'more', 'details', 'detailsAs', 'sortable', 'toneFrom', 'tone', 'icon', 'bold', 'iconFrom', 'cellRun', 'cellValue']
 
 /** The settings only a function-fed list has. */
 function checkFedList(props, fed, at, err, buttonIds) {

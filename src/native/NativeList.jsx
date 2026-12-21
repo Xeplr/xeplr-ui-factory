@@ -15,7 +15,7 @@ import { rangePresets } from '../listRange.js'
 import { BADGE_TONES } from '../tones.js'
 import { readableWhen } from './inputs.jsx'
 import { NativeRunButton } from './NativeButtons.jsx'
-import { menuItemsFor, pickOf, picksOf, rowMenuButton, progressOf } from '../listRows.js'
+import { menuItemsFor, pickOf, picksOf, rowMenuButton, progressOf, cellsOf, cellButtonOf } from '../listRows.js'
 
 /** A row's "…" entries that run a function, as its `when` allows. */
 function runEntries(p, row) {
@@ -88,7 +88,9 @@ export default function NativeList({ node, list, query, onOpen, onNew, host, row
       {rows.length === 0 && !list.loading && !list.error
         ? <Text style={{ color: t.muted, paddingVertical: 16, textAlign: 'center' }}>{query.q || query.kpi || (range && range.from) ? 'Nothing matches.' : p.empty || 'Nothing here yet.'}</Text>
         : <Cards rows={rows} columns={columns} pageSize={pageSize} open={open} highlight={p.highlight} dim={p.dim} host={host}
-                 menu={rowPanel ? (row) => runEntries(p, row) : null} onMenu={setMenuFor} />}
+                 menu={rowPanel ? (row) => runEntries(p, row) : null} onMenu={setMenuFor}
+                 cellPressFor={(c) => { const b = cellButtonOf(p, c); return b && rowPanel ? (row, key) => rowPanel(row).press(b, '', [], { [c.cellValue]: key }) : null }}
+                 busy={rowPanel ? Boolean(rowPanel(null).pressing) : false} />}
       {menuFor ? (
         <PickList visible title={text(menuFor[(columns[0] || {}).field]) || 'Actions'} items={runEntries(p, menuFor).map((m) => ({ id: m.id, name: m.label }))}
                   onClose={() => setMenuFor(null)}
@@ -153,7 +155,7 @@ function picture(src, host) {
   return /^\//.test(src) && host && host.baseUrl ? host.baseUrl + src : src
 }
 
-function Cards({ rows, columns, pageSize, open, highlight, dim, host, menu, onMenu }) {
+function Cards({ rows, columns, pageSize, open, highlight, dim, host, menu, onMenu, cellPressFor, busy }) {
   const t = useNativeTheme()
   const [shown, setShown] = useState(pageSize)
   const [head, ...rest] = columns
@@ -172,7 +174,7 @@ function Cards({ rows, columns, pageSize, open, highlight, dim, host, menu, onMe
               {menu && menu(row).length ? <View style={{ marginLeft: 'auto' }}><Btn label="⋯" small variant="plain" accessibilityLabel={`More for ${title}`} onPress={() => onMenu(row)} /></View> : null}
             </View>
             {sub ? <Text style={{ color: t.muted, marginTop: 2 }}>{sub}</Text> : null}
-            {rest.map((c) => <CardPart key={c.field} column={c} row={row} host={host} />)}
+            {rest.map((c) => <CardPart key={c.field} column={c} row={row} host={host} onCell={cellPressFor ? cellPressFor(c) : null} busy={busy} />)}
           </>
         )
         const look = [{ backgroundColor: t.surface, borderColor: highlight && row[highlight] ? t.accent : t.border, borderWidth: 1, borderRadius: RADIUS, padding: 14, marginBottom: 10 },
@@ -187,7 +189,7 @@ function Cards({ rows, columns, pageSize, open, highlight, dim, host, menu, onMe
 }
 
 /** One column on a card: its label and what the row says, drawn as the column says. */
-function CardPart({ column: c, row, host }) {
+function CardPart({ column: c, row, host, onCell, busy }) {
   const t = useNativeTheme()
   const value = row[c.field]
   const cellTone = c.toneFrom && BADGE_TONES.includes(row[c.toneFrom]) ? row[c.toneFrom] : null
@@ -197,6 +199,7 @@ function CardPart({ column: c, row, host }) {
       <View style={{ flex: 1 }}>{child}</View>
     </View>
   )
+  if (c.display === 'cells') return <CellStrip value={value} onPress={onCell ? (key) => onCell(row, key) : null} busy={busy} />
   if (c.display === 'items') {
     const items = (Array.isArray(value) ? value : []).filter((x) => x && (x.src || x.name))
     if (!items.length) return null
@@ -272,5 +275,29 @@ function CardPart({ column: c, row, host }) {
       </View>
       {sub ? <Text style={{ color: t.muted, fontSize: 13 }}>{sub}</Text> : null}
     </View>
+  )
+}
+
+/** A "cells" column on a phone: the strip scrolls sideways; a tap on a cell runs its button. */
+function CellStrip({ value, onPress, busy }) {
+  const t = useNativeTheme()
+  const cells = cellsOf(value)
+  if (!cells.length) return null
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 4 }}>
+      {cells.map((x) => {
+        const tone = x.tone ? toneOf(t, x.tone) : null
+        const off = x.disabled || !onPress || busy
+        return (
+          <Pressable key={x.key} disabled={off} onPress={() => onPress(x.key)} accessibilityRole="button"
+                     accessibilityLabel={[x.title || x.key, x.text].filter(Boolean).join(': ')} accessibilityState={{ disabled: off }}
+                     style={{ width: 36, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1,
+                       borderColor: tone ? tone.fg : t.border, backgroundColor: tone ? tone.bg : t.raised, opacity: x.disabled ? 0.7 : 1 }}>
+            <Text style={{ fontSize: 11, color: tone ? tone.fg : t.muted }}>{x.label}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: tone ? tone.fg : t.ink }}>{x.text || ' '}</Text>
+          </Pressable>
+        )
+      })}
+    </ScrollView>
   )
 }
