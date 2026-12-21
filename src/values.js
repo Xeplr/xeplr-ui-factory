@@ -235,6 +235,7 @@ export function fieldError(node, value, loadedOptions) {
     }
     case 'dropdown':
     case 'radio': {
+      if (v.maxLength != null && String(value).length > v.maxLength) return `${label} must be at most ${v.maxLength} character${v.maxLength === 1 ? '' : 's'}`
       const opts = chooseable(node, loadedOptions)
       if (Array.isArray(opts) && !opts.some((o) => sameId(o.id, value))) return `${label} must be one of the options`
       return null

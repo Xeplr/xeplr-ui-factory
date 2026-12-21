@@ -109,8 +109,10 @@ export function columnForField(node) {
         // A real foreign key to the other entity's id.
         return { ...base, type: 'varchar', length: 25, references: data.table }
       }
-      // A function's options are not known here: room for an id or a name.
-      if (data.source === 'function') return { ...base, type: 'varchar', length: FUNCTION_OPTION_LENGTH }
+      // A function's options are not known here: room for an id or a name —
+      // or the length the field says (validation.maxLength), e.g. a column
+      // that was wider before the field became a dropdown.
+      if (data.source === 'function') return { ...base, type: 'varchar', length: v.maxLength || FUNCTION_OPTION_LENGTH }
       const longest = (data.options || []).reduce((m, o) => Math.max(m, String(o.id).length), 0)
       return { ...base, type: 'varchar', length: Math.max(OPTION_MIN_LENGTH, longest) }
     }
