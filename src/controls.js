@@ -445,8 +445,10 @@ export const CONTROLS = {
     valueType: null,
     defaultSize: { w: 0.44, h: 0.08 },
     defaults: { label: 'Dropdown', placeholder: 'Select…', data: { source: 'static', options: [] } },
-    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'data', 'addNew', 'style'],
-    validation: [],
+    props: ['name', 'label', 'preset', 'placeholder', 'required', 'default', 'data', 'addNew', 'validation', 'style'],
+    // maxLength: a choice fed by a function — its column's length (an existing
+    // wider column is kept when a field becomes such a dropdown).
+    validation: ['maxLength'],
     styles: INPUT_STYLES.filter((k) => k !== 'textAlign'),
     properties: [
       FIELD_BASICS([PLACEHOLDER]),

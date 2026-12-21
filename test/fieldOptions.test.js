@@ -8,7 +8,7 @@ import { createElement } from 'react'
 import { create, act } from 'react-test-renderer'
 import {
   validateDocument, createScreen, addControl, setNodeProperty, nodeFunctions, functionProblems,
-  fieldOptionsOf, FIELD_OPTIONS_EVENT, MAX_FIELD_OPTIONS, tableForScreen
+  fieldOptionsOf, FIELD_OPTIONS_EVENT, MAX_FIELD_OPTIONS, tableForScreen, validateValues
 } from '../src/model.js'
 import { useFactoryScreen } from '../src/useFactoryScreen.js'
 import { createFactoryApi } from '../src/remote.js'
@@ -64,6 +64,13 @@ console.log('\nthe column it saves into')
   const t = tableForScreen(form({ source: 'function', function: 'f' }))
   const col = t.columns.find((c) => c.name === 'invitationEmail')
   check('text, room for an id or a name (200)', col && col.type === 'varchar' && col.length === 200, JSON.stringify(col))
+  let wide = form({ source: 'function', function: 'f' })
+  wide = setNodeProperty(wide, wide.nodes[0].id, 'props.validation', { maxLength: 255 })
+  check('…or the length it says: a column that was wider is kept', tableForScreen(wide).columns.find((c) => c.name === 'invitationEmail').length === 255 && errs(wide).length === 0, errs(wide).join('; '))
+  check('a value longer than that is refused', validateValues(wide, { invitationEmail: 'x'.repeat(256) }).invitationEmail === 'Invitation email must be at most 255 characters' && !validateValues(wide, { invitationEmail: 'saved:12' }).invitationEmail, JSON.stringify(validateValues(wide, { invitationEmail: 'x'.repeat(256) })))
+  let other = form({ source: 'static', options: [{ id: 'a', name: 'A' }] })
+  other = setNodeProperty(other, other.nodes[0].id, 'props.validation', { minLength: 2 })
+  check('other rules on a dropdown: refused', errs(other).some((e) => /minLength: is not a rule for "dropdown"/.test(e)), errs(other).join('; '))
 }
 
 console.log('\nthe call the client makes')
