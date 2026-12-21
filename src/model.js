@@ -88,7 +88,7 @@ export {
   recorderSettings, questionsOf, sessionSeconds, environmentProblems, cameraProblem, pickMimeType, cameraConstraints, recordingOptions, uploadLinkOf, sendsWhole, keepsUnsent,
   initialSession, sessionStep, secondsLeft, createChunkQueue, RETRY_DELAYS
 } from './recorder.js'
-export { addNewItems, checkAddNew, madeValue, suggestionFor, ADD_NEW_VALUE } from './addNew.js'
+export { addNewItems, addParamsOf, checkAddNew, madeValue, suggestionFor, ADD_NEW_VALUE } from './addNew.js'
 export { createRequestSlots, isAbortError } from './requests.js'
 // A dropdown narrowed by another's choice (filterBy) — what it offers, and what a change empties.
 export { filterOf, narrowOptions, dependentsOf, clearStale, dependsOnOf, dependsValues, fedDependentsOf } from './dependent.js'

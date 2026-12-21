@@ -17,7 +17,7 @@ import { useFeeds } from './useFeeds.js'
 import { useRecordDetails } from './useRecordDetails.js'
 import { filterOf, narrowOptions, clearStale, dependsOnOf, dependsValues } from './dependent.js'
 import { isGone, GONE_TEXT } from './gone.js'
-import { addNewItems, madeValue, suggestionFor } from './addNew.js'
+import { addNewItems, addParamsOf, madeValue, suggestionFor } from './addNew.js'
 
 // A saved screen, running. No JSX — designs/ScreenSample.jsx draws it.
 //
@@ -1168,8 +1168,10 @@ export function useFactoryScreen({
   }).filter((item) => !readOnlyRef.current && (!item.creator || Boolean(creators && creators[item.creator]))), [knownScreens, creators, readOnly]) // eslint-disable-line react-hooks/exhaustive-deps
   const startAdd = useCallback((node, item) => {
     if (!item) return
-    if (item.screen) return openPopup({ node, screenId: item.screen, params: item.params, adding: node.id })
-    setAdding({ nodeId: node.id, item })
+    // {values.x} in its params: x's value on this form now.
+    const params = addParamsOf(item.params, live.current.values)
+    if (item.screen) return openPopup({ node, screenId: item.screen, params, adding: node.id })
+    setAdding({ nodeId: node.id, item: { ...item, params } })
   }, [openPopup])
   /** What was made, put in its box: a dropdown's id (its options read again), an autocomplete's suggestion. */
   const madeNew = useCallback(async (nodeId, made, screenId) => {

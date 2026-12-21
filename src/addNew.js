@@ -12,6 +12,9 @@
 // connection form) — handed to FactoryScreen as `creators: { name: … }`. A
 // screen holds no code: a creator is a name, never the code itself.
 //
+// `params` are plain values, or `{values.<field>}`: that field's value on this
+// form when "＋ New" is chosen (addParamsOf).
+//
 // A dropdown over a table picks the new record's id. One whose options come
 // from a server function (`data.source: 'function'`) may name its options
 // differently — `value: "saved:{id}"` says which option the new record is,
@@ -42,6 +45,24 @@ export function addNewItems(props, screenName) {
       value: typeof e.value === 'string' ? e.value : null
     }
   })
+}
+
+const VALUES_BINDING = /^\{values\.([A-Za-z_][\w]*)\}$/
+
+/**
+ * The params a "＋ New" hands its popup, with `{values.<field>}` replaced by
+ * that field's value on this form now (a line's notification → the new
+ * action belongs to it). Anything else is passed as written.
+ */
+export function addParamsOf(params, values) {
+  if (!params || typeof params !== 'object') return params || null
+  const out = {}
+  Object.keys(params).forEach((k) => {
+    const v = params[k]
+    const m = typeof v === 'string' ? VALUES_BINDING.exec(v.trim()) : null
+    out[k] = m ? (values && values[m[1]] !== undefined ? values[m[1]] : null) : v
+  })
+  return out
 }
 
 /** What is wrong with `props.addNew` → err(path, message) for each problem. */
