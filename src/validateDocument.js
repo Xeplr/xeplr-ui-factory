@@ -695,6 +695,17 @@ function checkFedList(props, fed, at, err, buttonIds) {
   need('filters', 'filter chips')
   need('refreshEvery', 'refreshing')
   need('pick', 'a dropdown')
+  need('download', 'a Download')
+  if (props.download !== undefined) {
+    const d = props.download
+    if (!d || typeof d !== 'object' || Array.isArray(d)) err(`${at}.props.download`, 'must be { label, from } — a Download button over the list, its file written by a function')
+    else {
+      const extra = Object.keys(d).filter((k) => !['label', 'from'].includes(k))
+      if (extra.length) err(`${at}.props.download`, `only "label" and "from" are used — remove: ${extra.join(', ')}`)
+      if (!(typeof d.from === 'string' && /^[A-Za-z_][\w.-]{0,99}$/.test(d.from))) err(`${at}.props.download.from`, 'must be the name of a registered function (event "listDownload"), e.g. "salarySheet"')
+      if (d.label !== undefined && !(typeof d.label === 'string' && d.label.trim())) err(`${at}.props.download.label`, 'must be the button\'s words, e.g. "Download Excel"')
+    }
+  }
   if (props.pick !== undefined) {
     const pk = props.pick
     if (Array.isArray(pk)) {

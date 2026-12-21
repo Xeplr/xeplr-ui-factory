@@ -8,6 +8,7 @@ import { useUrlSteps, useUrlListQuery, useUrlOpen } from './useUrlPlaces.js'
 import { openableScreens } from './urlState.js'
 import { buttonShown, buttonDisabled, buttonPressed, fieldOptionsOf } from './buttons.js'
 import { rowMenuButtons, withPick } from './listRows.js'
+import { downloadOf, saveDownload, downloadQuery } from './download.js'
 import { entryButtonsOf } from './feed.js'
 import { tilesOf } from './tiles.js'
 import { resolveRange, rangePresets, dayOf } from './listRange.js'
@@ -74,6 +75,8 @@ import { addNewItems, addParamsOf, madeValue, suggestionFor } from './addNew.js'
  * @param controls      the control registry (default: the built-ins)
  * @param hooks         a FactoryHooks (or an object with some of its methods) — get / save / delete / actions
  * @param fetchRows     async ({ screen, node, q, filter, pick, kpi, from, to, id }) → { rows, counts, kpis, pick } — a list whose rows a function works out (rowsFrom)
+ * @param fetchDownload async ({ screen, node, q, filter, pick, kpi, from, to }) → { filename, contentType, base64 } — a list's Download (props.download)
+ * @param saveFile      async ({ filename, contentType, bytes }) — how a download is kept on a phone (the web saves it itself)
  * @param suggest       async ({ screen, node, q }) → [{ value, label, sub?, image?, fill? }] — an autocomplete's suggestions (suggestFrom)
  * @param uploadLink    async ({ screen, node, contentType, bytes, signal }) → { url, method?, headers?, key? } — a signed link a recorder sends its whole video to (uploadFrom)
  * @param fetchDetails  async ({ screen, node, id, more }) → { sections, more } — a details panel's sections for this record (detailsFrom)
@@ -105,7 +108,7 @@ const SEARCH_PAUSE_MS = 250
 export function useFactoryScreen({
   document: doc, record, recordKey = 'id', onSave, fetchOptions, fetchFieldOptions, fetchRecords, fetchRecord, onDelete, onChange, screens, loadScreen, hooks, uploadFile, fileUrl, readFile,
   onOpenRecord, onDone, onDirtyChange, params, urlKey, previous,
-  fetchRows, fetchRowDetails, pressButton, uploadButtonFile, buttonOptions, onButtonDone, reloadKey,
+  fetchRows, fetchDownload, saveFile, fetchRowDetails, pressButton, uploadButtonFile, buttonOptions, onButtonDone, reloadKey,
   suggest, link, onReady, fetchFeed, fetchDetails,
   menu, onNavigate, creators, recording, uploadLink, readOnly = false,
   controls = CONTROLS
@@ -776,6 +779,8 @@ export function useFactoryScreen({
   const [lists, setLists] = useState({})   // node id → { loading, rows, error, counts }
   const fetchRecordsRef = useRef(fetchRecords); fetchRecordsRef.current = fetchRecords
   const fetchRowsRef = useRef(fetchRows); fetchRowsRef.current = fetchRows
+  const fetchDownloadRef = useRef(fetchDownload); fetchDownloadRef.current = fetchDownload
+  const saveFileRef = useRef(saveFile); saveFileRef.current = saveFile
   const listNodes = useMemo(() => (check.ok ? doc.nodes.filter((n) => n.type === 'list') : []), [doc, check.ok])
   // WHAT A FUNCTION-FED LIST IS NARROWED TO — the search typed and the chip
   // chosen. In the URL under the host's urlKey, so a refresh lands on the same
@@ -881,8 +886,15 @@ export function useFactoryScreen({
     setPickOf: (key, value) => setListPick(withPick(listPick, key, value)),
     kpi: listKpi, setKpi: setListKpi,
     // The range a list shows (its own default until one is chosen), and choosing one.
-    rangeFor, setDates: setListDates
-  }), [listQ, listFilter, setListQ, setListFilter, listPick, setListPick, listKpi, setListKpi, rangeFor, setListDates])
+    rangeFor, setDates: setListDates,
+    // A list's Download (props.download): the file for what the list shows now — saved, or an Error thrown.
+    canDownload: Boolean(fetchDownload),
+    download: async (node) => {
+      if (!fetchDownloadRef.current) throw new Error('No fetchDownload was provided')
+      const out = await fetchDownloadRef.current(downloadQuery(doc, node, { q: askedQ, filter: listFilter, pick: listPick, kpi: listKpi, range: rangeFor(node) }))
+      return saveDownload(downloadOf(out), saveFileRef.current)
+    }
+  }), [listQ, listFilter, setListQ, setListFilter, listPick, setListPick, listKpi, setListKpi, rangeFor, setListDates, fetchDownload, doc, askedQ])
 
   /** An activity cell's hover box: the column's function, for one row. */
   const fetchRowDetailsRef = useRef(fetchRowDetails); fetchRowDetailsRef.current = fetchRowDetails

@@ -157,6 +157,8 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
             </select>
           </label>
         ))}
+        {/* Download: the file a function writes for what the list shows now (props.download). */}
+        {p.download && query.canDownload && <DownloadButton label={p.download.label} onDownload={() => query.download(node)} />}
         {/* New: the list's edit (or newScreen) form, called with the record
             these rows belong to (belongsTo) — this order's new task. */}
         {onNew && (p.actions || []).includes('new') && (p.newScreen || p.editScreen) && (
@@ -586,5 +588,20 @@ function CellStrip({ value, marker = {}, onPress, busy }) {
         </button>
       ))}
     </span>
+  )
+}
+
+/** A list's Download: "Preparing…" while the file is written, what went wrong if it did. */
+function DownloadButton({ label, onDownload }) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState(null)
+  return (
+    <>
+      <button type="button" className="xeplr-factory-list-new xeplr-factory-list-download" disabled={busy}
+              onClick={async () => { setBusy(true); setProblem(null); try { await onDownload() } catch (e) { setProblem(e.message || 'Could not download') } finally { setBusy(false) } }}>
+        {busy ? 'Preparing…' : '⬇ ' + (label || 'Download')}
+      </button>
+      {problem && <span className="xeplr-factory-error-inline" role="alert">{problem}</span>}
+    </>
   )
 }
