@@ -1146,7 +1146,7 @@ export function useFactoryScreen({
     const adding = popupRef.current && popupRef.current.adding
     if (adding && saved) {
       const id = saved[live.current.recordKey] !== undefined ? saved[live.current.recordKey] : saved.id
-      if (id !== undefined && id !== null) madeNewRef.current(adding, { id, ...saved })
+      if (id !== undefined && id !== null) madeNewRef.current(adding, { id, ...saved }, popupRef.current.screenId)
     }
     setListVersion((v) => v + 1)
     // The record behind it may have changed (a view's Edit saved): the host reads it again.
@@ -1172,10 +1172,12 @@ export function useFactoryScreen({
     setAdding({ nodeId: node.id, item })
   }, [openPopup])
   /** What was made, put in its box: a dropdown's id (its options read again), an autocomplete's suggestion. */
-  const madeNew = useCallback(async (nodeId, made) => {
+  const madeNew = useCallback(async (nodeId, made, screenId) => {
     const node = inputs.find((n) => n.id === nodeId)
     if (!node) return
-    const v = madeValue(node, made)
+    // The "＋ New" entry that opened that screen: its `value` names the option.
+    const item = screenId ? addNewItems(node.props).find((i) => i.screen === screenId) : null
+    const v = madeValue(node, made, item)
     if (!v) return
     if (node.type === 'dropdown') {
       setOptionsVersion((x) => x + 1)

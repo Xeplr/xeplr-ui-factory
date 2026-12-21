@@ -7,15 +7,21 @@
 //
 // `props.addNew` is either
 //   "department_edit"                          a screen: opened for a new record
-//   [{ label?, screen?, creator?, params? }]   several ways to add one
+//   [{ label?, screen?, creator?, params?, value? }]   several ways to add one
 // where `creator` names something the APP draws in the popup (a designer, a
 // connection form) — handed to FactoryScreen as `creators: { name: … }`. A
 // screen holds no code: a creator is a name, never the code itself.
 //
+// A dropdown over a table picks the new record's id. One whose options come
+// from a server function (`data.source: 'function'`) may name its options
+// differently — `value: "saved:{id}"` says which option the new record is,
+// from the saved record's fields (`{id}`, `{name}`…).
+//
 // No React here.
 
 const NAME = /^[A-Za-z0-9_-]{1,120}$/
-const ENTRY_KEYS = ['label', 'screen', 'creator', 'params']
+const ENTRY_KEYS = ['label', 'screen', 'creator', 'params', 'value']
+const VALUE_HOLE = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g
 
 /**
  * The ways a box offers to add one → [{ key, label, screen?, creator?, params }].
@@ -32,7 +38,8 @@ export function addNewItems(props, screenName) {
       label: e.label || ('＋ New' + (named ? ' ' + String(named).toLowerCase() : '')),
       screen: e.screen || null,
       creator: e.creator || null,
-      params: e.params && typeof e.params === 'object' ? e.params : null
+      params: e.params && typeof e.params === 'object' ? e.params : null,
+      value: typeof e.value === 'string' ? e.value : null
     }
   })
 }
@@ -54,6 +61,10 @@ export function checkAddNew(value, at, err) {
     if (Boolean(e.screen) === Boolean(e.creator)) err(p, 'needs one of "screen" (a form opened for a new record) or "creator" (something the app draws in the popup)')
     if (e.screen !== undefined && !(typeof e.screen === 'string' && NAME.test(e.screen))) err(`${p}.screen`, 'must be the key of a screen, e.g. "department_edit"')
     if (e.creator !== undefined && !(typeof e.creator === 'string' && NAME.test(e.creator))) err(`${p}.creator`, 'must be the name the app gives it in `creators`, e.g. "slackWebhook"')
+    if (e.value !== undefined) {
+      if (!(typeof e.value === 'string' && e.value.length <= 200 && /\{[A-Za-z_][A-Za-z0-9_]*\}/.test(e.value))) err(`${p}.value`, 'must be the option the new record is, with its fields in braces, e.g. "saved:{id}"')
+      else if (!e.screen) err(`${p}.value`, 'is for a screen — a creator hands back the value itself')
+    }
     if (e.params !== undefined) {
       if (!e.params || typeof e.params !== 'object' || Array.isArray(e.params)) err(`${p}.params`, 'must be { name: value }')
       else Object.keys(e.params).forEach((k) => {
@@ -70,8 +81,17 @@ export function checkAddNew(value, at, err) {
  * { id, name } for a dropdown; { value, label? } (or a plain string) for an
  * autocomplete.
  */
-export function madeValue(node, made) {
+export function madeValue(node, made, item) {
   if (made === undefined || made === null) return null
+  if (node.type === 'dropdown' && item && item.value && typeof made === 'object') {
+    let missing = false
+    const id = item.value.replace(VALUE_HOLE, (all, k) => {
+      const v = made[k]
+      if (v === undefined || v === null || v === '') { missing = true; return '' }
+      return String(v)
+    })
+    return missing ? null : { ...made, id }
+  }
   if (node.type === 'autocomplete') {
     if (typeof made === 'string' || typeof made === 'number') return { value: String(made) }
     const value = made.value !== undefined ? made.value : made.label !== undefined ? made.label : made.name

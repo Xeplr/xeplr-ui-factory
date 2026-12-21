@@ -185,7 +185,7 @@ export function validateDocument(doc, controls = CONTROLS) {
     }
     if (props.addNew !== undefined && (node.type === 'dropdown' || node.type === 'autocomplete')) {
       checkAddNew(props.addNew, `${at}.props.addNew`, err)
-      if (node.type === 'dropdown' && !(props.data && props.data.source === 'table')) err(`${at}.props.addNew`, 'is for options from a table — a fixed list is changed in the designer')
+      if (node.type === 'dropdown' && !(props.data && (props.data.source === 'table' || props.data.source === 'function'))) err(`${at}.props.addNew`, 'is for options from a table or a server function — a fixed list is changed in the designer')
       if (node.type === 'autocomplete' && props.multiple) err(`${at}.props.addNew`, 'is for one value — not for several (chips)')
     }
     if (node.type === 'radio' || node.type === 'multiselect') {

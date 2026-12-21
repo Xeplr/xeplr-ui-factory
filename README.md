@@ -2063,7 +2063,8 @@ A defect sub type belongs to a failure type, so the sub type dropdown should off
 A required dropdown whose options do not have the one needed yet should not
 send the person away to make it. `addNew` puts **＋ New…** at the bottom of
 the choice; it opens a popup, and once that saves, **the new one is picked**.
-On a dropdown over a table, and on a one-value `autocomplete`.
+On a dropdown over a table or fed by a server function, and on a one-value
+`autocomplete`.
 
 ```json
 { "type": "dropdown", "props": { "name": "departmentId", "data": { "source": "table", "table": "departments" },
@@ -2077,6 +2078,18 @@ On a dropdown over a table, and on a one-value `autocomplete`.
   that screen opens in the popup for a new record. Its Save goes through the
   host's `onSave`; the saved record's id is picked and the dropdown's options
   are read again. In the designer: **Options → ＋ New opens**.
+- **A dropdown fed by a server function** (`data.source: 'function'`) may name
+  its options differently from the new record's id. `value` says which option
+  the saved record is, with its fields in braces:
+
+  ```json
+  { "type": "dropdown", "props": { "name": "actionName", "data": { "source": "function", "function": "actionChoices" },
+    "addNew": [{ "label": "＋ New action", "screen": "call_action_edit", "value": "saved:{id}" }] } }
+  ```
+
+  Saved as row 12, `saved:12` is picked once the options are read again.
+  Without `value`, the record's id is picked. `value` is for a screen only (a
+  creator hands back the value itself), and is set in the screen's file.
 - **Something the app draws** (`{ "creator": "<name>", "params"? }`): a
   designer, a connection form — anything that is not a screen. The document
   only names it; the app hands it in:
