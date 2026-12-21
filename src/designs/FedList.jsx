@@ -8,7 +8,7 @@ import { BADGE_TONES } from '../buttons.js'
 import { Icon } from './icons.jsx'
 import { Steps, RowMenu } from './listExtras.jsx'
 import { RunButton } from './ButtonsView.jsx'
-import { pickOf, picksOf, rowMenuButton, progressOf, stepRowsOf } from '../listRows.js'
+import { pickOf, picksOf, rowMenuButton, progressOf, stepRowsOf, cellsOf, cellButtonOf } from '../listRows.js'
 import { COLUMN_ICONS } from '../buttons.js'
 
 // A LIST WHOSE ROWS A FUNCTION WORKS OUT (rowsFrom) — live, in @xeplr/ui-table.
@@ -59,6 +59,14 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
   if ((p.actions || []).includes('edit')) rowActions.push({ key: 'edit', label: 'Edit', onClick: (row) => onOpen(row) })
   extraActions.forEach((a, i) => rowActions.push({ key: 'extra-' + i + '-' + a.label, label: a.label, variant: a.variant, onClick: (row) => a.onClick(row) }))
 
+  // A "cells" column: a press on a cell runs the row's button (cellRun) with the cell's key — no dialog.
+  const cellPressFor = (c) => {
+    const b = cellButtonOf(p, c)
+    if (!b || !rowPanel) return null
+    return (row, key) => rowPanel(row).press(b, '', [], { [c.cellValue]: key })
+  }
+  const busy = rowPanel ? Boolean(rowPanel(null).pressing) : false
+
   const schema = {
     0: {
       key: node.id,
@@ -69,7 +77,7 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
         headerText: c.label,
         enableSorting: c.sortable !== false,
         cell: ({ row }) => (
-          <Cell column={c} row={row.original} index={row.index} first={i === 0} open={open}
+          <Cell column={c} row={row.original} index={row.index} first={i === 0} open={open} onCell={cellPressFor(c)} busy={busy}
                 details={c.display === 'activity' && c.details ? () => rowDetails(node, c, row.original[recordKey]) : null}
                 onOpenAt={open ? (where) => open(row.original, where) : null} />
         )
@@ -188,7 +196,7 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
       {rows.length === 0
         ? !list.loading && !list.error && <div className="xeplr-factory-list-empty">{query.q || query.kpi || (range && range.from) ? 'Nothing matches.' : p.empty || 'Nothing here yet.'}</div>
         : p.layout === 'cards'
-          ? <Cards rows={rows} columns={columns} pageSize={pageSize} open={open} highlight={p.highlight} dim={p.dim} isOpen={(row) => openId !== null && String(row[recordKey]) === openId} />
+          ? <Cards rows={rows} columns={columns} pageSize={pageSize} open={open} highlight={p.highlight} dim={p.dim} isOpen={(row) => openId !== null && String(row[recordKey]) === openId} cellPressFor={cellPressFor} busy={busy} />
           : (
           <div className={'xeplr-factory-fed-table' + (open ? ' is-openable' : '')} onClick={openFromRow}>
             <XeplrTable
@@ -256,7 +264,7 @@ function hasSub(c, row) {
 }
 
 /** One cell: the server's text, and how this column draws it. */
-function Cell({ column: c, row, index, first, open, details, onOpenAt }) {
+function Cell({ column: c, row, index, first, open, details, onOpenAt, onCell, busy }) {
   const value = row[c.field]
   const shown = c.text ? row[c.text] : value
   const badges = (c.badges || []).filter((b) => row[b.field])
@@ -266,6 +274,7 @@ function Cell({ column: c, row, index, first, open, details, onOpenAt }) {
   const bold = c.bold ? ' is-bold' : ''
 
   if (c.display === 'steps') return <Steps value={value} marker={marker} />
+  if (c.display === 'cells') return <CellStrip value={value} marker={marker} onPress={onCell ? (key) => onCell(row, key) : null} busy={busy} />
 
   if (c.display === 'progress') {
     const bar = <Progress value={value} words={c.text ? text(row[c.text]) : null} tone={cellTone || c.tone} />
@@ -365,7 +374,7 @@ function itemsOf(value) {
  * detail and how many; the other columns are lines under their labels. The
  * first `pageSize` cards, then "Show more".
  */
-function Cards({ rows, columns, pageSize, open, highlight, dim, isOpen }) {
+function Cards({ rows, columns, pageSize, open, highlight, dim, isOpen, cellPressFor, busy }) {
   const [shown, setShown] = useState(pageSize)
   const [head, ...rest] = columns
   const onCard = (e, row) => {
@@ -390,7 +399,7 @@ function Cards({ rows, columns, pageSize, open, highlight, dim, isOpen }) {
               {badges.map((b) => <span key={b.field} className={`xeplr-factory-badge xeplr-factory-badge--${b.tone || 'accent'}`}>{b.label}</span>)}
               {head && head.sub && row[head.sub] ? <span className="xeplr-factory-card-sub">{text(row[head.sub])}</span> : null}
             </header>
-            {rest.map((c) => <CardPart key={c.field} column={c} row={row} />)}
+            {rest.map((c) => <CardPart key={c.field} column={c} row={row} onCell={cellPressFor ? cellPressFor(c) : null} busy={busy} />)}
           </article>
         )
       })}
@@ -403,8 +412,9 @@ function Cards({ rows, columns, pageSize, open, highlight, dim, isOpen }) {
   )
 }
 
-function CardPart({ column: c, row }) {
+function CardPart({ column: c, row, onCell, busy }) {
   const value = row[c.field]
+  if (c.display === 'cells') return <CellStrip value={value} onPress={onCell ? (key) => onCell(row, key) : null} busy={busy} />
   if (c.display === 'items') {
     const items = itemsOf(value)
     if (!items.length) return null
@@ -547,6 +557,34 @@ function Activity({ text: line, details, detailsAs, onOpenAt, marker }) {
         </div>,
         portalHost()
       )}
+    </span>
+  )
+}
+
+/**
+ * A "cells" column: a strip of small boxes — a month's days for one person —
+ * each its label (the day) over its text (the mark), in its tone. A press
+ * runs the column's button for that cell; a disabled one (a Sunday, a day on
+ * leave) does nothing.
+ */
+function CellStrip({ value, marker = {}, onPress, busy }) {
+  const cells = cellsOf(value)
+  return (
+    <span className="xeplr-factory-cellstrip" {...marker}>
+      {cells.map((x) => (
+        <button
+          key={x.key}
+          type="button"
+          className={'xeplr-factory-cellbox' + (x.tone ? ' xeplr-factory-cellbox--' + x.tone : '') + (x.text ? ' has-mark' : '')}
+          title={x.title || x.key}
+          aria-label={[x.title || x.key, x.text].filter(Boolean).join(': ')}
+          disabled={x.disabled || !onPress || busy}
+          onClick={(e) => { e.stopPropagation(); if (onPress) onPress(x.key) }}
+        >
+          <small>{x.label}</small>
+          <b>{x.text || '\u00a0'}</b>
+        </button>
+      ))}
     </span>
   )
 }

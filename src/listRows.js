@@ -143,3 +143,31 @@ export function picksOf(p, list, query) {
     return { key: one.key, label: one.label || '', options, value: shownOf(options, asked[one.key] || '', out) }
   }).filter((one) => one.options.length > 0)
 }
+
+/**
+ * A "cells" column's value as drawn: a strip of small boxes — the days of a
+ * month for one person, say — each { key, label, text, tone, title, disabled }.
+ * `label` is small on top (the day), `text` the mark under it ("L"); a cell
+ * with no key is dropped; at most 62.
+ */
+export function cellsOf(value) {
+  return (Array.isArray(value) ? value : []).filter((x) => x && x.key !== undefined && x.key !== null && String(x.key) !== '').slice(0, 62).map((x) => ({
+    key: String(x.key),
+    label: x.label === undefined || x.label === null ? '' : String(x.label),
+    text: x.text === undefined || x.text === null ? '' : String(x.text),
+    tone: BADGE_TONES.includes(x.tone) ? x.tone : '',
+    title: x.title === undefined || x.title === null ? '' : String(x.title),
+    disabled: Boolean(x.disabled)
+  }))
+}
+
+/**
+ * The button a "cells" column presses: the list's rowMenu "run" entry its
+ * `cellRun` names. A press sends the cell's key as that entry's ask field
+ * `cellValue` — no dialog. Null when the column has none.
+ */
+export function cellButtonOf(props, column) {
+  if (!column || column.display !== 'cells' || !column.cellRun) return null
+  const m = (Array.isArray(props && props.rowMenu) ? props.rowMenu : []).find((x) => x && x.action === 'run' && x.id === column.cellRun)
+  return m ? rowMenuButton(m) : null
+}

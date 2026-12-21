@@ -1859,3 +1859,20 @@ button.xeplr-factory-feed-converted:hover { border-color: var(--xf-accent); }
 .xeplr-factory-depends { border: 0; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .xeplr-factory-depends legend { padding: 0; margin-bottom: 4px; }
 .xeplr-factory-depends-item { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+
+/* A "cells" column: a month's days in a strip, each a box to press. */
+.xeplr-factory-cellstrip { display: inline-flex; flex-wrap: nowrap; gap: 3px; max-width: 100%; overflow-x: auto; padding: 2px 0; }
+.xeplr-factory-cellbox { flex: 0 0 auto; width: 30px; min-height: 40px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 0; border: 1px solid var(--xf-border); border-radius: 6px; background: var(--xf-surface, #fff); color: var(--xf-ink, inherit); font: inherit; cursor: pointer; line-height: 1.1; }
+.xeplr-factory-cellbox small { font-size: 10px; color: var(--xf-muted); }
+.xeplr-factory-cellbox b { font-size: 13px; font-weight: 700; }
+.xeplr-factory-cellbox:hover:not(:disabled) { border-color: var(--xf-accent); background: var(--xf-hover); }
+.xeplr-factory-cellbox:focus-visible { outline: 2px solid var(--xf-accent); outline-offset: 1px; }
+.xeplr-factory-cellbox:disabled { cursor: default; opacity: .75; }
+.xeplr-factory-cellbox--success { color: var(--xf-good); background: color-mix(in srgb, var(--xf-good) 14%, transparent); border-color: color-mix(in srgb, var(--xf-good) 40%, transparent); }
+.xeplr-factory-cellbox--warning { color: var(--xf-warn); background: color-mix(in srgb, var(--xf-warn) 18%, transparent); border-color: color-mix(in srgb, var(--xf-warn) 45%, transparent); }
+.xeplr-factory-cellbox--danger { color: var(--xf-danger); background: color-mix(in srgb, var(--xf-danger) 15%, transparent); border-color: color-mix(in srgb, var(--xf-danger) 45%, transparent); }
+.xeplr-factory-cellbox--info { color: var(--xf-info); background: color-mix(in srgb, var(--xf-info) 15%, transparent); border-color: color-mix(in srgb, var(--xf-info) 40%, transparent); }
+.xeplr-factory-cellbox--violet { color: var(--xf-violet); background: color-mix(in srgb, var(--xf-violet) 16%, transparent); }
+.xeplr-factory-cellbox--accent { color: var(--xf-accent); background: color-mix(in srgb, var(--xf-accent) 12%, transparent); }
+.xeplr-factory-cellbox--muted { color: var(--xf-muted); background: var(--xf-hover); border-style: dashed; }
+.xeplr-factory-cellbox--success small, .xeplr-factory-cellbox--warning small, .xeplr-factory-cellbox--danger small, .xeplr-factory-cellbox--info small { color: inherit; opacity: .75; }
