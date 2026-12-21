@@ -15,6 +15,7 @@ import { EMAIL_KIND, createEmail } from './email.js'
 import { SLACK_KIND } from './slack.js'
 import { TEXT_KIND } from './text.js'
 import { testTargetsOf } from './slacks.js'
+import { nestedProps } from './nestedProps.js'
 import { BuilderSample, ScreenSample, ScreenModal, ScreenSide, FlowRunnerSample, FlowBuilderSample, FlowDesignerSample, EmailBuilderSample, SlackBuilderSample, TextBuilderSample } from './designs/index.js'
 
 /**
@@ -165,24 +166,10 @@ export function FactoryScreen(props) {
           document={sub.document}
           record={sub.record || undefined}
           link={node.props.belongsTo}
-          readOnly={props.readOnly}
+          {...nestedProps(props)}
           onReady={(api) => ctrl.registerSubform(node.id, api)}
           onDirtyChange={(d) => ctrl.subformDirty(node.id, d)}
-          recordKey={props.recordKey}
           onSave={props.onSave}
-          fetchOptions={props.fetchOptions}
-          fetchRecord={props.fetchRecord}
-          fetchRecords={props.fetchRecords}
-          onDelete={props.onDelete}
-          uploadFile={props.uploadFile}
-          fileUrl={props.fileUrl}
-          readFile={props.readFile}
-          suggest={props.suggest}
-          screens={props.screens}
-          loadScreen={props.loadScreen}
-          controls={props.controls}
-          hooks={props.hooks}
-          creators={props.creators}
         />
       )}
       renderCreator={(adding) => {
@@ -225,35 +212,12 @@ export function FactoryScreen(props) {
               // the record this list is on. Hidden on the form when the
               // screen says a field is filled in by whoever opens it.
               params={popup.params || undefined}
-              // A row opened from a read-only screen is read-only too.
-              readOnly={props.readOnly}
-              recordKey={props.recordKey}
+              // The host's readers and writers — every one, the function-fed
+              // dropdowns' included (nestedProps.js); a row opened from a
+              // read-only screen is read-only too.
+              {...nestedProps(props)}
               onSave={ctrl.popupSave}
-              fetchOptions={props.fetchOptions}
-              fetchRecord={props.fetchRecord}
-              fetchRecords={props.fetchRecords}
-              onDelete={props.onDelete}
-              // A file field in the popup uploads like one on the page.
-              uploadFile={props.uploadFile}
-              fileUrl={props.fileUrl}
-              readFile={props.readFile}
-              // A screen of buttons opened from a row — Packed on a card —
-              // presses on the server like one on the page.
-              pressButton={props.pressButton}
-              uploadButtonFile={props.uploadButtonFile}
-              buttonOptions={props.buttonOptions}
-              fetchRows={props.fetchRows}
-              suggest={props.suggest}
-              fetchRowDetails={props.fetchRowDetails}
-              // A record's view — its details and comments — reads them like the page.
-              fetchFeed={props.fetchFeed}
-              fetchDetails={props.fetchDetails}
               onButtonDone={ctrl.popupPressed}
-              screens={props.screens}
-              loadScreen={props.loadScreen}
-              controls={props.controls}
-              hooks={props.hooks}
-              creators={props.creators}
               onDone={() => { popupDirty.current = false; ctrl.closeEditor() }}
               onDirtyChange={(d) => { popupDirty.current = d }}
             />
