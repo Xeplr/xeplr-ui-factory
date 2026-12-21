@@ -8,7 +8,7 @@ export const NESTED_PROPS = [
   'recordKey', 'readOnly',
   'loadScreen', 'fetchRecords', 'fetchRecord', 'onDelete', 'fetchOptions', 'fetchFieldOptions',
   'uploadFile', 'fileUrl', 'readFile', 'uploadLink',
-  'fetchRows', 'fetchRowDetails', 'fetchFeed', 'fetchDetails', 'suggest',
+  'fetchRows', 'fetchDownload', 'fetchRowDetails', 'fetchFeed', 'fetchDetails', 'suggest',
   'pressButton', 'uploadButtonFile', 'buttonOptions',
   'screens', 'controls', 'hooks', 'creators'
 ]

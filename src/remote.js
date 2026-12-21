@@ -148,6 +148,8 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     // Only what the person typed goes with it — the function is the screen's.
     // `id`: the record the screen is about, when it is about one — this order's tasks.
     fetchRows: async ({ screen, node, q, filter, pick, kpi, from, to, id, signal }) => one(await call('GET', `/rows/${enc(screen)}${query({ node, q, filter, pick, kpi, from, to, id })}`, undefined, signal)),
+    // A list's Download (props.download): the file its function wrote, for the same search, chip, dropdowns, card and days — { filename, contentType, base64 }.
+    fetchDownload: async ({ screen, node, q, filter, pick, kpi, from, to, signal }) => one(await call('GET', `/download/${enc(screen)}${query({ node, q, filter, pick, kpi, from, to })}`, undefined, signal)),
     // A RECORD'S FEED: its comments and history, for a feed control: { entries }.
     fetchFeed: async ({ screen, node, id, signal }) => one(await call('GET', `/feed/${enc(screen)}${query({ node, id })}`, undefined, signal)),
     // A RECORD'S DETAILS, for a details panel: { sections, more }; `more` asks for the rest.
@@ -197,7 +199,7 @@ export function createFactoryApi({ fetch: doFetch, fetchFile, base = '' } = {}) 
     // An attached file's bytes (a picture's preview), when the host said how.
     readFile: typeof fetchFile === 'function' ? (path, o) => (sig(o) ? fetchFile(api.fileUrl(path), { signal: sig(o) }) : fetchFile(api.fileUrl(path))) : undefined
   }
-  api.screenProps = { loadScreen: api.loadScreen, onSave: api.onSave, fetchRecords: api.fetchRecords, fetchRecord: api.fetchRecord, onDelete: api.onDelete, fetchOptions: api.fetchOptions, fetchFieldOptions: api.fetchFieldOptions, uploadFile: api.uploadFile, fileUrl: api.fileUrl, readFile: api.readFile,
+  api.screenProps = { fetchDownload: api.fetchDownload, loadScreen: api.loadScreen, onSave: api.onSave, fetchRecords: api.fetchRecords, fetchRecord: api.fetchRecord, onDelete: api.onDelete, fetchOptions: api.fetchOptions, fetchFieldOptions: api.fetchFieldOptions, uploadFile: api.uploadFile, fileUrl: api.fileUrl, readFile: api.readFile,
     fetchRows: api.fetchRows, fetchRowDetails: api.fetchRowDetails, fetchFeed: api.fetchFeed, fetchDetails: api.fetchDetails, suggest: api.suggest, pressButton: api.pressButton, uploadButtonFile: api.uploadButtonFile, buttonOptions: api.buttonOptions, uploadLink: api.uploadLink }
   // makeChildTable: a list on a form can make the table it is about to point
   // at — rows belonging to this record — without leaving the designer. A

@@ -42,6 +42,8 @@ import { rowMenuButton, rowMenuButtons } from './listRows.js'
 
 export const BUTTON_EVENT = 'button'
 export const LIST_ROWS_EVENT = 'listRows'
+/** A list's Download: the function that writes its file (props.download.from). */
+export const LIST_DOWNLOAD_EVENT = 'listDownload'
 export const ROW_DETAILS_EVENT = 'rowDetails'
 export const BUTTON_OPTIONS_EVENT = 'buttonOptions'
 
@@ -574,6 +576,7 @@ export function nodeFunctions(doc) {
     const p = node.props || {}
     if (node.type === 'list') {
       if (typeof p.rowsFrom === 'string' && p.rowsFrom) out.push({ event: LIST_ROWS_EVENT, name: p.rowsFrom, at: `nodes[${i}].props.rowsFrom` })
+      if (p.download && typeof p.download.from === 'string' && p.download.from) out.push({ event: LIST_DOWNLOAD_EVENT, name: p.download.from, at: `nodes[${i}].props.download.from` })
       ;(Array.isArray(p.columns) ? p.columns : []).forEach((c, j) => {
         if (c && typeof c.details === 'string' && c.details) out.push({ event: ROW_DETAILS_EVENT, name: c.details, at: `nodes[${i}].props.columns[${j}].details` })
       })
