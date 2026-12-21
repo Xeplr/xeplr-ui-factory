@@ -660,7 +660,22 @@ function checkFedList(props, fed, at, err, buttonIds) {
   need('pick', 'a dropdown')
   if (props.pick !== undefined) {
     const pk = props.pick
-    if (!pk || typeof pk !== 'object' || Array.isArray(pk)) err(`${at}.props.pick`, 'must be { label } — a dropdown above the rows whose options the function gives')
+    if (Array.isArray(pk)) {
+      // Several dropdowns: [{ key, label, hidden }] — each choice by its key.
+      if (!pk.length) err(`${at}.props.pick`, 'name at least one dropdown, e.g. [{ "key": "year", "label": "Year" }]')
+      const seen = new Set()
+      pk.forEach((one, i) => {
+        const where = `${at}.props.pick[${i}]`
+        if (!one || typeof one !== 'object' || Array.isArray(one)) { err(where, 'must be { key, label, hidden } — one dropdown'); return }
+        const extra = Object.keys(one).filter((k) => !['key', 'label', 'hidden'].includes(k))
+        if (extra.length) err(where, `only "key", "label" and "hidden" are used — remove: ${extra.join(', ')}`)
+        if (typeof one.key !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(one.key)) err(`${where}.key`, 'must be a name of letters, digits and _ (starting with a letter), e.g. "year"')
+        else if (seen.has(one.key)) err(`${where}.key`, `"${one.key}" is named twice`)
+        else seen.add(one.key)
+        if (one.label !== undefined && typeof one.label !== 'string') err(`${where}.label`, 'must be a string, e.g. "Year"')
+        if (one.hidden !== undefined && typeof one.hidden !== 'boolean') err(`${where}.hidden`, 'must be true or false')
+      })
+    } else if (!pk || typeof pk !== 'object') err(`${at}.props.pick`, 'must be { label } — a dropdown above the rows whose options the function gives — or [{ key, label }], several')
     else {
       const extra = Object.keys(pk).filter((k) => k !== 'label')
       if (extra.length) err(`${at}.props.pick`, `only "label" is used — remove: ${extra.join(', ')}`)

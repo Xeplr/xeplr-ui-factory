@@ -85,13 +85,61 @@ export function menuItemsFor(row, menu, canOpen) {
   })
 }
 
-/** A list's dropdown (props.pick): the options the function gave, and the one shown — asked for, else the function's. */
-export function pickOf(p, list, query) {
-  const out = p.pick && list && list.pick && typeof list.pick === 'object' ? list.pick : null
-  const options = out && Array.isArray(out.options)
+function cleanOptions(out) {
+  return out && Array.isArray(out.options)
     ? out.options.filter((o) => o && o.key !== undefined && o.key !== null && String(o.key) !== '').map((o) => ({ key: String(o.key), label: o.label === undefined || o.label === null || o.label === '' ? String(o.key) : String(o.label) }))
     : []
+}
+function shownOf(options, asked, out) {
+  return options.some((o) => o.key === asked) ? asked : out && out.value !== undefined && out.value !== null ? String(out.value) : (options[0] ? options[0].key : '')
+}
+
+/** A list's dropdown (props.pick as { label }): the options the function gave, and the one shown — asked for, else the function's. */
+export function pickOf(p, list, query) {
+  if (p.pick && Array.isArray(p.pick)) return { options: [], value: '' }
+  const out = p.pick && list && list.pick && typeof list.pick === 'object' ? list.pick : null
+  const options = cleanOptions(out)
   const asked = query && query.pick ? String(query.pick) : ''
-  const value = options.some((o) => o.key === asked) ? asked : out && out.value !== undefined && out.value !== null ? String(out.value) : (options[0] ? options[0].key : '')
+  const value = shownOf(options, asked, out)
   return { options, value }
+}
+
+/**
+ * SEVERAL DROPDOWNS — props.pick as [{ key, label, hidden }]. The choices are
+ * ONE text in the URL and on the wire, "year:2027;person:s12" (each value
+ * URI-encoded), shared by every list on the screen: a list that names a key
+ * with `hidden: true` reads the choice made above it and draws no dropdown.
+ */
+export function decodePicks(text) {
+  const out = {}
+  String(text || '').split(';').forEach((part) => {
+    if (!part) return
+    const at = part.indexOf(':')
+    if (at < 1) return
+    try { out[part.slice(0, at)] = decodeURIComponent(part.slice(at + 1)) } catch (e) { /* unreadable: not chosen */ }
+  })
+  return out
+}
+export function encodePicks(values) {
+  return Object.keys(values || {}).filter((k) => values[k] !== undefined && values[k] !== null && values[k] !== '')
+    .map((k) => `${k}:${encodeURIComponent(String(values[k]))}`).join(';')
+}
+/** The text with one dropdown's choice changed (or let go, with ''). */
+export function withPick(text, key, value) {
+  return encodePicks({ ...decodePicks(text), [key]: value })
+}
+
+/**
+ * The dropdowns a list draws: [{ key, label, options, value }] — each it names,
+ * not hidden, that the function gave options for; value: asked for, else the function's.
+ */
+export function picksOf(p, list, query) {
+  if (!p.pick || !Array.isArray(p.pick)) return []
+  const given = list && list.pick && typeof list.pick === 'object' ? list.pick : {}
+  const asked = decodePicks(query && query.pick)
+  return p.pick.filter((one) => one && one.key && !one.hidden).map((one) => {
+    const out = given[one.key] && typeof given[one.key] === 'object' ? given[one.key] : null
+    const options = cleanOptions(out)
+    return { key: one.key, label: one.label || '', options, value: shownOf(options, asked[one.key] || '', out) }
+  }).filter((one) => one.options.length > 0)
 }
