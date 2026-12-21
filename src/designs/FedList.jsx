@@ -8,7 +8,7 @@ import { BADGE_TONES } from '../buttons.js'
 import { Icon } from './icons.jsx'
 import { Steps, RowMenu } from './listExtras.jsx'
 import { RunButton } from './ButtonsView.jsx'
-import { pickOf, rowMenuButton, progressOf, stepRowsOf } from '../listRows.js'
+import { pickOf, picksOf, rowMenuButton, progressOf, stepRowsOf } from '../listRows.js'
 import { COLUMN_ICONS } from '../buttons.js'
 
 // A LIST WHOSE ROWS A FUNCTION WORKS OUT (rowsFrom) — live, in @xeplr/ui-table.
@@ -95,6 +95,7 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
   const kpiCounts = list.kpis || {}
   const range = query.rangeFor ? query.rangeFor(node) : null
   const { options: pickOptions, value: pickValue } = pickOf(p, list, query)
+  const picks = picksOf(p, list, query)
   // What the last row button said ("MV-0002: 2 received"), under the list.
   const rowPanelNow = rowPanel ? rowPanel(null) : null
   const rowNote = rowPanelNow ? rowPanelNow.note : null
@@ -138,6 +139,16 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
             </select>
           </label>
         )}
+        {/* Several dropdowns (pick as [{ key, label }]): one each, the function's options. */}
+        {picks.map((one) => (
+          <label key={one.key} className="xeplr-factory-list-pick">
+            {one.label && <span className="xeplr-factory-range-label">{one.label}</span>}
+            <select className="xeplr-factory-range-preset" aria-label={one.label || 'Choose'} value={one.value}
+                    onChange={(e) => query.setPickOf(one.key, e.target.value)}>
+              {one.options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
+          </label>
+        ))}
         {/* New: the list's edit (or newScreen) form, called with the record
             these rows belong to (belongsTo) — this order's new task. */}
         {onNew && (p.actions || []).includes('new') && (p.newScreen || p.editScreen) && (

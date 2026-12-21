@@ -845,6 +845,7 @@ actions.register({ name: 'orderActivity', event: 'rowDetails', execute: async (c
   }
   ```
   A `<select>` on the web, a button and a list to choose from on a phone. In the URL as `<urlKey>Pick`. Needs `rowsFrom`.
+- **Several dropdowns** — `"pick": [{ "key": "year", "label": "Year" }, { "key": "person", "label": "Employee" }]`: one each, side by side. The function reads `ctx.query.pick` as `{ year, person }` (`''` for one not chosen) and answers `pick: { year: { options, value }, person: { options, value } }`. **A dropdown the function gives no options is not drawn**, so one only some people may use (Employee, for an admin) is answered with no options for everyone else. The choices are one text in the URL (`<urlKey>Pick` = `year:2027;person:s12`, each value URI-encoded) **shared by every list on the screen**: a list further down names the same keys with `"hidden": true` and reads the choice made above it without drawing another dropdown (a balance under the requests, for the same year and person). Don't mix `{ label }` and `[…]` on one screen. Requires `@xeplr/factory` ≥ 3.11.
 - **Cards instead of a table** — `"layout": "cards"`, for people who look rather than compare (packers on a phone):
   ```json
   { "title": "Ready to pack", "layout": "cards", "rowsFrom": "packingList", "editScreen": "packing_actions", "rowOpen": true,

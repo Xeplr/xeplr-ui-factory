@@ -15,7 +15,7 @@ import { rangePresets } from '../listRange.js'
 import { BADGE_TONES } from '../tones.js'
 import { readableWhen } from './inputs.jsx'
 import { NativeRunButton } from './NativeButtons.jsx'
-import { menuItemsFor, pickOf, rowMenuButton, progressOf } from '../listRows.js'
+import { menuItemsFor, pickOf, picksOf, rowMenuButton, progressOf } from '../listRows.js'
 
 /** A row's "…" entries that run a function, as its `when` allows. */
 function runEntries(p, row) {
@@ -39,6 +39,7 @@ export default function NativeList({ node, list, query, onOpen, onNew, host, row
   const kpiCounts = list.kpis || {}
   const range = query.rangeFor ? query.rangeFor(node) : null
   const pick = pickOf(p, list, query)
+  const picks = picksOf(p, list, query)
   const pageSize = p.pageSize || 10
   const open = p.rowOpen || (p.actions || []).includes('edit') ? onOpen : null
 
@@ -65,6 +66,7 @@ export default function NativeList({ node, list, query, onOpen, onNew, host, row
         {onNew && (p.actions || []).includes('new') && (p.newScreen || p.editScreen) ? <Btn label="+ New" variant="primary" small onPress={onNew} /> : null}
       </View>
       {pick.options.length ? <Pick label={p.pick.label} options={pick.options} value={pick.value} onChange={query.setPick} /> : null}
+      {picks.map((one) => <Pick key={one.key} label={one.label} options={one.options} value={one.value} onChange={(v) => query.setPickOf(one.key, v)} />)}
       {p.search && p.search.placeholder ? <Search placeholder={p.search.placeholder} q={query.q} onChange={query.setQ} /> : null}
       {chips.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: GAP }}>

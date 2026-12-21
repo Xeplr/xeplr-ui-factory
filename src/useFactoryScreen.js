@@ -7,7 +7,7 @@ import { hookMethod } from './hooks.js'
 import { useUrlSteps, useUrlListQuery, useUrlOpen } from './useUrlPlaces.js'
 import { openableScreens } from './urlState.js'
 import { buttonShown, buttonDisabled, buttonPressed, fieldOptionsOf } from './buttons.js'
-import { rowMenuButtons } from './listRows.js'
+import { rowMenuButtons, withPick } from './listRows.js'
 import { entryButtonsOf } from './feed.js'
 import { tilesOf } from './tiles.js'
 import { resolveRange, rangePresets, dayOf } from './listRange.js'
@@ -876,6 +876,8 @@ export function useFactoryScreen({
   const listQuery = useMemo(() => ({
     q: listQ, filter: listFilter, setQ: setListQ, setFilter: setListFilter,
     pick: listPick, setPick: setListPick,
+    // Several dropdowns (props.pick as [{ key }]): one choice changed, the others kept.
+    setPickOf: (key, value) => setListPick(withPick(listPick, key, value)),
     kpi: listKpi, setKpi: setListKpi,
     // The range a list shows (its own default until one is chosen), and choosing one.
     rangeFor, setDates: setListDates

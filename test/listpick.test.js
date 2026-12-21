@@ -3,7 +3,7 @@
 //
 // Plain script: prints its checks, exits non-zero on failure. No framework.
 import { validateDocument, createScreen, addControl, setNodeProperty } from '../src/model.js'
-import { pickOf } from '../src/listRows.js'
+import { pickOf, picksOf, decodePicks, encodePicks, withPick } from '../src/listRows.js'
 
 const results = []
 const check = (name, cond, detail) => { results.push([name, cond]); console.log((cond ? '  ok   ' : '  FAIL ') + name + (!cond && detail ? ' — ' + detail : '')) }
@@ -33,6 +33,26 @@ check('asked for one it does not: the function\'s value', pickOf(p, out, { pick:
 check('no value from the function: the first', pickOf(p, { pick: { options: [{ key: 'a' }, { key: 'b' }] } }, {}).value === 'a')
 check('the list has no pick: nothing', pickOf({}, out, {}).options.length === 0)
 check('the function gave none: nothing', pickOf(p, { rows: [] }, {}).options.length === 0)
+
+console.log('several dropdowns')
+const two = [{ key: 'year', label: 'Year' }, { key: 'person', label: 'Employee' }]
+check('several on a function-fed list', !errs(list({ rowsFrom: 'leaveList', pick: two })), errs(list({ rowsFrom: 'leaveList', pick: two })))
+check('…hidden: reads the choice above', !errs(list({ rowsFrom: 'leaveList', pick: [{ key: 'year', hidden: true }] })))
+check('…at least one', /at least one/.test(errs(list({ rowsFrom: 'leaveList', pick: [] }))))
+check('…each has a key', /pick\[0\]\.key/.test(errs(list({ rowsFrom: 'leaveList', pick: [{ label: 'Year' }] }))))
+check('…keys differ', /named twice/.test(errs(list({ rowsFrom: 'leaveList', pick: [{ key: 'year' }, { key: 'year' }] }))))
+check('…nothing else', /remove: options/.test(errs(list({ rowsFrom: 'leaveList', pick: [{ key: 'year', options: [] }] }))))
+check('choices travel as one text, values encoded', encodePicks({ year: '2027', person: 'a;b:c', none: '' }) === 'year:2027;person:a%3Bb%3Ac')
+check('…and back', JSON.stringify(decodePicks('year:2027;person:a%3Bb%3Ac')) === JSON.stringify({ year: '2027', person: 'a;b:c' }))
+check('…one changed, the others kept', withPick('year:2027;person:p1', 'person', 'p2') === 'year:2027;person:p2')
+check('…one let go', withPick('year:2027;person:p1', 'person', '') === 'year:2027')
+const given = { pick: { year: { options: [{ key: '2026' }, { key: '2027' }], value: '2026' }, person: { options: [] } } }
+const shown = picksOf({ pick: two }, given, { pick: 'year:2027' })
+check('a dropdown per key the function gave options for', shown.length === 1 && shown[0].key === 'year' && shown[0].label === 'Year')
+check('…showing what was asked', shown[0].value === '2027')
+check('…else the function\'s', picksOf({ pick: two }, given, {})[0].value === '2026')
+check('…a hidden one draws nothing', picksOf({ pick: [{ key: 'year', hidden: true }] }, given, {}).length === 0)
+check('the single dropdown ignores several', pickOf({ pick: two }, given, {}).options.length === 0)
 
 const failed = results.filter(([, ok]) => !ok)
 console.log(failed.length ? `\n${failed.length} FAILED` : `\nall ${results.length} passed`)
