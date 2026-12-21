@@ -126,6 +126,7 @@ Below **640px wide** (the viewport, not the box the screen sits in) a screen sto
 - Error messages sit under their field and wrap, rather than being cut off at the screen's edge.
 - The footer wraps: what the save is doing on its own line, the buttons under it sharing the width.
 - A popup (a list's Edit / New) fills the screen.
+- A form opened inside another one — a popup, the side panel, a subform — gets every reader and writer the page was given (`fetchOptions`, `fetchFieldOptions`, `fetchRows`, `pressButton`, `uploadFile`…; the list is `NESTED_PROPS` in `src/nestedProps.js`), so a function-fed dropdown or a button works in a popup as it does on the page. Before 1.47 a popup's function-fed dropdowns said "No fetchFieldOptions was provided".
 - A list keeps its table, which scrolls sideways inside its card; its row buttons stay pinned at the right edge (that part is `@xeplr/ui-table`, 1.1.3 or later).
 - An identifier still to be numbered takes no space.
 

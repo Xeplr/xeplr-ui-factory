@@ -34,6 +34,7 @@ import NativeTiles from './NativeTiles.jsx'
 import NativeTable from './NativeTable.jsx'
 import { Btn, Sheet, GAP } from './parts.jsx'
 import { useNativeTheme } from './theme.js'
+import { nestedProps } from '../nestedProps.js'
 
 const STATUS = { saving: 'Saving…', saved: 'Saved', incomplete: 'Fill in the required fields', invalid: 'Fix the fields marked in red' }
 
@@ -156,9 +157,7 @@ export function NativeScreenView({ ctrl, props }) {
 
 /** What the popup's screen is given: the host's API, never its own record, page or URL. */
 function popupProps(props) {
-  const keep = ['recordKey', 'fetchOptions', 'fetchRecord', 'fetchRecords', 'onDelete', 'uploadFile', 'fileUrl', 'readFile', 'pressButton', 'uploadButtonFile',
-    'buttonOptions', 'fetchRows', 'suggest', 'fetchRowDetails', 'fetchFeed', 'fetchDetails', 'screens', 'loadScreen', 'controls', 'hooks', 'creators', 'readOnly']
-  return Object.fromEntries(keep.filter((k) => props[k] !== undefined).map((k) => [k, props[k]]))
+  return nestedProps(props)
 }
 
 /**
