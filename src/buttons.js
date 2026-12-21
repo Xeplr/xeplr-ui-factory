@@ -587,6 +587,9 @@ export function nodeFunctions(doc) {
     if ((node.type === 'dropdown' || node.type === 'radio' || node.type === 'multiselect') && p.data && p.data.source === 'function' && typeof p.data.function === 'string' && p.data.function) {
       out.push({ event: FIELD_OPTIONS_EVENT, name: p.data.function, at: `nodes[${i}].props.data.function` })
     }
+    if ((node.type === 'text' || node.type === 'textarea') && p.insertValues && typeof p.insertValues.function === 'string' && p.insertValues.function) {
+      out.push({ event: FIELD_OPTIONS_EVENT, name: p.insertValues.function, at: `nodes[${i}].props.insertValues.function` })
+    }
     if (node.type === 'autocomplete' && typeof p.suggestFrom === 'string' && p.suggestFrom) {
       out.push({ event: SUGGEST, name: p.suggestFrom, at: `nodes[${i}].props.suggestFrom` })
     }

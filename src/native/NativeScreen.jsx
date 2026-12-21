@@ -35,6 +35,7 @@ import NativeTable from './NativeTable.jsx'
 import { Btn, Sheet, GAP } from './parts.jsx'
 import { useNativeTheme } from './theme.js'
 import { nestedProps } from '../nestedProps.js'
+import { optionsSourceOf } from '../dependent.js'
 
 const STATUS = { saving: 'Saving…', saved: 'Saved', incomplete: 'Fill in the required fields', invalid: 'Fix the fields marked in red' }
 
@@ -244,7 +245,7 @@ function Control({ node, ctrl, host, props }) {
           node={node}
           value={node.props && node.props.name ? ctrl.values[node.props.name] : undefined}
           error={node.props && node.props.name ? ctrl.errors[node.props.name] : undefined}
-          options={CHOICE_TYPES.includes(node.type) ? (ctrl.choicesFor || ctrl.optionsFor)(node) : undefined}
+          options={CHOICE_TYPES.includes(node.type) ? (ctrl.choicesFor || ctrl.optionsFor)(node) : optionsSourceOf(node) ? ctrl.optionsFor(node) : undefined}
           upload={node.type === 'file' ? (file) => ctrl.upload(file, node) : undefined}
           readFile={node.type === 'file' ? ctrl.readFile : undefined}
           suggest={node.type === 'autocomplete' && ctrl.suggestFor ? ctrl.suggestFor(node) : undefined}

@@ -15,7 +15,7 @@ import { suggestionsOf, shouldSuggest, pickValues, MAX_SUGGEST_QUERY, isTagField
 import { useRequestSlots } from './useRequestSlots.js'
 import { useFeeds } from './useFeeds.js'
 import { useRecordDetails } from './useRecordDetails.js'
-import { filterOf, narrowOptions, clearStale, dependsOnOf, dependsValues } from './dependent.js'
+import { filterOf, narrowOptions, clearStale, dependsValues, optionsSourceOf } from './dependent.js'
 import { isGone, GONE_TEXT } from './gone.js'
 import { addNewItems, addParamsOf, madeValue, suggestionFor } from './addNew.js'
 
@@ -234,7 +234,8 @@ export function useFactoryScreen({
     // "function"), asked once per field: the screen's key and the field's
     // name, never the function — the server reads that from the screen.
     // One that depends on other fields (dependsOn) is asked by the effect below.
-    const fedNodes = optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && n.props.data?.source === 'function' && !dependsOnOf(n).length)
+    // A text field's insertValues (the {{values}} it may hold) is asked the same way.
+    const fedNodes = optionNodes.filter((n) => { const src = optionsSourceOf(n); return src && !src.dependsOn.length })
     if (!tableNodes.length && !fedNodes.length) { setOptions((o) => keepDependent(o)); return undefined }
     setOptions((o) => ({ ...keepDependent(o), ...Object.fromEntries(tableNodes.concat(fedNodes).map((n) => [n.id, { loading: true, items: [], error: null }])) }))
     fedNodes.forEach((n) => {
@@ -275,7 +276,7 @@ export function useFactoryScreen({
   // A CHOICE FED BY A FUNCTION THAT DEPENDS ON OTHER FIELDS (dependsOn): asked
   // with those fields' values, again whenever one changes — the request
   // before is aborted. While one is blank there is nothing to offer.
-  const dependentNodes = useMemo(() => optionNodes.filter((n) => CHOICE_TYPES.includes(n.type) && dependsOnOf(n).length), [optionNodes])
+  const dependentNodes = useMemo(() => optionNodes.filter((n) => { const src = optionsSourceOf(n); return src && src.dependsOn.length }), [optionNodes])
   const dependentIds = useMemo(() => new Set(dependentNodes.map((n) => n.id)), [dependentNodes])
   // The other effect's reset keeps these: they are this effect's to set.
   const keepDependent = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => dependentIds.has(id)))

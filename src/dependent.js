@@ -117,13 +117,36 @@ export function dependsOnOf(node) {
   return list.filter((n) => typeof n === 'string' && n)
 }
 
+/** The fields whose text may hold {{values}} a function offers (insertValues). */
+export const VALUE_TEXT_TYPES = ['text', 'textarea']
+const CHOICES = ['dropdown', 'radio', 'multiselect']
+
 /**
- * The values a function-fed choice's function is given: { field: value } for
- * each name in its dependsOn — null when one of them is blank (nothing chosen
- * above, nothing to ask for), undefined when it depends on nothing.
+ * WHICH FUNCTION FEEDS A FIELD (event fieldOptions): `{ function, dependsOn }`
+ * — a choice's `data: { source: 'function', … }` (its options), or a text
+ * field's `insertValues: { function, dependsOn? }` (the {{values}} its words
+ * may hold, offered as the message designers offer them). null otherwise.
+ * One answer for the controller, the checker and the server (@xeplr/factory).
+ */
+export function optionsSourceOf(node) {
+  const p = (node && node.props) || {}
+  let src = null
+  if (CHOICES.includes(node && node.type) && p.data && p.data.source === 'function') src = p.data
+  else if (VALUE_TEXT_TYPES.includes(node && node.type) && p.insertValues && typeof p.insertValues === 'object') src = p.insertValues
+  if (!src || typeof src.function !== 'string' || !src.function) return null
+  const dependsOn = Array.isArray(src.dependsOn) ? src.dependsOn.filter((n) => typeof n === 'string' && n) : []
+  return { function: src.function, dependsOn }
+}
+
+/**
+ * The values a function-fed choice's (or value text's) function is given:
+ * { field: value } for each name in its dependsOn — null when one of them is
+ * blank (nothing chosen above, nothing to ask for), undefined when it
+ * depends on nothing.
  */
 export function dependsValues(node, values) {
-  const names = dependsOnOf(node)
+  const src = optionsSourceOf(node)
+  const names = src ? src.dependsOn : dependsOnOf(node)
   if (!names.length) return undefined
   const out = {}
   for (const name of names) {

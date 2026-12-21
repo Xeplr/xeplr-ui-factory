@@ -1125,6 +1125,18 @@ button.xeplr-factory-activity-item:hover, button.xeplr-factory-activity-item:foc
   .xeplr-factory-ask { min-height: 0; align-self: flex-end; }
 }
 
+/* ── words with {{values}} in a form (insertValues, ValueText) ─────────── */
+/* The box fills its field like any input; "＋ Insert a value" sits inside it
+   on the right, so the box stays as tall as its neighbours. */
+.xeplr-factory-value-text { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.xeplr-factory-value-text > .xeplr-factory-input { padding-right: calc(118 * var(--xf-u)); }
+.xeplr-factory-value-text > .xeplr-factory-email-insert {
+  position: absolute; right: calc(10 * var(--xf-u)); top: 50%; transform: translateY(-50%); margin: 0;
+  font-size: max(11px, calc(12 * var(--xf-u))); white-space: nowrap;
+}
+.xeplr-factory-value-text--long > .xeplr-factory-email-insert { top: calc(8 * var(--xf-u)); transform: none; }
+.xeplr-factory-value-text--long > .xeplr-factory-input { padding-top: calc(8 * var(--xf-u)); }
+
 /* ── autocomplete: text with suggestions (suggest.js) ─────────────────── */
 .xeplr-factory-autocomplete { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .xeplr-factory-autocomplete > .xeplr-factory-input { width: 100%; }
