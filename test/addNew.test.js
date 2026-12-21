@@ -7,7 +7,7 @@
 // Plain script: prints its checks, exits non-zero on failure. No framework.
 import { createElement } from 'react'
 import { create, act } from 'react-test-renderer'
-import { validateDocument, createScreen, addControl, setNodeProperty, addNewItems, madeValue, suggestionFor } from '../src/model.js'
+import { validateDocument, createScreen, addControl, setNodeProperty, addNewItems, addParamsOf, madeValue, suggestionFor } from '../src/model.js'
 import { useFactoryScreen } from '../src/useFactoryScreen.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -52,6 +52,7 @@ console.log('what a screen may say')
   check('on chips (several): refused', errs(line({ post: { multiple: true, addNew: 'x' } })).some((e) => /for one value/.test(e)))
   check('buttons beside Save: valid', errs(line({ footer: 'footer' })).length === 0, errs(line({ footer: 'footer' })).join('; '))
   check('a place that is not the footer: refused', errs(line({ footer: 'top' })).some((e) => /place: must be "footer"/.test(e)))
+  check('{values.x} in params: the field\'s value, empty when it has none; plain values kept', JSON.stringify(addParamsOf({ a: '{values.n}', b: ' {values.none} ', c: 'x', d: 3 }, { n: 'n1' })) === JSON.stringify({ a: 'n1', b: null, c: 'x', d: 3 }) && addParamsOf(null, {}) === null)
   check('a screen key gives one way, named by the screen', JSON.stringify(addNewItems({ addNew: 'design_edit' }, () => 'Design')) === JSON.stringify([{ key: 'add:0', label: '＋ New design', screen: 'design_edit', creator: null, params: null, value: null }]))
   check('what a creator hands back, for each box', madeValue({ type: 'dropdown' }, { id: 7, name: 'A' }).id === 7 && madeValue({ type: 'autocomplete' }, 'Ops').value === 'Ops' && madeValue({ type: 'dropdown' }, {}) === null)
   check('the suggestion that is the new one: by value, else by label', suggestionFor({ value: 'c9' }, [{ value: 'c1' }, { value: 'C9' }]).value === 'C9' && suggestionFor({ value: 'x', label: 'Ops hook' }, [{ value: 'h1', label: 'ops hook' }]).value === 'h1')
@@ -104,14 +105,16 @@ console.log('\na new one in a dropdown fed by a server function is picked as its
     return d
   })()
   const onSave = async (values) => { rows.push({ id: 'saved:12', name: values.name }); return { id: 12, ...values } }
-  const doc = line({ design: { name: 'actionName', data: { source: 'function', function: 'actionChoices' }, addNew: [{ label: '＋ New action', screen: 'action_edit', value: 'saved:{id}' }] } })
+  const doc = line({ design: { name: 'actionName', data: { source: 'function', function: 'actionChoices' }, addNew: [{ label: '＋ New action', screen: 'action_edit', value: 'saved:{id}', params: { notificationId: '{values.channelId}', kind: 'database' } }] } })
   const m = await mount({ document: doc, fetchOptions: async () => [], fetchFieldOptions, onSave, screens: { action_edit: actionScreen } })
   const c = () => m.out.current
   const box = at(doc, 'actionName')
   const items = c().addNewFor(box)
   check('the box offers it', items.length === 1 && items[0].label === '＋ New action' && items[0].value === 'saved:{id}', JSON.stringify(items))
   check('the options are listed straight away', c().optionsFor(box).items.length === 2, JSON.stringify(c().optionsFor(box)))
+  await act(async () => { c().setValue(at(doc, 'channelId'), 'n7') })
   await act(async () => { await c().startAdd(box, items[0]) })
+  check('its params: {values.x} is that field\'s value on the form now; others as written', c().popup && c().popup.params.notificationId === 'n7' && c().popup.params.kind === 'database', JSON.stringify(c().popup && c().popup.params))
   const before = asked
   await act(async () => { await c().popupSave({ name: 'Save orders' }, { id: null, screen: 'action_edit' }) })
   check('the new one is picked as ITS option, not the bare row id', c().values.actionName === 'saved:12', String(c().values.actionName))

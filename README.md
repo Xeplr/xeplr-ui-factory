@@ -2088,6 +2088,9 @@ On a dropdown over a table or fed by a server function, and on a one-value
   ```
 
   Saved as row 12, `saved:12` is picked once the options are read again.
+- **`params`** are handed to the popup's screen (`{params.x}` there). A value
+  may be `{values.<field>}`: that field's value on this form when ＋ New is
+  chosen — a line's notification, so the action made belongs to it.
   Without `value`, the record's id is picked. `value` is for a screen only (a
   creator hands back the value itself), and is set in the screen's file.
 - **Something the app draws** (`{ "creator": "<name>", "params"? }`): a
