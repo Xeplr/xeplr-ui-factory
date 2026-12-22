@@ -1420,6 +1420,10 @@ or a web-only page with no reason fails the commit. `webOnlyMenus(inventory)`
 gives `{ menu key → reason }`, for a menu-settings screen to tag those items
 "Web only".
 
+A page whose `<Route>` a package makes (`registerJobsUI().routes`, say) is in
+no routes file, so it would read as stale. Name the package on its entry and
+it is kept: `{ "path": "/jobs", "reason": "…", "declaredBy": "@xeplr/ui-jobs registerJobsUI" }`.
+
 ### The guard — UI drawn by hand needs the person's yes
 
 `xeplr-factory guard` is a [Claude Code](https://claude.com/claude-code)
