@@ -14,6 +14,10 @@
 //     "webOnly":   [{ "path": "/home", "menu": "Home", "reason": "The dashboard's cards are hand-written" }]
 //   }
 //
+// A page whose <Route> a PACKAGE makes (registerJobsUI().routes, say) is in
+// no routes file, so it would read as gone: its entry names the package with
+// `declaredBy` ("@xeplr/ui-jobs registerJobsUI") and is not reported gone.
+//
 // and `xeplr-factory pages` WARNS — it never refuses — about every web-only
 // page, and about every route the inventory does not mention. The menu key
 // lets a settings screen tag that menu item "Web only".
@@ -34,6 +38,7 @@ export function checkInventory(inv) {
       if (!p || typeof p !== 'object') { err(at, 'must be { path, … }'); return }
       if (typeof p.path !== 'string' || !p.path.startsWith('/')) err(`${at}.path`, 'must be a route path, e.g. "/orders/:orderId"')
       if (p.menu !== undefined && (typeof p.menu !== 'string' || !p.menu)) err(`${at}.menu`, 'must be the menu key it is under, e.g. "Orders"')
+      if (p.declaredBy !== undefined && !(typeof p.declaredBy === 'string' && p.declaredBy.trim())) err(`${at}.declaredBy`, 'must name the package whose routes declare it, e.g. "@xeplr/ui-jobs registerJobsUI"')
       if (list === 'webOnly' && !(typeof p.reason === 'string' && p.reason.trim())) err(`${at}.reason`, 'is required — say why it is hand-written, so the next person knows what it would take to make it a document')
     })
   })
@@ -76,8 +81,10 @@ export function pageWarnings(inv, routes) {
   ;(routes || []).forEach((r) => {
     if (!listed.has(r)) warnings.push({ kind: 'unlisted', path: r, message: `${r} is not in pages.json — say whether it is drawn from documents ("documents") or hand-written ("webOnly", with the reason)` })
   })
-  // A listed page the routes no longer have: the inventory is out of date.
-  if (routes) listed.forEach((p) => { if (!routes.includes(p)) warnings.push({ kind: 'gone', path: p, message: `${p} is in pages.json but no route declares it any more — remove it` }) })
+  // A listed page the routes no longer have: the inventory is out of date —
+  // unless a package declares it (declaredBy), which no routes file shows.
+  const byPackage = new Set([...((inv && inv.documents) || []), ...web].filter((p) => p && typeof p.declaredBy === 'string' && p.declaredBy.trim()).map((p) => p.path))
+  if (routes) listed.forEach((p) => { if (!routes.includes(p) && !byPackage.has(p)) warnings.push({ kind: 'gone', path: p, message: `${p} is in pages.json but no route declares it any more — remove it, or say which package declares it ("declaredBy")` }) })
   return warnings
 }
 
