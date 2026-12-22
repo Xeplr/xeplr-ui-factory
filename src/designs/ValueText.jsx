@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, useEffect } from 'react'
+import { valueListPlace } from '../valueList.js'
 
 /**
  * A box for words that may hold {{values}}: typing {{ offers the values the
@@ -27,8 +28,8 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
     const q = query.toLowerCase()
     return v.name.toLowerCase().includes(q) || String(v.label || '').toLowerCase().includes(q)
   })
-  // Typed after {{: the closest few. Opened by the button: every value.
-  const offered = query ? matching.slice(0, 8) : matching
+  // Typed after {{: the closest ones. Opened by the button: every value.
+  const offered = query ? matching.slice(0, 20) : matching
 
   function look(el) {
     const before = el.value.slice(0, el.selectionStart)
@@ -57,6 +58,19 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
     setQuery('')
     setActive(0)
   }
+
+  // WHERE THE LIST GOES: over everything, under the box (above it when the
+  // window has no room below) — never cut off by a popup it opens in.
+  const open = offered.length > 0
+  const [place, setPlace] = useState(null)
+  useEffect(() => {
+    if (!open) { setPlace(null); return undefined }
+    const measure = () => { const el = ref.current; if (el && typeof window !== 'undefined') setPlace(valueListPlace(el.getBoundingClientRect(), window.innerHeight)) }
+    measure()
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
+  }, [open])
 
   const Tag = multiline ? 'textarea' : 'input'
   return (
@@ -89,7 +103,7 @@ export function ValueText({ id, value, values, onChange, multiline, rows = 5, pl
         </button>
       )}
       {offered.length > 0 && (
-        <ul className="xeplr-factory-email-values" role="listbox" aria-label="Values">
+        <ul className="xeplr-factory-email-values" role="listbox" aria-label="Values" style={place || undefined}>
           {offered.map((v, i) => (
             <li key={v.name} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); put(v) }}>
               <code>{`{{${v.name}}}`}</code>{v.label && <span>{v.label}</span>}
