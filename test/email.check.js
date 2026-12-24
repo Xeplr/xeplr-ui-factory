@@ -25,6 +25,9 @@ d = addBlock(d, 'button', { into: { id: 'b4', column: 1 } }).doc
 d = setBlockProps(d, 'b6', { label: 'Shop now', href: 'https://example.com' })
 d = addBlock(d, 'button').doc
 d = setBlockProps(d, 'b7', { label: 'One button the full width', href: 'https://example.com', fullWidth: true })
+// Answer buttons, three of them with long words: still on screen at 320px.
+d = addBlock(d, 'answers').doc
+d = setBlockProps(d, 'b8', { first: 'Approve it', second: 'Send it back', third: 'Ask me later' })
 const { html } = emailHtml(d)
 
 const results = []
@@ -42,11 +45,12 @@ try {
       const left = [...document.querySelectorAll('p')].find((p) => p.textContent === 'Left column')
       const shop = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Shop now')
       const full = [...document.querySelectorAll('a')].find((a) => a.textContent === 'One button the full width')
+      const answers = [...document.querySelectorAll('a')].filter((a) => a.getAttribute('href').startsWith('answer:')).map(box)
       const img = document.querySelector('img')
       const para = [...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('A paragraph'))
       return {
         scroll: document.documentElement.scrollWidth, inner: window.innerWidth,
-        left: box(left), para: box(para), shop: box(shop), full: box(full), img: box(img),
+        left: box(left), para: box(para), shop: box(shop), full: box(full), img: box(img), answers: answers,
         fontSize: parseFloat(getComputedStyle(left).fontSize)
       }
     })
@@ -56,6 +60,7 @@ try {
     check('the first column starts where the text above starts', Math.abs(m.left.left - m.para.left) < 1)
     check('text is 16px', m.fontSize === 16)
     check('buttons are at least 44px tall and on screen', m.shop.height >= 44 && m.full.height >= 44 && m.shop.right <= width && m.full.right <= width)
+    check('answer buttons: all three, at least 44px tall, on screen', m.answers.length === 3 && m.answers.every((a) => a.height >= 44 && a.right <= width && a.left >= 0))
     check('the picture is no wider than drawn, nor than the screen', m.img.width <= 560 && m.img.right <= width)
     await page.close()
   }
