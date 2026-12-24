@@ -400,6 +400,55 @@ export const EMAIL_BLOCKS = {
     }
   },
 
+  // ANSWER BUTTONS — the reader answers a workflow from the mail: Yes / No,
+  // Approve / Reject. Each button is a link to `answer:<words>`; a send that a
+  // workflow waits on (@xeplr/email resumeKey) turns each into a tracked link,
+  // and a real click wakes the waiting step with { answer: '<words>' }. Sent
+  // with nothing waiting, @xeplr/email refuses it: the buttons would go nowhere.
+  answers: {
+    label: 'Answer buttons',
+    group: 'Actions',
+    properties: [
+      { path: 'props.first', label: 'First answer', type: 'line', help: 'The words on the button, and the answer the workflow gets' },
+      { path: 'props.second', label: 'Second answer', type: 'line' },
+      { path: 'props.third', label: 'Third answer (optional)', type: 'line' },
+      { path: 'props.align', label: 'Align', type: 'select', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }] },
+      { path: 'props.radius', label: 'Rounded corners (px)', type: 'number' }
+    ],
+    defaults: { first: 'Yes', second: 'No', third: '', align: 'left', radius: 6 },
+    html(p, ctx) {
+      const radius = `${num(p.radius, 6)}px`
+      const cells = answersOf(p).map((a, i) => {
+        const bg = ANSWER_COLORS[i] || ANSWER_COLORS[ANSWER_COLORS.length - 1]
+        const link = `<a href="${escapeHtml(answerHref(a))}" target="_blank" style="${css({
+          display: 'inline-block', padding: '12px 24px', 'font-family': ctx.fontStack, 'font-size': `${ctx.style.fontSize}px`, 'font-weight': 600,
+          'line-height': '20px', color: '#ffffff', 'text-decoration': 'none', 'border-radius': radius, background: bg, 'text-align': 'center'
+        })}">${escapeHtml(a)}</a>`
+        // Each its own small table in an inline-block: side by side while they
+        // fit, the next one under when they do not (a phone) — the way columns
+        // stack, with no media query. Outlook draws them one under another.
+        return `<div style="${css({ display: 'inline-block', margin: '0 12px 12px 0', 'vertical-align': 'top' })}"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${bg}" style="${css({ 'border-radius': radius, background: bg })}">${link}</td></tr></table></div>`
+      })
+      return table(`<tr><td align="${pick(p.align, EMAIL_ALIGNS, 'left')}" style="font-size:0;line-height:0">${cells.join('')}</td></tr>`)
+    },
+    text: (p) => `Answer: ${answersOf(p).join(' / ')} — with the buttons in this email.`,
+    check(p, err) {
+      checkText(p, err, 'first', 'The first answer')
+      checkText(p, err, 'second', 'The second answer')
+      if (p.third !== undefined && p.third !== null && p.third !== '' && (typeof p.third !== 'string' || p.third.length > MAX_ANSWER)) err('third', `must be words, under ${MAX_ANSWER} characters`)
+      ;['first', 'second'].forEach((k) => { if (typeof p[k] === 'string' && p[k].length > MAX_ANSWER) err(k, `must be under ${MAX_ANSWER} characters`) })
+      const seen = {}
+      answersOf(p).forEach((a, i) => {
+        const key = a.toLowerCase()
+        if (seen[key]) err(['first', 'second', 'third'][i], 'two buttons cannot give the same answer')
+        seen[key] = true
+      })
+      if (answersOf(p).some((a) => /\{\{/.test(a))) err('first', 'an answer is plain words, not a {{value}}')
+      checkAlign(p, err)
+      if (p.radius !== undefined && !(num(p.radius, -1) >= 0 && num(p.radius, -1) <= 40)) err('radius', 'must be 0 to 40 px')
+    }
+  },
+
   divider: {
     label: 'Divider',
     group: 'Layout',
@@ -526,6 +575,35 @@ export const EMAIL_SETTINGS = [
   { path: 'style.background', label: 'Around the email', type: 'color' },
   { path: 'style.padding', label: 'Space inside the edges (px)', type: 'number' }
 ]
+
+// ── ANSWERS ──────────────────────────────────────────────────────────────
+/** What an answer link starts with: `answer:<the words, encoded>`. */
+export const ANSWER_PREFIX = 'answer:'
+const MAX_ANSWER = 40
+// First, second, third: go, stop, neither.
+const ANSWER_COLORS = ['#16a34a', '#dc2626', '#4b5563']
+
+/** A block's answers, in order, the empty third left out. */
+function answersOf(p) {
+  return ['first', 'second', 'third'].map((k) => (typeof p[k] === 'string' ? p[k].trim() : '')).filter(Boolean)
+}
+
+/** The link a button answering `words` carries. */
+export function answerHref(words) {
+  return ANSWER_PREFIX + encodeURIComponent(String(words))
+}
+
+/** The answer an `answer:` link gives, or null for any other link. */
+export function answerOf(url) {
+  const s = typeof url === 'string' ? url.trim() : ''
+  if (s.slice(0, ANSWER_PREFIX.length).toLowerCase() !== ANSWER_PREFIX) return null
+  try { return decodeURIComponent(s.slice(ANSWER_PREFIX.length)) || null } catch { return null }
+}
+
+/** Whether a document has Answer buttons anywhere (a send must be waited on). */
+export function emailAsksAnswer(doc) {
+  return emailBlocks(doc).some((e) => e.block && e.block.type === 'answers')
+}
 
 /** The blocks, with a host's own added (or one of ours replaced). */
 export function withBlocks(extra, base = EMAIL_BLOCKS) {
