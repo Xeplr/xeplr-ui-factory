@@ -303,6 +303,7 @@ export default function ScreenSample({ ctrl, className, style, renderPopup, rend
               onPick={node.type === 'autocomplete' && ctrl.pickSuggestion ? (s) => ctrl.pickSuggestion(node, s) : undefined}
               addNew={(node.type === 'dropdown' || node.type === 'autocomplete') && ctrl.addNewFor ? { items: ctrl.addNewFor(node), onAdd: (item) => ctrl.startAdd(node, item) } : undefined}
               readFile={node.type === 'file' ? ctrl.readFile : undefined}
+              fold={ctrl.folds && ctrl.folds.has(node) ? { open: ctrl.folds.isOpen(node), toggle: () => ctrl.folds.toggle(node) } : undefined}
               rows={node.type === 'table' && ctrl.rowsFor ? ctrl.rowsFor(node) : undefined}
               stepper={node.type === 'stepper' ? {
                 active: ctrl.steps.active(node.id),

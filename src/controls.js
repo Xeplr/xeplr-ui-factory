@@ -624,7 +624,7 @@ export const CONTROLS = {
     input: false,
     defaultSize: { w: 0.92, h: 0.05 },
     defaults: { text: 'Label', variant: 'text' },
-    props: ['text', 'variant', 'style'],
+    props: ['text', 'variant', 'folds', 'folded', 'style'],
     validation: [],
     styles: ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textAlign', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
     properties: [
@@ -671,7 +671,7 @@ CONTROLS.list = {
   // rowsFrom: rows a registered function works out (event "listRows") —
   // with its search box, filter chips and their counts — instead of one
   // table's records. See buttons.js.
-  props: ['title', 'source', 'belongsTo', 'editScreen', 'newScreen', 'openIn', 'columns', 'pageSize', 'actions', 'rowsFrom', 'search', 'filters', 'pick', 'download', 'kpis', 'dateRange', 'refreshEvery', 'rowOpen', 'openLink', 'rowMenu', 'highlight', 'dim', 'grow', 'layout', 'bulkAdd', 'empty', 'style'],
+  props: ['title', 'source', 'belongsTo', 'editScreen', 'newScreen', 'openIn', 'columns', 'pageSize', 'actions', 'rowsFrom', 'search', 'filters', 'pick', 'download', 'kpis', 'dateRange', 'refreshEvery', 'rowOpen', 'openLink', 'rowMenu', 'highlight', 'dim', 'grow', 'layout', 'bulkAdd', 'empty', 'newLabel', 'style'],
   validation: [],
   styles: ['fontFamily', 'fontSize', 'color', 'background', 'borderColor', 'borderWidth', 'borderRadius'],
   properties: [

@@ -26,7 +26,7 @@ import { ValueText } from './ValueText.jsx'
 
 const ids = (node) => `xeplr-factory-${node.id}`
 
-export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, readOnly, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, recording, suggest, onPick, addNew }) {
+export default function ControlView({ node, mode = 'live', value, error, options, onChange, onBlur, disabled, readOnly, list, upload, readFile, stepper, subform, rows, buttons, feed, details, tiles, recording, suggest, onPick, addNew, fold }) {
   const View = VIEWS[node.type]
   if (!View) {
     return <div className="xeplr-factory-unknown">Unknown control “{node.type}”</div>
@@ -42,6 +42,7 @@ export default function ControlView({ node, mode = 'live', value, error, options
     <View
       node={node}
       p={node.props || {}}
+      fold={design ? null : fold}
       design={design}
       value={value}
       error={design ? null : error}
@@ -777,17 +778,26 @@ function TabsView({ node, p, design, steps, active, go, stepper }) {
   )
 }
 
-function LabelView({ p }) {
+function LabelView({ p, fold }) {
   const variant = p.variant || 'text'
   const preset = LABEL_PRESETS[variant] || LABEL_PRESETS.text
   const Tag = variant === 'heading' ? 'h2' : variant === 'subheading' ? 'h3' : 'p'
   const s = { fontSize: preset.fontSize, fontWeight: preset.fontWeight, ...(p.style || {}) }
+  // A FOLDING HEADING (props.folds): a press opens or closes the controls under it.
+  const body = fold
+    ? (
+      <button type="button" className="xeplr-factory-fold" aria-expanded={fold.open} onClick={fold.toggle}>
+        <span className={'xeplr-factory-fold-mark' + (fold.open ? ' is-open' : '')} aria-hidden="true">›</span>
+        {p.text}
+      </button>
+    )
+    : p.text
   return (
     <Tag
       className={`xeplr-factory-text xeplr-factory-text--${variant}`}
       style={{ ...fieldStyle(s), ...boxStyle(s) }}
     >
-      {p.text}
+      {body}
     </Tag>
   )
 }

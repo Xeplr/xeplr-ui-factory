@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { newLabelOf } from '../fold.js'
 import { portalHost } from '../portalHost.js'
 import { XeplrTable } from '@xeplr/ui-table'
 import { boxStyle, fieldStyle } from './styles.js'
@@ -162,7 +163,7 @@ export default function FedList({ node, list, query, onOpen, onNew, rowDetails, 
         {/* New: the list's edit (or newScreen) form, called with the record
             these rows belong to (belongsTo) — this order's new task. */}
         {onNew && (p.actions || []).includes('new') && (p.newScreen || p.editScreen) && (
-          <button type="button" className="xeplr-factory-list-new" onClick={onNew}>+ New</button>
+          <button type="button" className="xeplr-factory-list-new" onClick={onNew}>{newLabelOf(p)}</button>
         )}
         {p.search && p.search.placeholder && (
           <input

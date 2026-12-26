@@ -99,11 +99,13 @@ export function NativeInput({ node, value, error, onChange, onBlur, options, upl
 }
 
 /** The screen's own words: a heading, a line, or a note. */
-export function Label({ node }) {
+export function Label({ node, fold }) {
   const t = useNativeTheme()
   const p = node.props || {}
   const heading = p.variant === 'heading' || p.variant === 'title'
-  return <Text style={{ color: heading ? t.ink : t.muted, fontSize: heading ? 22 : 15, fontWeight: heading ? '700' : '400', marginBottom: GAP }} accessibilityRole={heading ? 'header' : 'text'}>{p.text}</Text>
+  const text = <Text style={{ color: heading ? t.ink : t.muted, fontSize: heading ? 22 : 15, fontWeight: heading ? '700' : '400', marginBottom: GAP }} accessibilityRole={heading ? 'header' : 'text'}>{fold ? (fold.open ? '▾ ' : '▸ ') : ''}{p.text}</Text>
+  // A folding heading (props.folds): a tap opens or closes the controls under it.
+  return fold ? <Pressable onPress={fold.toggle} accessibilityRole="button" accessibilityState={{ expanded: fold.open }}>{text}</Pressable> : text
 }
 
 /** One (or several) of a list — the dropdown's rows, or its fixed options. */

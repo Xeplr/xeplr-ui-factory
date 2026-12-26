@@ -11,6 +11,7 @@
 // fields writing the same key — looks like a data problem to whoever uses it.
 
 import { checkAddNew } from './addNew.js'
+import { foldProblems, newLabelProblem } from './fold.js'
 import { SCREEN_EVENT_KEYS, FUNCTION_NAME } from './events.js'
 import { CONTROLS, LABEL_VARIANTS, LIST_ACTIONS, LIST_OPEN_IN, STYLE_KEYS, SCREEN_STYLE_KEYS, LAYOUTS, MULTI_SEPARATOR, MAX_FILE_MB, STEP_LIMIT, STEPPER_DISPLAYS, acceptList, FILE_SOURCES, IMAGE_EXTENSIONS, MAX_FILES } from './controls.js'
 import { DOCUMENT_KIND, DOCUMENT_VERSION, SCREEN_LAYOUTS } from './document.js'
@@ -242,6 +243,7 @@ export function validateDocument(doc, controls = CONTROLS) {
     }
   })
   checkDependents(doc, names, err)
+  foldProblems(doc).forEach((x) => err(x.path, x.message))
 
   return { ok: errors.length === 0, errors }
 }
@@ -751,6 +753,7 @@ function checkFedList(props, fed, at, err, buttonIds) {
       })
     }
   }
+  { const bad = newLabelProblem(props); if (bad) err(`${at}.props.newLabel`, bad) }
   need('kpis', 'KPI cards')
   need('dateRange', 'a date range')
   need('layout', 'a layout')

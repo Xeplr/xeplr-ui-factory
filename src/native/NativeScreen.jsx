@@ -187,7 +187,7 @@ function Control({ node, ctrl, host, props }) {
   const t = useNativeTheme()
   switch (node.type) {
     case 'label':
-      return <Label node={node} />
+      return <Label node={node} fold={ctrl.folds && ctrl.folds.has(node) ? { open: ctrl.folds.isOpen(node), toggle: () => ctrl.folds.toggle(node) } : null} />
     case 'list': {
       const list = ctrl.listFor(node)
       return <NativeList node={node} list={node.props && node.props.rowsFrom ? list : { ...list, rows: tableRows(node, list.rows, ctrl) }} query={ctrl.listQuery} host={host}
