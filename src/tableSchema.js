@@ -112,6 +112,9 @@ export function columnForField(node) {
       // A function's options are not known here: room for an id or a name —
       // or the length the field says (validation.maxLength), e.g. a column
       // that was wider before the field became a dropdown.
+      // A function choosing among a table's rows (data.table too — who may be
+      // picked depends on who asks): still a foreign key to that table.
+      if (data.source === 'function' && data.table) return { ...base, type: 'varchar', length: 25, references: data.table }
       if (data.source === 'function') return { ...base, type: 'varchar', length: v.maxLength || FUNCTION_OPTION_LENGTH }
       const longest = (data.options || []).reduce((m, o) => Math.max(m, String(o.id).length), 0)
       return { ...base, type: 'varchar', length: Math.max(OPTION_MIN_LENGTH, longest) }

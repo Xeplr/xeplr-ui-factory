@@ -511,8 +511,10 @@ function checkDataSource(data, at, err, multi) {
     if (data.filterBy !== undefined) checkFilterBy(data.filterBy, `${at}.filterBy`, err, multi)
   } else if (data.source === 'function') {
     if (!(nonEmptyString(data.function) && FUNCTION_NAME.test(data.function))) err(`${at}.function`, 'must name the function (event "fieldOptions") that answers the options, e.g. "emailTemplateOptions"')
-    const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'function' && k !== 'dependsOn')
-    if (extra.length) err(at, `a function source takes only "function" and "dependsOn" — remove: ${extra.join(', ')}`)
+    const extra = Object.keys(data).filter((k) => k !== 'source' && k !== 'function' && k !== 'dependsOn' && k !== 'table')
+    if (extra.length) err(at, `a function source takes only "function", "dependsOn" and "table" — remove: ${extra.join(', ')}`)
+    // table: the rows the function picks among — the column stays a foreign key to it.
+    if (data.table !== undefined && !nonEmptyString(data.table)) err(`${at}.table`, 'must name the table whose rows the function offers (its column points at it), or be left out')
     if (data.dependsOn !== undefined) {
       const list = data.dependsOn
       if (!Array.isArray(list) || !list.length) err(`${at}.dependsOn`, 'must list the fields on this screen whose values the function is given, e.g. ["connectionInfoId"] — or be left out')

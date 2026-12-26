@@ -35,7 +35,7 @@ console.log('what a screen may say')
   check('a dropdown from a function: valid', errs(ok).length === 0, errs(ok).join('; '))
   check('…a radio and a multi-select too', errs(form({ source: 'function', function: 'f' }, 'radio')).length === 0 && errs(form({ source: 'function', function: 'f' }, 'multiselect')).length === 0)
   check('no function named: refused', errs(form({ source: 'function' })).some((e) => /data\.function: must name the function/.test(e)))
-  check('anything else on it: refused', errs(form({ source: 'function', function: 'f', table: 'x' })).some((e) => /takes only "function"/.test(e)))
+  check('anything else on it: refused', errs(form({ source: 'function', function: 'f', filterBy: 'x' })).some((e) => /takes only "function"/.test(e)))
   check('an unknown source: refused, naming all three', errs(form({ source: 'magic' })).some((e) => /"static", "table" or "function"/.test(e)))
 }
 
