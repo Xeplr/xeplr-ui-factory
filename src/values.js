@@ -12,6 +12,7 @@
 // messages written for the person filling the form in rather than for a log.
 
 import { CONTROLS, MULTI_SEPARATOR } from './controls.js'
+import { whenHolds } from './shownWhen.js'
 import { inputNodes } from './document.js'
 import { isTagField, tagsOf } from './suggest.js'
 
@@ -142,6 +143,8 @@ export function parseInput(node, raw) {
 export function validateValues(doc, values, controls = CONTROLS, options = {}) {
   const errors = {}
   inputNodes(doc, controls).forEach((node) => {
+    // Not shown for this record (its `when`, shownWhen.js): not checked.
+    if (!whenHolds(node, values)) return
     const msg = fieldError(node, values ? values[node.props.name] : undefined, options[node.id])
     if (msg) errors[node.props.name] = msg
   })

@@ -1128,6 +1128,12 @@ A long explanation (how leave works, the rules) need not take the screen every t
 
 A list's button for a new record says `newLabel` (`"Apply for leave"`) instead of "+ New".
 
+## A field shown only when it applies — `when`, `hideIfOnlyOption`
+
+Any input may carry `when: [{ field, op, value }]` — the rules a button's `when` uses: it shows while the record matches, and while it does not it is not checked either (a required one included). A request's Status and decision only once it is saved: `"when": [{ "field": "id", "op": "notEmpty" }]`.
+
+A dropdown with `hideIfOnlyOption: true` is not shown when its options are one or none — its `fieldOptions` function offers a person only what they may pick (an employee: themselves), so there is nothing to choose. Never `required`: the server fills it.
+
 ## A way to every place — menu `tiles`
 
 A grid of large tiles, each a place in the app to go to — a Home page's way to

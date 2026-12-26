@@ -244,6 +244,16 @@ export function validateDocument(doc, controls = CONTROLS) {
   })
   checkDependents(doc, names, err)
   foldProblems(doc).forEach((x) => err(x.path, x.message))
+  // A field shown only when it applies (shownWhen.js).
+  doc.nodes.forEach((n, i) => {
+    const p = n.props || {}
+    if (p.when !== undefined) checkRules(p.when, `nodes[${i}].props.when`, err)
+    if (p.hideIfOnlyOption !== undefined) {
+      if (typeof p.hideIfOnlyOption !== 'boolean') err(`nodes[${i}].props.hideIfOnlyOption`, 'must be true or false')
+      else if (p.hideIfOnlyOption && !['dropdown', 'radio', 'multiselect'].includes(n.type)) err(`nodes[${i}].props.hideIfOnlyOption`, 'only a dropdown, radio or multiselect has options to count')
+      else if (p.hideIfOnlyOption && p.required) err(`nodes[${i}].props.hideIfOnlyOption`, 'a required field cannot hide itself — leave required off, and let the server fill it (a person: themselves)')
+    }
+  })
 
   return { ok: errors.length === 0, errors }
 }

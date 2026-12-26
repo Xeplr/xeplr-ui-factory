@@ -20,6 +20,7 @@ import { filterOf, narrowOptions, clearStale, dependsValues, optionsSourceOf } f
 import { isGone, GONE_TEXT } from './gone.js'
 import { addNewItems, addParamsOf, madeValue, suggestionFor } from './addNew.js'
 import { foldsOf, foldOpen, foldedIds, foldKey } from './fold.js'
+import { fieldShown } from './shownWhen.js'
 
 // A saved screen, running. No JSX — designs/ScreenSample.jsx draws it.
 //
@@ -353,9 +354,11 @@ export function useFactoryScreen({
     () => {
       if (!check.ok) return []
       const shut = foldedIds(doc.nodes, isFoldOpen)
-      return nodesForSteps(doc, openSteps, controls).filter((n) => !(embedded && n.props && n.props.name === link) && !givenParam(n) && !(n.props && n.props.hidden === true) && !shut.has(n.id))
+      // A field shown only when it applies (shownWhen.js): its `when` on the values, a lone choice.
+      const optionsOf = (n) => (n.props && n.props.data && n.props.data.source === 'static' ? { loading: false, items: n.props.data.options } : options[n.id])
+      return nodesForSteps(doc, openSteps, controls).filter((n) => !(embedded && n.props && n.props.name === link) && !givenParam(n) && !(n.props && n.props.hidden === true) && !shut.has(n.id) && fieldShown(n, values, optionsOf(n)))
     },
-    [check.ok, doc, openSteps, controls, embedded, link, params, foldKept] // eslint-disable-line react-hooks/exhaustive-deps
+    [check.ok, doc, openSteps, controls, embedded, link, params, foldKept, values, options] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // A screen whose steps changed under it (a field moved to another step, a
