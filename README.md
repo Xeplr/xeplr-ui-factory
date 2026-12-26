@@ -1132,7 +1132,7 @@ A list's button for a new record says `newLabel` (`"Apply for leave"`) instead o
 
 Any input may carry `when: [{ field, op, value }]` — the rules a button's `when` uses: it shows while the record matches, and while it does not it is not checked either (a required one included). A request's Status and decision only once it is saved: `"when": [{ "field": "id", "op": "notEmpty" }]`.
 
-A dropdown with `hideIfOnlyOption: true` is not shown when its options are one or none — its `fieldOptions` function offers a person only what they may pick (an employee: themselves), so there is nothing to choose. Never `required`: the server fills it.
+A dropdown with `hideIfOnlyOption: true` is not shown when its options are one or none — its `fieldOptions` function offers a person only what they may pick (an employee: themselves), so there is nothing to choose. Never `required`: the server fills it. A function choosing among a table's rows names it too — `data: { source: "function", function: "leavePersonChoices", table: "staff_members" }` — so the column stays a foreign key to that table (and a table dropdown can become one without a migration).
 
 ## A way to every place — menu `tiles`
 
