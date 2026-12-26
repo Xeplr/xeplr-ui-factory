@@ -2,7 +2,7 @@
 import {
   EMAIL_KIND, EMAIL_BLOCKS, createEmail, addBlock, setBlockProps, moveBlock, removeBlock, copyBlock, findBlock, emailBlocks,
   setEmailProperty, validateEmail, validateDocument, emailHtml, emailWarnings, withBlocks, emailBlockGroups, emailHref, formatText, plainText,
-  setColumnCount, emailErrorsByBlock, EMAIL_SETTINGS, emailValues, fillEmail
+  setColumnCount, emailErrorsByBlock, EMAIL_SETTINGS, emailValues, fillEmail, emailTracked
 } from '../src/model.js'
 
 const results = []
@@ -190,6 +190,19 @@ console.log('\nwarnings for HTML written by hand')
   check('flexbox, positioning, no alt, no width', emailWarnings('<div style="display:flex"><div style="position:absolute"><img src="x"></div></div>').length === 5)
   check('a script', emailWarnings('<table><tr><td><script>x</script></td></tr></table>').some((w) => /Scripts/.test(w.message)))
   check('nothing to say about nothing', emailWarnings('').length === 0)
+}
+
+console.log('\nTrack opens and clicks: on for a new email')
+{
+  const fresh = createEmail({ id: 'e', name: 'E', subject: 'S' })
+  check('a new email is tracked', fresh.track === true && emailTracked(fresh))
+  check('switched off, it is not', !emailTracked(setEmailProperty(fresh, 'track', false)))
+  const before = { ...fresh }
+  delete before.track
+  check('an email made before the switch is not tracked', !emailTracked(before) && validateEmail(before).ok)
+  check('nothing given: not tracked', !emailTracked(null) && !emailTracked(undefined))
+  check('only true or false', validateEmail({ ...fresh, track: 'yes' }).errors.some((e) => e.path === 'track' && /true or false/.test(e.message)) && validateEmail(setEmailProperty(fresh, 'track', false)).ok)
+  check('the switch changes nothing in the HTML', emailHtml(fresh).html === emailHtml(setEmailProperty(fresh, 'track', false)).html)
 }
 
 const failed = results.filter(([, ok]) => !ok)

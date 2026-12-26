@@ -59,7 +59,7 @@ try {
   check('a column takes a block', (await frame.getByText('Left column').count()) === 1 && (await frame.getByText('Empty — add blocks here').count()) === 1)
   check('a block in a column says where it is', await page.getByText('In column 1 of the columns').isVisible())
 
-  await palette.getByRole('button', { name: 'Button' }).click()
+  await palette.getByRole('button', { name: 'Button', exact: true }).click()
   check('a button with nowhere to go shows what it needs, in place', (await frame.getByText(/^Button: needs where the button goes/).count()) === 1)
   check('...and the problem is counted', /problem/.test(await page.locator('.xeplr-factory-problems').textContent()))
   await page.getByLabel('Opens').fill('{{shopLink}}')
@@ -108,6 +108,15 @@ try {
   await sampleBox.fill('{ "firstName": "Asha" }')
   await frame.getByText('Hello Asha').waitFor({ timeout: 3000 }).catch(() => {})
   check('the email in the middle is filled with the sample at once', (await frame.locator('h1').textContent()) === 'Hello Asha')
+
+  const track = page.getByLabel('Track opens and clicks')
+  check('a new email is tracked: the switch is on', await track.isChecked())
+  await track.uncheck()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByText('Saved', { exact: true }).waitFor()
+  const untracked = await page.evaluate(() => (JSON.parse(localStorage.getItem('dev-email-templates')) || {})['Win-back, first mail'].document)
+  check('switched off, it is saved off', untracked.track === false)
+  await track.check()
 
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Send a test' }).click()])
   await popup.waitForLoadState()

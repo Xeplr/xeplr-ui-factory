@@ -2159,10 +2159,19 @@ const { subject, preheader, html, text } = emailHtml(doc)
 ```
 
 ```
-{ kind: 'xeplr-email', version: 1, id, name, subject, preheader?,
+{ kind: 'xeplr-email', version: 1, id, name, subject, preheader?, track?,
   style?: { width, font, fontSize, color, linkColor, background, contentBackground, padding },
   blocks: [ { id, type, props } ] }
 ```
+
+**Track opens and clicks** (`track`): a switch in the designer's Email
+settings, **on for a new email** (`createEmail` sets `track: true`). When it
+is on, `@xeplr/email` tracks every send of the email, from any step, with
+nothing to set there; a sender can add tracking but not switch it off. An
+email made before the switch has no `track` and is not tracked until someone
+turns it on, so nothing already being sent changes. Turn it off for a password
+reset or an invoice, since tracking rewrites the links. `emailTracked(doc)` says whether
+it is on. It changes nothing in the HTML itself.
 
 | block | props | sends |
 |---|---|---|
