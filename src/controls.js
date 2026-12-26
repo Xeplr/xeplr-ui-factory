@@ -1040,6 +1040,9 @@ export const LABEL_PRESETS = {
 // what the server fills in itself (done by, added by). Added to each input
 // here, once, rather than in every control's own list.
 Object.values(CONTROLS).forEach((c) => { if (c.input && !c.props.includes('hidden')) c.props.push('hidden') })
+// EVERY INPUT MAY BE SHOWN ONLY WHEN IT APPLIES (shownWhen.js): `when`, and a
+// choice's `hideIfOnlyOption`.
+Object.values(CONTROLS).forEach((c) => { if (c.input && !c.props.includes('when')) c.props.push('when', 'hideIfOnlyOption') })
 
 /** Palette order: grouped, in declaration order. */
 export function controlGroups(controls = CONTROLS) {
