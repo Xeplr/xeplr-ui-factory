@@ -17,7 +17,7 @@ export {
   EMAIL_KIND, EMAIL_VERSION, EMAIL_WIDTH, EMAIL_WIDTH_MIN, EMAIL_WIDTH_MAX, EMAIL_FONTS, EMAIL_STYLE_DEFAULTS, EMAIL_ALIGNS, EMAIL_BLOCKS,
   MAX_EMAIL_BLOCKS, MAX_SUBJECT, MAX_PREHEADER, MAX_BLOCK_TEXT, BLOCK_GAP,
   escapeHtml, emailHref, emailImageSrc, formatText, plainText, withBlocks, emailBlockGroups,
-  ANSWER_PREFIX, answerHref, answerOf, emailAsksAnswer,
+  ANSWER_PREFIX, answerHref, answerOf, emailAsksAnswer, emailTracked,
   EMAIL_SETTINGS, emailErrorsByBlock, setColumnCount, emailValues, sampleValues, fillEmail, formatRowValue, ROW_FORMATS, emailRowFiles,
   createEmail, emailStyle, emailBlocks, findBlock, addBlock, setBlockProps, moveBlock, removeBlock, copyBlock, setEmailProperty,
   validateEmail, emailHtml, emailWarnings

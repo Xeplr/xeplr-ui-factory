@@ -8,6 +8,9 @@
 //     id: 'win_back_1', name: 'Win-back, first mail',
 //     subject: 'We miss you, {{firstName}}',
 //     preheader?: 'A little something for coming back',   ← the grey line after the subject in an inbox
+//     track?: true,                        ← count opens and clicks of every copy, whoever sends it
+//                                            (@xeplr/email). New emails start with it on; one made
+//                                            before the switch has none = not tracked
 //     style?: { width, font, fontSize, color, linkColor, background, contentBackground, padding },
 //     blocks: [ { id, type, props } ]      ← top to bottom
 //     sample?: { firstName: 'Asha', … }    ← made-up values to design against: the preview
@@ -600,6 +603,11 @@ export function answerOf(url) {
   try { return decodeURIComponent(s.slice(ANSWER_PREFIX.length)) || null } catch { return null }
 }
 
+/** Whether every send of this email counts opens and clicks (its Track switch). */
+export function emailTracked(doc) {
+  return Boolean(doc && doc.track === true)
+}
+
 /** Whether a document has Answer buttons anywhere (a send must be waited on). */
 export function emailAsksAnswer(doc) {
   return emailBlocks(doc).some((e) => e.block && e.block.type === 'answers')
@@ -626,7 +634,7 @@ export function emailBlockGroups(blocks = EMAIL_BLOCKS) {
 
 /** A new email: no blocks yet, the default look. */
 export function createEmail({ id, name, subject = '', preheader = '' } = {}) {
-  return { kind: EMAIL_KIND, version: EMAIL_VERSION, id, name, subject, preheader, style: { ...EMAIL_STYLE_DEFAULTS }, blocks: [] }
+  return { kind: EMAIL_KIND, version: EMAIL_VERSION, id, name, subject, preheader, track: true, style: { ...EMAIL_STYLE_DEFAULTS }, blocks: [] }
 }
 
 /** The email's look with every default filled in. */
@@ -752,7 +760,7 @@ export function copyBlock(doc, id) {
   return { doc: mapLists(doc, (list) => (list === at.list ? [...list.slice(0, at.index + 1), copy, ...list.slice(at.index + 1)] : list)), id: copy.id }
 }
 
-/** subject, preheader, name, description, sample, or style.<key>. No sample (undefined) takes it away. */
+/** subject, preheader, track, name, description, sample, or style.<key>. No sample (undefined) takes it away. */
 export function setEmailProperty(doc, key, value) {
   if (key.startsWith('style.')) return { ...doc, style: { ...(doc.style || {}), [key.slice(6)]: value } }
   if (key === 'sample' && value === undefined) { const next = { ...doc }; delete next.sample; return next }
@@ -773,6 +781,7 @@ export function validateEmail(doc, blocks = EMAIL_BLOCKS) {
   if (typeof doc.subject !== 'string' || !doc.subject.trim()) err('subject', 'cannot be empty — it is what people see in their inbox')
   else if (doc.subject.length > MAX_SUBJECT) err('subject', `must be under ${MAX_SUBJECT} characters`)
   if (doc.preheader !== undefined && doc.preheader !== null && (typeof doc.preheader !== 'string' || doc.preheader.length > MAX_PREHEADER)) err('preheader', `must be text under ${MAX_PREHEADER} characters`)
+  if (doc.track !== undefined && typeof doc.track !== 'boolean') err('track', 'must be true or false')
   if (doc.sample !== undefined) {
     if (!doc.sample || typeof doc.sample !== 'object') err('sample', 'must be made-up values to design against: an object { … }')
     else if (JSON.stringify(doc.sample).length > MAX_SAMPLE_BYTES) err('sample', `must be under ${MAX_SAMPLE_BYTES / 1024} KB`)

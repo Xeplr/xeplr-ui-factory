@@ -126,6 +126,13 @@ function EmailPanel({ ctrl }) {
       <aside className="xeplr-factory-panel" aria-label="Email settings">
         <header className="xeplr-factory-panel-head"><span className="xeplr-factory-panel-type">Email</span></header>
         <p className="xeplr-factory-prop-help">Click a block in the email to change it. These apply to the whole email.</p>
+        <div className="xeplr-factory-prop">
+          <label className="xeplr-factory-toggle" htmlFor="xf-email-track">
+            <input id="xf-email-track" type="checkbox" checked={ctrl.document.track === true} onChange={(e) => ctrl.setEmail('track', e.target.checked)} />
+            <span>Track opens and clicks</span>
+          </label>
+          <div className="xeplr-factory-prop-help">Every copy sent, from any step, records when it is opened and which links are clicked. Turn off for a password reset or an invoice.</div>
+        </div>
         <Fields fields={ctrl.settings} idBase="email" valueOf={(path) => getPath(ctrl.document, path)} errors={errs.filter((e) => e.field !== 'sample')} values={ctrl.values} skip={['subject', 'preheader']} onChange={(path, v) => ctrl.setEmail(path, v)} />
         <SampleBox ctrl={ctrl} id="xf-email-sample" label="Sample values (to design with — never sent)" placeholder='{ "firstName": "Asha", "projectName": "Sea-view house" }' help="The email in the middle and Send a test are filled with these. Type {{ in any words to put one in." />
         {errs.filter((e) => e.field === 'sample').map((e, i) => <div key={i} className="xeplr-factory-prop-error">Sample {e.message}</div>)}
