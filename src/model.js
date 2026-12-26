@@ -93,3 +93,4 @@ export { addNewItems, addParamsOf, checkAddNew, madeValue, suggestionFor, ADD_NE
 export { createRequestSlots, isAbortError } from './requests.js'
 // A dropdown narrowed by another's choice (filterBy) — what it offers, and what a change empties.
 export { filterOf, narrowOptions, dependentsOf, clearStale, dependsOnOf, dependsValues, fedDependentsOf, optionsSourceOf, VALUE_TEXT_TYPES } from './dependent.js'
+export { foldsOf, foldOpen, foldedIds, foldKey, foldProblems, newLabelOf, newLabelProblem } from './fold.js'

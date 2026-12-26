@@ -1,5 +1,6 @@
 import { XeplrTable } from '@xeplr/ui-table'
 import { displayValue, listColumns, listSource } from '../values.js'
+import { newLabelOf } from '../fold.js'
 import { boxStyle, fieldStyle } from './styles.js'
 import FedList from './FedList.jsx'
 import BulkAdd from './BulkAdd.jsx'
@@ -32,7 +33,7 @@ export default function ListView({ readOnly, node, doc, design, list, onEdit, on
         <div className="xeplr-factory-list-head">
           <span className="xeplr-factory-list-title">{p.title}</span>
           <span className="xeplr-factory-hint">from {listSource(doc, node) || 'no table'}</span>
-          {actions.includes('new') && <span className="xeplr-factory-list-new">+ New</span>}
+          {actions.includes('new') && <span className="xeplr-factory-list-new">{newLabelOf(p)}</span>}
         </div>
         <table className="xeplr-factory-list-mock">
           <thead>
@@ -121,7 +122,7 @@ export default function ListView({ readOnly, node, doc, design, list, onEdit, on
   const newButton = actions.includes('new') && Boolean(onNew) && (
     <>
       {canBulk && <button type="button" className="xeplr-factory-list-more" onClick={() => setBulkOpen(true)}>Add several</button>}
-      <button type="button" className="xeplr-factory-list-new" onClick={onNew}>+ New</button>
+      <button type="button" className="xeplr-factory-list-new" onClick={onNew}>{newLabelOf(p)}</button>
     </>
   )
   const bulkDialog = canBulk && bulkOpen && <BulkAdd bulk={bulk} title={p.title} onClose={() => setBulkOpen(false)} />

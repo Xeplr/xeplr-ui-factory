@@ -19,6 +19,7 @@ import { useRecordDetails } from './useRecordDetails.js'
 import { filterOf, narrowOptions, clearStale, dependsValues, optionsSourceOf } from './dependent.js'
 import { isGone, GONE_TEXT } from './gone.js'
 import { addNewItems, addParamsOf, madeValue, suggestionFor } from './addNew.js'
+import { foldsOf, foldOpen, foldedIds, foldKey } from './fold.js'
 
 // A saved screen, running. No JSX — designs/ScreenSample.jsx draws it.
 //
@@ -329,9 +330,32 @@ export function useFactoryScreen({
     const m = n.props && typeof n.props.default === 'string' ? /^\{params\.([A-Za-z_][\w]*)\}$/.exec(n.props.default) : null
     return Boolean(m && params && params[m[1]] !== undefined && params[m[1]] !== null && params[m[1]] !== '')
   }
+  // FOLDING HEADINGS (fold.js): a label whose `folds` names controls opens and
+  // closes them; what the person left is kept in the browser by screen and
+  // heading (a phone keeps it while the screen is open).
+  const [foldKept, setFoldKept] = useState({})
+  const foldStore = typeof window !== 'undefined' && window.localStorage ? window.localStorage : null
+  const keptFold = (node) => {
+    if (node.id in foldKept) return foldKept[node.id]
+    try { const v = foldStore && doc ? foldStore.getItem(foldKey(doc.id, node.id)) : null; return v === '1' ? true : v === '0' ? false : undefined } catch (e) { return undefined }
+  }
+  const isFoldOpen = (node) => foldOpen(node, keptFold(node))
+  const folds = {
+    has: (node) => Boolean(foldsOf(node)),
+    isOpen: isFoldOpen,
+    toggle: (node) => {
+      const next = !isFoldOpen(node)
+      setFoldKept((k) => ({ ...k, [node.id]: next }))
+      try { if (foldStore && doc) foldStore.setItem(foldKey(doc.id, node.id), next ? '1' : '0') } catch (e) { /* private mode: kept while open */ }
+    }
+  }
   const visibleNodes = useMemo(
-    () => (check.ok ? nodesForSteps(doc, openSteps, controls).filter((n) => !(embedded && n.props && n.props.name === link) && !givenParam(n) && !(n.props && n.props.hidden === true)) : []),
-    [check.ok, doc, openSteps, controls, embedded, link, params] // eslint-disable-line react-hooks/exhaustive-deps
+    () => {
+      if (!check.ok) return []
+      const shut = foldedIds(doc.nodes, isFoldOpen)
+      return nodesForSteps(doc, openSteps, controls).filter((n) => !(embedded && n.props && n.props.name === link) && !givenParam(n) && !(n.props && n.props.hidden === true) && !shut.has(n.id))
+    },
+    [check.ok, doc, openSteps, controls, embedded, link, params, foldKept] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // A screen whose steps changed under it (a field moved to another step, a
@@ -1370,6 +1394,7 @@ export function useFactoryScreen({
     done: onDone || null,
     steps: stepControl,
     visibleNodes,
+    folds,
     upload,
     fileUrl,
     readFile: readFile || null,

@@ -1115,6 +1115,19 @@ title to write a comment. Palette: **Data → Comments & history**.
   convert: { label, can(entry), start(entry), canOpen(entry), open(entry) } | null }` — so a phone
   renderer draws the same feed from the same calls.
 
+## A heading that folds what is under it — label `folds`
+
+A long explanation (how leave works, the rules) need not take the screen every time: a label names the controls it folds, and pressing it opens or closes them.
+
+```json
+{ "id": "policy-title", "type": "label", "props": { "text": "How leave works", "variant": "heading",
+  "folds": ["policy-paid", "policy-casual", "policy-sick"], "folded": false } }
+```
+
+`folds` — the ids of the controls under it; `folded: true` starts it closed. What each person left is kept in their browser, by screen and heading (a phone keeps it while the screen is open). On the builder's canvas everything shows.
+
+A list's button for a new record says `newLabel` (`"Apply for leave"`) instead of "+ New".
+
 ## A way to every place — menu `tiles`
 
 A grid of large tiles, each a place in the app to go to — a Home page's way to

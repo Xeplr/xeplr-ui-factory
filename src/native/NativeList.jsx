@@ -8,6 +8,7 @@
 // records, the values as the web's table shows them (NativeScreen tableRows). Presentation
 // only: the rows, the query and what a tap does arrive as props.
 import { useEffect, useState } from 'react'
+import { newLabelOf } from '../fold.js'
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { Btn, Pill, PickList, styles, toneColor, GAP, RADIUS } from './parts.jsx'
 import { toneOf, useNativeTheme } from './theme.js'
@@ -63,7 +64,7 @@ export default function NativeList({ node, list, query, onOpen, onNew, host, row
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
         {p.title ? <Text style={{ color: t.ink, fontSize: 18, fontWeight: '700', flex: 1 }} accessibilityRole="header">{p.title}</Text> : <View style={{ flex: 1 }} />}
-        {onNew && (p.actions || []).includes('new') && (p.newScreen || p.editScreen) ? <Btn label="+ New" variant="primary" small onPress={onNew} /> : null}
+        {onNew && (p.actions || []).includes('new') && (p.newScreen || p.editScreen) ? <Btn label={newLabelOf(p)} variant="primary" small onPress={onNew} /> : null}
       </View>
       {pick.options.length ? <Pick label={p.pick.label} options={pick.options} value={pick.value} onChange={query.setPick} /> : null}
       {picks.map((one) => <Pick key={one.key} label={one.label} options={one.options} value={one.value} onChange={(v) => query.setPickOf(one.key, v)} />)}
