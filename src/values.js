@@ -361,6 +361,24 @@ export function displayValue(node, value, options) {
   return value
 }
 
+// A list's dates: "2026-10-27T15:02" reads "27 Oct 2026, 3:02 pm", "2026-10-27"
+// reads "27 Oct 2026" — the wall time it was stored as, no time zone moving
+// it. Only in the cell: the row keeps the stored value, so a column sorts and
+// filters by the date itself, not by its words (which order by day of month).
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WALL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/
+const WALL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+export function listCellText(value) {
+  if (typeof value !== 'string') return value
+  let m = WALL_DATE_TIME.exec(value)
+  if (m) {
+    const hour = Number(m[4])
+    return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}, ${hour % 12 || 12}:${m[5]} ${hour < 12 ? 'am' : 'pm'}`
+  }
+  m = WALL_DATE.exec(value)
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : value
+}
+
 /**
  * READ-ONLY: how a field's value reads on a screen shown to someone who may
  * only look (FactoryScreen `readOnly`). The list's words (displayValue), a

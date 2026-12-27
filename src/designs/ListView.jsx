@@ -1,5 +1,5 @@
 import { XeplrTable } from '@xeplr/ui-table'
-import { displayValue, listColumns, listSource } from '../values.js'
+import { displayValue, listCellText, listColumns, listSource } from '../values.js'
 import { newLabelOf } from '../fold.js'
 import { boxStyle, fieldStyle } from './styles.js'
 import FedList from './FedList.jsx'
@@ -93,7 +93,9 @@ export default function ListView({ readOnly, node, doc, design, list, onEdit, on
   extraActions.forEach((a) => { if (a.id) byAction[a.id] = (rec) => a.onClick(rec) })
   const tableColumns = columns.map((c) => {
     const run = c.action ? byAction[c.action] : null
-    if (!run) return { accessor: c.field, header: c.label }
+    // A date reads as words in its cell; the row keeps the stored value, which
+    // is what the column sorts and filters by (listCellText).
+    if (!run) return { accessor: c.field, header: c.label, cell: (ctx) => listCellText(ctx.getValue()) ?? '' }
     return {
       accessor: c.field, header: c.label,
       cell: (ctx) => {
@@ -102,7 +104,7 @@ export default function ListView({ readOnly, node, doc, design, list, onEdit, on
         return (
           <button type="button" className="xeplr-factory-cell-link"
             onClick={(e) => { e.stopPropagation(); run(ctx.row.original.__record) }}>
-            {String(value)}
+            {String(listCellText(value))}
           </button>
         )
       }
